@@ -33,6 +33,8 @@ Forced induction: **K** = Kompressor (supercharged), **T** = turbo. **S-prefixed
 | 250B | B sedan | G · 2.5 I6 |
 | 270B | B sedan | G · 2.7 I6 |
 
+*Black Edition offered from launch on almost every model.*
+
 ## 1983
 
 | Code | Car | Engine |
@@ -68,6 +70,7 @@ Forced induction: **K** = Kompressor (supercharged), **T** = turbo. **S-prefixed
 | 230XA, 230XTA | A sedan and touring, AWD | G · 2.3 I4 |
 | 250XA | A sedan, AWD | G · 2.5 I6 |
 | **S230A** | A sedan, Group A homologation | H · 2.3 I4 16v |
+| 253A Werk, 250CA Werk | A sedan and coupé, Werk | G · 2.5 I6 |
 | 203B, 233B, 253B, 273B | B sedan, Modellpflege | G · I6 |
 | **S30B** | B sedan, Rennsport, the first two-digit S | SH · 3.0 I6 |
 | 233TB, 273TB | B touring, Modellpflege | G · I6 |
@@ -75,6 +78,7 @@ Forced induction: **K** = Kompressor (supercharged), **T** = turbo. **S-prefixed
 | 230XB, 230XTB | B sedan and touring, AWD | G · 2.3 I6 |
 | 233B Polizei, 233TB Polizei | B sedan and touring, police | G · 2.3 I6 |
 | 233LB | B long wheelbase, base for Vossberg ambulance and hearse | G · 2.3 I6 |
+| 273B Werk | B sedan, Werk | G · 2.7 I6 |
 | 300F | F sedan | H · 3.0 I6 24v |
 | 380F, 380LF | F sedan and long | P · 3.8 V8 |
 | 420F, 420LF | F sedan and long | P · 4.2 V8 |
@@ -82,6 +86,8 @@ Forced induction: **K** = Kompressor (supercharged), **T** = turbo. **S-prefixed
 | 380CK | K coupé | P · 3.8 V8 |
 | 420CK | K coupé | P · 4.2 V8 |
 | 500CK | K coupé | P · 5.0 V8 |
+
+*Catalytic converters and unleaded fuel on every car.*
 
 ## 1987
 
@@ -100,7 +106,9 @@ Forced induction: **K** = Kompressor (supercharged), **T** = turbo. **S-prefixed
 | **S25CA** | A coupé, Rennsport | SH · 2.5 I4 |
 | 300B, 300TB | B sedan and touring | H · 3.0 I6 24v |
 | **S350B** | B sedan | H · 3.5 I6 24v |
+| 300B Werk | B sedan, Werk, replacing the 273B Werk | H · 3.0 I6 24v |
 | 500RK | K roadster | P · 5.0 V8 |
+| 500CK Werk, 500RK Werk | K coupé and roadster, Werk | P · 5.0 V8 |
 | Sperber B3 3.5 | B sedan and touring | H · 3.5 I6, Sperber |
 
 ## 1989: Edition 40
@@ -135,6 +143,8 @@ Forced induction: **K** = Kompressor (supercharged), **T** = turbo. **S-prefixed
 | 235A Kompressor | A sedan | H · 2.3 I4 K |
 | 310CA | A coupé | H · 3.1 I6 24v |
 | **S255A Evo II** | A sedan, homologation | H · 2.5 I4 16v |
+| 255A Werk | A sedan, Werk | G · 2.5 I6 |
+| 310CA Werk | A coupé, Werk | H · 3.1 I6 24v |
 | 205B, 235B, 255B, 275B | B sedan | G · I6 |
 | 305B | B sedan | H · 3.0 I6 24v |
 | 235TB, 275TB, 305TB | B touring | G, H |
@@ -142,6 +152,7 @@ Forced induction: **K** = Kompressor (supercharged), **T** = turbo. **S-prefixed
 | 305B Kompressor | B sedan | H · 3.0 I6 K |
 | 205B Taxi, 235B Polizei, 235TB Polizei, 235LB | B special use | G |
 | **S355B** | B sedan | H · 3.5 I6 24v |
+| 305B Werk | B sedan, Werk | H · 3.0 I6 24v |
 | 305F | F sedan | H · 3.0 I6 24v |
 | 425F, 425LF | F sedan and long | U · 4.2 V8 |
 | 505F, 505LF | F sedan and long | U · 5.0 V8 |
@@ -149,6 +160,7 @@ Forced induction: **K** = Kompressor (supercharged), **T** = turbo. **S-prefixed
 | **S600F** | F sedan | Y · 6.0 V12 |
 | 425CK | K coupé | U · 4.2 V8 |
 | 505CK, 505RK | K coupé and roadster | U · 5.0 V8 |
+| 505CK Werk, 505RK Werk | K coupé and roadster, Werk | U · 5.0 V8 |
 | 425VK, 505VK | K four-seat coupé | U · V8 |
 | 600CK, 600RK, 600VK | K coupé, roadster, four-seat coupé | Y · 6.0 V12 |
 

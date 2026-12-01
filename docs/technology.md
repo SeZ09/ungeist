@@ -17,6 +17,7 @@ Option names follow Automation.
 |---|---|
 | Base models | Open |
 | Sixes and V8s (optional) | Viscous LSD |
+| Black Edition | Viscous LSD |
 | Werk and S | Geared LSD |
 | X models | Open front, rear as per trim |
 
@@ -30,6 +31,8 @@ Option names follow Automation.
 | 1990 | 6-speed on all S models | 5-speed Advanced Automatic on F and K |
 | 1991 | | 5-speed on six-cylinder A and B |
 | Homologation cars | 5-speed dogleg (lore) | Not offered |
+
+Black Edition: manual only on the A and B; the F and K Black Editions are also offered with the automatic.
 
 ## Driver aids
 
@@ -45,9 +48,9 @@ Option names follow Automation.
 | Chassis | Front | Rear | Extras |
 |---|---|---|---|
 | A | MacPherson strut | Multilink | Lowered on Werk and S |
-| B | MacPherson strut | Multilink | Self-levelling rear on touring |
+| B | MacPherson strut | Multilink | Self-levelling rear on touring; lowered on Werk and S |
 | F | Double wishbone | Multilink | Self-levelling; adaptive dampers from 1990 |
-| K | Double wishbone | Multilink | Adaptive dampers from 1990 |
+| K | Double wishbone | Multilink | Adaptive dampers from 1990; lowered on Werk |
 | S550CK | Double wishbone | Double wishbone | GT homologation setup |
 
 - **Springs:** Progressive on most cars; Hydropneumatic for self-levelling
@@ -71,14 +74,36 @@ Option names follow Automation.
 |---|---|---|---|
 | A, B | Premium | Cassette, later CD | Best 1980s level available; driver airbag optional from ~1985, standard from 1990 |
 | Werk, S | Sport seats | Upgraded cassette, later CD | As base |
-| F, K | Leather and wood | Cassette, CD from ~1987, changer from 1990; car phone optional on F | Driver airbag from launch, passenger airbag from 1990 |
+| F, K | Leather and wood | Cassette, CD from ~1987, changer from 1990; car phone optional on F | Driver airbag from launch, passenger airbag from 1990, side airbags on the K from 1995 |
 | LF | Luxury rear seats | Rear controls | As F |
 | Homologation cars | Stripped | Optional or deleted | Minimum |
 
 ### Trim
 
-- **Base A and B:** tan or beige patterned cloth, wood trim as standard
-- **Werk and Black Edition:** patterned sport fabric as an option
+| Car | Upholstery | Wood |
+|---|---|---|
+| Base A and B | Tan or beige patterned cloth | Wood trim as standard |
+| A sixes, B from 2.7 L, V8 B | As base, or leather | More wood |
+| F, LF, K, Sperber | Leather | Full wood and a wood-rim steering wheel |
+| Werk, Black Edition | Patterned sport fabric as an option | Black or dark trim instead of wood |
+| S | Sport seats | Black or dark trim instead of wood |
+
+## Comfort
+
+| Feature | Introduction |
+|---|---|
+| On-board computer | F and K from launch (1986); A and B from the 1986 Modellpflege |
+| Electric memory seats | F and K from launch (1986) |
+| Xenon headlights | Optional on the F from 1991 |
+| Double glazing | F from 1991 |
+| Navigation | Optional on the K from 1995, after its debut on the Schwert |
+
+## Emissions
+
+| Period | Fuel and exhaust |
+|---|---|
+| 1982–1985 | Leaded fuel, no catalytic converter |
+| From 1986 | Catalytic converter and unleaded fuel on every car, from the Modellpflege A and B and the new F and K onwards. Carried-over G engines become revision B with a few hp less (`G20R6-12N67-B`). |
 
 ## In BeamNG
 

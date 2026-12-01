@@ -14,6 +14,8 @@ The Scharf was one name for everything. Its successors each get their own, and t
 
 They arrive one at a time: the Schwert first, then the Säbel, the Dolch and, last, the Degen roadster. The Messer follows in 1998.
 
+The Schwert brings navigation and side airbags to Ungeist.
+
 ## The Messer
 
 The Messer is not a brave new idea. It is Ungeist going home.

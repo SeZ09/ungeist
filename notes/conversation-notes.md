@@ -5,13 +5,7 @@ Things discussed in the original planning conversation that are not (or only par
 ## Moved to docs
 
 - 2026-12-01: Kompressor-first story (`docs/brand.md`, `docs/timeline.md`), founders' ages (`docs/brand.md`, `docs/models.md`), successor launch order (`docs/future.md`), pre-1982 engine names and family letters (`docs/naming.md`), interior trim (`docs/technology.md`, `docs/naming.md`, `builds/200B.md`). Edition 40 math was already in `docs/models.md`.
-
-## Technology (Proposed, not yet in `docs/technology.md`)
-
-- **1986 Modellpflege brings catalytic converters and unleaded fuel** (West Germany pushed catalytic converters with tax incentives from 1985). 1982 cars run leaded fuel.
-- Late 1980s: on-board computer; electric memory seats on the F.
-- 1991: xenon headlights as an F option (BMW was first in 1991); double glazing on the F (like the W140).
-- 1994–95: navigation on the F; side airbags (Mercedes introduced them in 1995).
+- 2026-12-01: decided and recorded: catalytic converters from 1986, on-board computer and memory seats (1986), xenon and double glazing on the F (1991), navigation and side airbags on the Schwert and late K, the wood trim ladder (`docs/technology.md`); Werk and Black Edition rules and model list (`docs/models.md`, `docs/model-timeline.md`, `docs/naming.md`).
 
 ## Design review notes
 
@@ -24,7 +18,6 @@ Things discussed in the original planning conversation that are not (or only par
 
 ## Interiors
 
-- **Trim ladder idea. Proposed:** little wood on base cars, more on the upper sixes, full wood and wood-rim wheel on the F, LF and Sperber.
 - The 205A Turbo draft's three-spoke wheel has a small airbag (owner's note), which satisfies the airbag rule.
 
 ## Old drafts (in `media/drafts/`)
@@ -50,7 +43,6 @@ These were built before the lore existed; badges and figures are wrong by design
 ## Ideas not yet discussed
 
 - Rennsport visual identity: colours (Adlerblau is the motorsport colour), badges, wheels.
-- Which models get Werk and Black Edition, model by model.
 - Rauhfeld and Wolfrath cars in detail (Rauhfeld engine codes like `RF65-520`; Wolfrath word names like Nachtwolf, Sturm).
 - Market lore beyond build counts (prices, sales).
 - Race and time-trial versions of every homologation car.

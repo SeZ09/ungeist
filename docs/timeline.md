@@ -37,13 +37,13 @@
 
 | Year | Event |
 |---|---|
-| **1982** | **Scharf launch:** A and B sedans. G engine family. |
+| **1982** | **Scharf launch:** A and B sedans. G engine family. Black Edition. |
 | 1983 | Sperber B1 2.7 |
 | 1984 | Sperber B2 2.8 |
 | 1985 | TA and TB touring. At the show: the **K Studie**, plus an A sedan and the unreleased A coupé with the 1.6 turbo concept. |
-| 1986 | **Modellpflege** of the A and B (codes end in 3). F and K launch on a shared platform, with the A coupé. AWD A and B. H family. **S230A**. |
+| 1986 | **Modellpflege** of the A and B (codes end in 3). F and K launch on a shared platform, with the A coupé. AWD A and B. H family. **S230A**. Werk on the A and B. Catalytic converters and unleaded fuel on every car. |
 | 1987 | Traction control on F and K |
-| 1988 | **233A Kompressor**, the first Ungeist Kompressor. **S250A Evo**, **S230CA Turbo**, S350B, 500RK roadster. Sperber B3. |
+| 1988 | **233A Kompressor**, the first Ungeist Kompressor. Werk on the K. **S250A Evo**, **S230CA Turbo**, S350B, 500RK roadster. Sperber B3. |
 | 1989 | **Edition 40** and the **Ungeist Scharf Typ 1**, hand-built by Haller and Brandt. Y-family V12 and the F1 programme. 560F, 560CK, 560RK. RA cabrio. Sperber B4. |
 | **1990** | **Facelift.** V12 stroked to 6.0 L. U-family V8. **S255A Evo II**, 600F, **S600F**. |
 | 1991 | **450B**, **S500B**. Sperber B5 6.0. |
