@@ -35,7 +35,8 @@ The `docs/` folder is authoritative. When something here and in `docs/` disagree
 
 - **Model code:** `[S][displacement][update digit][X][body][chassis]`. Update digit: `0` first version, `3` 1986 Modellpflege, `5` 1990 facelift; new codes always start at 0. Body: none sedan, C coupé, V four-seat coupé (K only), T touring (shooting brake on K), R open top, L long wheelbase. Chassis: A (D segment), B (E), F (F), K (GT).
 - **Two S tiers:** `S350B` style (S + three digits) is line-built with a tuned regular engine, VIN `WUG`. `S30B` style (S + two digits) is hand-built by **Ungeist Rennsport GmbH** (founded 1971) with its own S engine (SH, SU, SY…), VIN `WUR`. Sperber VIN `WSP`.
-- **Ladder:** Base → Black Edition → Werk → S (three digits) → S (two digits).
+- **Ladder:** Base → Black Edition → Werk → S (three digits) → S (two digits). Black Edition: +15% and +300 rpm on naturally aspirated engines, +5% on V12, Kompressor and Turbo, so it never passes an S model. Werk: about +10% over Black Edition plus the chassis package, only on the largest six of the A and B (sedan, coupé) and the largest V8 K (CK, RK). Full rules in `docs/models.md`.
+- **Emissions:** leaded fuel until 1985; catalytic converter and unleaded on every car from 1986 (carried-over G engines become revision B).
 - **Engine code:** `[family][displacement][R/V][cylinders]-[hp÷10][N/T/K][redline÷100]-[revision]`, e.g. `G20R6-12N67-A`. Revision: A/B/C Ungeist, S1/S2 Sperber, W1/W2 Wolfrath, HB the Typ 1 only. Power and redline may run to three digits.
 - **Families:** G, H, J, P, U, Y, Z (+ S-prefixed Rennsport versions). D and E reserved for future diesels. Q is the only free letter. **No V6s.**
 - **A engine rule:** fours up to 2.3 L, sixes from 2.5 L (exceptions: S230A Evo line, I5 turbo).
@@ -59,15 +60,14 @@ The `docs/` folder is authoritative. When something here and in `docs/` disagree
 
 - **First build, 1982 200B:** engine G20R6-12N67-A done (124.4 hp, leaded 92 RON, 10.3:1), suspension, tyres (195/65 R15 95V), brakes (46.5 m, no ABS on base B), weight 1,260 kg, cost $5,362 / price $12,900. Drives very well in BeamNG.
 - **200B to-dos:** grille identity (a pointed "arrowhead" lower edge plus a chrome surround is the leading idea), rear wheel offset (front 25 / rear 60, rear sits too deep), seat inserts (replace white with tan/beige patterned cloth), steering-wheel rim, door-panel inserts, clearly marked 6,700 rpm redline, automatic trim.
-- **200B Black Edition:** about 140–150 hp, LSD, manual only; needs a Black Edition badge, visibly larger exhaust, smoked tail lights, glossier Nachtschwarz.
+- **200B Black Edition:** about 143 hp (`G20R6-14N70-A`, 7,000 rpm), viscous LSD, manual only; needs a Black Edition badge, visibly larger exhaust, smoked tail lights, glossier Nachtschwarz.
 - Several older drafts exist (450B, Sperber B6 4.5 sedan, 205A Turbo, 205A Turbo Black Edition, a V12 B concept) and will be rebuilt to match the lore.
 
 ## Open questions
 
-- Which models get Werk and Black Edition specifically.
 - Rennsport identity (colours, badges).
 - F and K special editions beyond Edition 40.
-- Whether catalytic converters arrive with the 1986 Modellpflege (proposed).
+- Scharf models launched after their successor: the 450F Turbo and S70F (1995) come after the Schwert replaces the F in 1994; the 305B Turbo (1996) overlaps the Säbel (1995–1997).
 - The successors' first models.
 - Rauhfeld and Wolfrath cars in detail.
 

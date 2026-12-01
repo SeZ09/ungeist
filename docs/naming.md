@@ -70,7 +70,7 @@ Written out on the car, never coded as letters:
 
 Base → **Black Edition** → **Werk** → **S, three digits** (line-built) → **S, two digits** (Rennsport)
 
-Black Edition is offered on almost every model. Werk sits on the six-cylinder A and B and the V8 K.
+Black Edition is offered on almost every model from 1982. Werk sits on the largest six-cylinder A and B from 1986 and the largest V8 K from 1988. Details and the full list are in [Every model](models.md#werk-and-black-edition).
 
 ### Trim identity
 
@@ -78,7 +78,7 @@ Black Edition is offered on almost every model. Werk sits on the six-cylinder A 
 |---|---|
 | F, LF, Sperber | Chrome |
 | Black Edition | Its own Black Edition badge, black trim and grille, black wheels with a polished lip (shared across the range), smoked tail lights, a visibly larger exhaust, glossy Nachtschwarz paint, optional patterned sport fabric |
-| Werk | Black trim, sharper front end, better exhaust, optional patterned sport fabric |
+| Werk | Black trim, sharper front end, better exhaust, lowered, sport seats, optional patterned sport fabric |
 | S | Black trim, the most aggressive front end, rear diffuser, side intakes, the best exhaust |
 
 ## Engine codes

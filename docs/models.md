@@ -8,7 +8,7 @@ The complete list of Scharf variants, 1982–1998. Code rules are in [Naming sys
 
 **Two-digit S models** (`S30B`) are hand-built by Ungeist Rennsport with their own S engines and `WUR` VINs; three-digit S models (`S350B`) are line-built.
 
-**Trims:** Black Edition is available on almost every model. Werk is available on the six-cylinder A and B and the V8 K. They are not listed separately below.
+**Trims:** Black Edition and Werk are not listed in the chassis tables; see [Werk and Black Edition](#werk-and-black-edition).
 
 ## A: compact executive
 
@@ -122,6 +122,35 @@ The complete list of Scharf variants, 1982–1998. Code rules are in [Naming sys
 | 1994 | **S56CK** | Coupé | SU 5.6 V8 | Rennsport |
 | 1995 | **450CK Turbo** | Coupé | U 4.5 V8 twin-turbo | |
 | ~1996 | **S555CK** | Coupé | Z 5.5 V10 | 5 built |
+
+## Werk and Black Edition
+
+### Black Edition
+
+From 1982, on every model except the S models, homologation cars, the long-wheelbase F (LF), Edition 40, the Typ 1, limited runs (505CK Kompressor, 500TK) and special-use cars (Taxi, Polizei, LB, armoured).
+
+| | Naturally aspirated | V12, Kompressor, Turbo |
+|---|---|---|
+| Engine | About +15% power, +300 rpm (valve timing, intake, exhaust) | About +5% (intake, exhaust) |
+| Differential | Viscous LSD | Viscous LSD |
+| Gearbox | Manual only on the A and B; manual or automatic on the F and K | As naturally aspirated |
+
+Example: 200B 124 hp, 200B Black Edition about 143 hp and 7,000 rpm.
+
+### Werk
+
+The step between the Black Edition and the S models: lowered sport suspension, geared LSD, bigger brakes, sport seats, a sharper front end, a better exhaust, and about 10% more power than the Black Edition (about 25% over the base car). Only on the largest six of each A and B body (sedan and coupé, no touring or cabrio) and the largest V8 K coupé and roadster.
+
+| Year | Werk models | Engine |
+|---|---|---|
+| 1986 | 253A Werk, 250CA Werk | G 2.5 I6 |
+| 1986 | 273B Werk | G 2.7 I6 |
+| 1988 | 300B Werk, replacing the 273B Werk | H 3.0 I6 |
+| 1988 | 500CK Werk, 500RK Werk | P 5.0 V8 |
+| 1990 | 255A Werk | G 2.5 I6 |
+| 1990 | 310CA Werk | H 3.1 I6 |
+| 1990 | 305B Werk | H 3.0 I6 |
+| 1990 | 505CK Werk, 505RK Werk | U 5.0 V8 |
 
 ## Edition 40 (1989)
 
