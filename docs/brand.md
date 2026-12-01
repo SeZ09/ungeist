@@ -28,7 +28,7 @@ The brand's character is thirty years of these two arguing.
 
 ## How Ungeist got its name
 
-Haller and Brandt came from a closed aircraft-engine works. With aircraft production banned in post-war Germany, they turned to cars. The eagle comes from their aviation days.
+Haller and Brandt, both born in the second half of the 1910s, came from a closed aircraft-engine works. With aircraft production banned in post-war Germany, they turned to cars. The eagle comes from their aviation days.
 
 In **1949** they founded **Haller & Brandt Motorenbau** in a rented workshop in Kesselbach, tuning engines for privateer racers. Their first car, the **Typ 1** of 1951, was a tiny, very light open two-seater.
 
@@ -60,7 +60,7 @@ In 1980 a magazine printed a chart titled ***"Which Ungeist is which?"***. Nobod
 
 Two other scars from the era shaped the Scharf:
 
-- **The 1973 Pfeil 2 Turbo** launched straight into the oil crisis and failed. Ungeist avoided turbochargers in road cars until 1994.
+- **The 1973 Pfeil 2 Turbo** launched straight into the oil crisis and failed. Turbochargers became taboo in Kesselbach for twenty years.
 - **The 1970 Versuchswagen DG**, a twincharged LPG experimental car, proved Ungeist could out-engineer anyone, and that cleverness alone does not sell cars.
 
 Every car is listed in [Heritage cars](heritage-cars.md).
@@ -71,9 +71,17 @@ The answer to the chaos was radical: **one name for everything**. Every Ungeist 
 
 The Scharf runs until 1998, when the successors return to separate names, one blade per segment. See [The future](future.md).
 
+## 1988: Kompressor first
+
+When the Scharf needed more power, Haller's engineers still would not touch a turbocharger. They chose the supercharger instead: instant response, smooth delivery and the durability Haller demanded. Even the 1985 1.6 turbo concept stayed a show car.
+
+The **233A Kompressor** of 1988 was the first Ungeist Kompressor, followed by the **300B Kompressor** in 1989 and the **505CK Kompressor** in 1993. The only turbocharged Ungeist of the period was a racing car with number plates: the **S230CA Turbo**, built in 1988 because American racing demanded it.
+
+Turbos returned to the range in **1994** with the **205A Turbo** and the new J family. Twin-turbo V8s followed in **1995**.
+
 ## 1989: Typ 1, again
 
-For Ungeist's 40th anniversary, Haller and Brandt, by then old men, built 41 tribute roadsters by hand: the **Ungeist Scharf Typ 1**. They built them in the same factory office where Haller had lived thirty years earlier while building the engine that saved the company, and signed every interior. Number 1 never left Kesselbach.
+For Ungeist's 40th anniversary, Haller and Brandt, by then in their seventies, built 41 tribute roadsters by hand: the **Ungeist Scharf Typ 1**. They built them in the same factory office where Haller had lived thirty years earlier while building the engine that saved the company, and signed every interior. Number 1 never left Kesselbach.
 
 ## Look and voice
 

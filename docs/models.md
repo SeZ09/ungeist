@@ -132,7 +132,7 @@ Ungeist's 40th anniversary. Glossy Nachtschwarz or Rauchsilber, a numbered plaqu
 The Edition 40 special: a tribute roadster to the 1951 Typ 1, the car that won *"Ein Ungeist am Berg"*.
 
 - **41 built:** 40 sold, number 1 kept by Ungeist
-- **Hand-built by Konrad Haller and Fritz Brandt themselves**, by then old men, in the factory office where Haller lived in 1959 while building the engine that saved the company
+- **Hand-built by Konrad Haller and Fritz Brandt themselves**, by then in their seventies, in the factory office where Haller lived in 1959 while building the engine that saved the company
 - **Interior signed by Haller and Brandt**
 - The only Scharf without a code: it carries the Typ 1 name instead
 - **Body:** a heavily modified K roadster body, barely recognisable as one, on the shorter A platform

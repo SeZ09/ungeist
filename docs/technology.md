@@ -75,6 +75,11 @@ Option names follow Automation.
 | LF | Luxury rear seats | Rear controls | As F |
 | Homologation cars | Stripped | Optional or deleted | Minimum |
 
+### Trim
+
+- **Base A and B:** tan or beige patterned cloth, wood trim as standard
+- **Werk and Black Edition:** patterned sport fabric as an option
+
 ## In BeamNG
 
 Every car gets a moving steering wheel and pedals, working speedometer, rev counter, fuel and temperature gauges, a distinct sound per engine family, and warm halogen-coloured lights.

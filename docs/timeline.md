@@ -43,13 +43,13 @@
 | 1985 | TA and TB touring. At the show: the **K Studie**, plus an A sedan and the unreleased A coupé with the 1.6 turbo concept. |
 | 1986 | **Modellpflege** of the A and B (codes end in 3). F and K launch on a shared platform, with the A coupé. AWD A and B. H family. **S230A**. |
 | 1987 | Traction control on F and K |
-| 1988 | **S250A Evo**, **S230CA Turbo**, S350B, 500RK roadster. Sperber B3. |
+| 1988 | **233A Kompressor**, the first Ungeist Kompressor. **S250A Evo**, **S230CA Turbo**, S350B, 500RK roadster. Sperber B3. |
 | 1989 | **Edition 40** and the **Ungeist Scharf Typ 1**, hand-built by Haller and Brandt. Y-family V12 and the F1 programme. 560F, 560CK, 560RK. RA cabrio. Sperber B4. |
 | **1990** | **Facelift.** V12 stroked to 6.0 L. U-family V8. **S255A Evo II**, 600F, **S600F**. |
 | 1991 | **450B**, **S500B**. Sperber B5 6.0. |
 | ~1992 | Ferrandi Tipo 6212 test cars. S350STA, S350STB. Sperber B6 4.5 (sedan and touring). |
 | 1993 | Successors revealed. Sperber B7 6.0 Coupé. |
-| 1994 | Schwert (F successor) on sale. **S550CK**. J family, 205A Turbo. |
-| 1995 | Stability control on late F and K |
+| 1994 | Schwert (F successor) on sale. **S550CK**. J family: turbos return with the **205A Turbo**. |
+| 1995 | Twin-turbo V8s: 450B, 450F and 450CK Turbo. Stability control on late F and K. |
 | 1995–1997 | Säbel, Dolch and the Degen roadster follow. **S555CK** (~1996). Sperber B8 5.5 (~1997). |
 | **1998** | **The last Scharf leaves the factory, next to the first Messer.** |

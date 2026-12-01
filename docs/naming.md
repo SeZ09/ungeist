@@ -78,7 +78,7 @@ Black Edition is offered on almost every model. Werk sits on the six-cylinder A 
 |---|---|
 | F, LF, Sperber | Chrome |
 | Black Edition | Its own Black Edition badge, black trim and grille, black wheels with a polished lip (shared across the range), smoked tail lights, a visibly larger exhaust, glossy Nachtschwarz paint, optional patterned sport fabric |
-| Werk | Black trim, sharper front end, better exhaust |
+| Werk | Black trim, sharper front end, better exhaust, optional patterned sport fabric |
 | S | Black trim, the most aggressive front end, rear diffuser, side intakes, the best exhaust |
 
 ## Engine codes
@@ -109,7 +109,9 @@ Black Edition is offered on almost every model. Werk sits on the six-cylinder A 
 
 **S engines** (Rennsport only) are named `S` + the family they came from: `SH35R6` is the S engine developed from the H six, like BMW's S14 from the M10.
 
-Family letters skip every letter that already means something elsewhere in the codes (R, V, N, T, K, A, B, F, C, L, S, X), plus I and O (they look like 1 and 0) and M.
+Family letters skip every letter that already means something elsewhere in the codes (R, V, N, T, K, A, B, F, C, L, S, X, W), plus I and O (they look like 1 and 0) and M. D and E are reserved for diesels, and Q is the only letter still free.
+
+The lettered families start with the Scharf in 1982, which is why the first one is G. Older engines are called *Typ* plus displacement (see [Heritage cars](heritage-cars.md)).
 
 ## Outside codes
 
