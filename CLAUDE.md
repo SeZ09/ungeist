@@ -1,0 +1,74 @@
+# CLAUDE.md: working on the Ungeist Scharf project
+
+This file hands the project over to a new Claude Code session. Read it first, then the docs it points to.
+
+## What this is
+
+A fictional car brand, **Ungeist**, and its 1982–1998 model line, the **Scharf**, designed in the car-design game **Automation** and driven in **BeamNG.drive**. The owner (GitHub: SeZ09) builds the cars in Automation; this repository holds the lore, naming systems, lineup, engines, technology plan and build logs. The work so far was planned together with Claude in a long brainstorming conversation; everything agreed is written into `docs/`.
+
+## Source of truth
+
+The `docs/` folder is authoritative. When something here and in `docs/` disagree, `docs/` wins.
+
+| File | Contents |
+|---|---|
+| `README.md` | Showcase front page |
+| `docs/brand.md` | Founders, name origin, history 1949–1998, Ungeist Rennsport, colours, taglines |
+| `docs/heritage-cars.md` | Every pre-1982 Ungeist and its engines |
+| `docs/naming.md` | Model codes, S tiers, engine codes, VINs, tuner codes, trims |
+| `docs/chassis.md` | The four chassis (A, B, F, K), inspiration, body rules |
+| `docs/engines.md` | Engine families, S engines, bore × stroke, engine codes |
+| `docs/models.md` | Every Scharf variant by chassis |
+| `docs/model-timeline.md` | Every model by year, with engine family and type |
+| `docs/lineup.md` | Lineup summary and build counts |
+| `docs/technology.md` | Drivetrain, transmissions, driver aids, suspension, materials, interior (Automation option names) |
+| `docs/motorsport.md` | Racing programmes and stories |
+| `docs/tuners.md` | Sperber, Rauhfeld, Wolfrath |
+| `docs/timeline.md` | Year-by-year history |
+| `docs/future.md` | Successors (blade names), Messer, Hellebarde |
+| `builds/200B.md` | Build log of the first car |
+| `ROADMAP.md` | Done, in progress, next, open |
+
+## Core rules to keep consistent
+
+- **Model code:** `[S][displacement][update digit][X][body][chassis]`. Update digit: `0` first version, `3` 1986 Modellpflege, `5` 1990 facelift; new codes always start at 0. Body: none sedan, C coupé, V four-seat coupé (K only), T touring (shooting brake on K), R open top, L long wheelbase. Chassis: A (D segment), B (E), F (F), K (GT).
+- **Two S tiers:** `S350B` style (S + three digits) is line-built with a tuned regular engine, VIN `WUG`. `S30B` style (S + two digits) is hand-built by **Ungeist Rennsport GmbH** (founded 1971) with its own S engine (SH, SU, SY…), VIN `WUR`. Sperber VIN `WSP`.
+- **Ladder:** Base → Black Edition → Werk → S (three digits) → S (two digits).
+- **Engine code:** `[family][displacement][R/V][cylinders]-[hp÷10][N/T/K][redline÷100]-[revision]`, e.g. `G20R6-12N67-A`. Revision: A/B/C Ungeist, S1/S2 Sperber, W1/W2 Wolfrath, HB the Typ 1 only. Power and redline may run to three digits.
+- **Families:** G, H, J, P, U, Y, Z (+ S-prefixed Rennsport versions). D and E reserved for future diesels. Q is the only free letter. **No V6s.**
+- **A engine rule:** fours up to 2.3 L, sixes from 2.5 L (exceptions: S230A Evo line, I5 turbo).
+- **Forced induction story:** turbos are taboo after the failed 1973 Pfeil 2 Turbo; Kompressor engines first (from 1988), turbos return in 1994.
+- **Philosophy:** "Safe like a Mercedes, fun like a BMW."
+- **Realism:** check proposals against real 1980s–90s cars and engineering (e.g. mean piston speed for high redlines). The owner values historical accuracy and pushes back with real examples; take corrections seriously.
+
+## How the owner likes to work
+
+- No emojis.
+- Be thorough and explain reasoning, but in the showcase docs do **not** over-explain background terms; the owner explains those to people himself.
+- Never use a term or code before it has been explained in a conversation.
+- Ask focused questions to settle decisions (multiple-choice Q&A rounds worked well), give a recommendation, then record decisions in `docs/`.
+- Be honest in design reviews: name weaknesses plainly (e.g. the generic front grille), with concrete fixes.
+- Older Automation builds shown as screenshots may predate the lore; their badges and figures can be wrong. Judge them as drafts.
+- Engine power figures stay as **targets** until built in Automation.
+- Keep `docs/` updated after every decision, and keep the model list and model timeline in sync.
+
+## Current state
+
+- **First build, 1982 200B:** engine G20R6-12N67-A done (124.4 hp, leaded 92 RON, 10.3:1), suspension, tyres (195/65 R15 95V), brakes (46.5 m, no ABS on base B), weight 1,260 kg, cost $5,362 / price $12,900. Drives very well in BeamNG.
+- **200B to-dos:** grille identity (a pointed "arrowhead" lower edge plus a chrome surround is the leading idea), rear wheel offset (front 25 / rear 60, rear sits too deep), seat inserts (replace white with tan/beige patterned cloth), steering-wheel rim, door-panel inserts, clearly marked 6,700 rpm redline, automatic trim.
+- **200B Black Edition:** about 140–150 hp, LSD, manual only; needs a Black Edition badge, visibly larger exhaust, smoked tail lights, glossier Nachtschwarz.
+- Several older drafts exist (450B, Sperber B6 4.5 sedan, 205A Turbo, 205A Turbo Black Edition, a V12 B concept) and will be rebuilt to match the lore.
+
+## Open questions
+
+- Which models get Werk and Black Edition specifically.
+- Rennsport identity (colours, badges).
+- F and K special editions beyond Edition 40.
+- Whether catalytic converters arrive with the 1986 Modellpflege (proposed).
+- The successors' first models.
+- Rauhfeld and Wolfrath cars in detail.
+
+## Repository notes
+
+- Images live in `media/` and are stored with **Git LFS** (`.gitattributes`). Run `git lfs install` before cloning or pushing.
+- Commit messages: describe the lore or build change, e.g. "Add 450B and Sperber B6 4.5".
