@@ -1,0 +1,43 @@
+# Roadmap
+
+[Back to README](README.md)
+
+## Done
+
+- Brand, founders, history and heritage lineup
+- Model code and engine code systems
+- Four Scharf chassis and their rules
+- Engine families and geometry
+- Full Scharf lineup, special editions and build counts
+- Technology plan
+- Tuners: Sperber, Rauhfeld, Wolfrath
+- Successor names
+
+## In progress
+
+**Scharf 200B**: see the [build log](builds/200B.md).
+
+## Next
+
+1. Finish the 200B
+2. The rest of the B: 230B, 270B, TB, 300B, S350B, facelift, S500B, STB
+3. The A
+4. The F and K
+5. The S230A and its Evo versions, the S230CA Turbo, the S550CK
+
+## Heritage builds
+
+Suggested order: Pfeil 1500, Pfeil 2, Gleiter L, Brandt, Typ 4 Roadster, Typ 1, then the rest.
+
+## Later
+
+- Race and time-trial versions
+- Sperber, Rauhfeld and Wolfrath cars
+- Successors: Messer, Dolch, Säbel, Schwert, Degen
+- Diesel families D and E
+
+## Open
+
+- Which B models get standard ABS before 1990
+- Engine power figures stay targets until built
+- Concepts to confirm: colours, taglines, motorsport stories
