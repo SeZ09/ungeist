@@ -2,13 +2,9 @@
 
 Things discussed in the original planning conversation that are not (or only partly) written into `docs/`. Statuses: **Agreed**, **Proposed** (suggested, not confirmed), **Idea** (raised, not discussed).
 
-## Lore
+## Moved to docs
 
-- **Kompressor first, turbo later. Agreed.** After the 1973 Pfeil 2 Turbo failure, turbos are taboo at Ungeist. In the 1980s Haller's engineers choose the supercharger instead (no lag, smooth, reliable). Kompressor cars from 1988 (233A Kompressor, 300B Kompressor, 505CK Kompressor); turbos return in 1994 (205A Turbo), and twin-turbo V8s arrive in 1995. The models are in the docs; the story itself should go into `docs/brand.md`.
-- **Edition 40 math. Agreed.** 477 cars of each of the four Edition 40 models (1,908) plus 41 Ungeist Scharf Typ 1 (40 sold, 1 kept) = 1,949, the founding year.
-- **Typ 1 builders. Agreed.** Haller and Brandt are roughly 70–75 years old in 1989 (born around 1915–1920).
-- **Successor launch order. Agreed.** F (Schwert) first in 1994, then B (Säbel), A (Dolch), and the K roadster (Degen) last; the Messer in 1998.
-- **Pre-1982 engine letters.** The lettered G–Z system started in 1982 with the Scharf. Older engines use *Typ* + displacement. Letters A–F are not used for old engines (D and E are reserved for diesels).
+- 2026-12-01: Kompressor-first story (`docs/brand.md`, `docs/timeline.md`), founders' ages (`docs/brand.md`, `docs/models.md`), successor launch order (`docs/future.md`), pre-1982 engine names and family letters (`docs/naming.md`), interior trim (`docs/technology.md`, `docs/naming.md`, `builds/200B.md`). Edition 40 math was already in `docs/models.md`.
 
 ## Technology (Proposed, not yet in `docs/technology.md`)
 
@@ -28,10 +24,7 @@ Things discussed in the original planning conversation that are not (or only par
 
 ## Interiors
 
-- **Seat inserts:** replace the bright white fabric with tan or beige patterned cloth. Wild patterned fabric is an **option for Werk and Black Edition**. **Agreed.**
-- **Wood:** the owner keeps the current wood amount on the base car (the W124 had wood as standard). Interiors will be mixed and matched between models. **Agreed.**
 - **Trim ladder idea. Proposed:** little wood on base cars, more on the upper sixes, full wood and wood-rim wheel on the F, LF and Sperber.
-- Fix: steering-wheel rim texture, door-panel inserts, a clearly marked redline. **Agreed.**
 - The 205A Turbo draft's three-spoke wheel has a small airbag (owner's note), which satisfies the airbag rule.
 
 ## Old drafts (in `media/drafts/`)

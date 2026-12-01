@@ -12,6 +12,8 @@ The Scharf was one name for everything. Its successors each get their own, and t
 | GT | **Degen** | Rapier | K | 1995–1997, last |
 | Premium compact | **Messer** | Knife | — (new) | 1998 |
 
+They arrive one at a time: the Schwert first, then the Säbel, the Dolch and, last, the Degen roadster. The Messer follows in 1998.
+
 ## The Messer
 
 The Messer is not a brave new idea. It is Ungeist going home.

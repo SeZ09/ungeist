@@ -39,7 +39,7 @@ The `docs/` folder is authoritative. When something here and in `docs/` disagree
 - **Engine code:** `[family][displacement][R/V][cylinders]-[hp÷10][N/T/K][redline÷100]-[revision]`, e.g. `G20R6-12N67-A`. Revision: A/B/C Ungeist, S1/S2 Sperber, W1/W2 Wolfrath, HB the Typ 1 only. Power and redline may run to three digits.
 - **Families:** G, H, J, P, U, Y, Z (+ S-prefixed Rennsport versions). D and E reserved for future diesels. Q is the only free letter. **No V6s.**
 - **A engine rule:** fours up to 2.3 L, sixes from 2.5 L (exceptions: S230A Evo line, I5 turbo).
-- **Forced induction story:** turbos are taboo after the failed 1973 Pfeil 2 Turbo; Kompressor engines first (from 1988), turbos return in 1994.
+- **Forced induction story:** turbos are taboo after the failed 1973 Pfeil 2 Turbo; Kompressor engines first (from 1988), turbos return in 1994. The 1988 S230CA Turbo is the one racing-born exception.
 - **Philosophy:** "Safe like a Mercedes, fun like a BMW."
 - **Realism:** check proposals against real 1980s–90s cars and engineering (e.g. mean piston speed for high redlines). The owner values historical accuracy and pushes back with real examples; take corrections seriously.
 
@@ -52,6 +52,7 @@ The `docs/` folder is authoritative. When something here and in `docs/` disagree
 - Be honest in design reviews: name weaknesses plainly (e.g. the generic front grille), with concrete fixes.
 - Older Automation builds shown as screenshots may predate the lore; their badges and figures can be wrong. Judge them as drafts.
 - Engine power figures stay as **targets** until built in Automation.
+- Interiors are mixed and matched between models in Automation.
 - Keep `docs/` updated after every decision, and keep the model list and model timeline in sync.
 
 ## Current state
