@@ -28,6 +28,8 @@ The `docs/` folder is authoritative. When something here and in `docs/` disagree
 | `docs/future.md` | Successors (blade names), Messer, Hellebarde |
 | `builds/200B.md` | Build log of the first car |
 | `ROADMAP.md` | Done, in progress, next, open |
+| `notes/conversation-notes.md` | Things from the planning conversation not yet in `docs/`: agreed lore, proposed technology, design review notes, Automation lessons. **Read this too.** |
+| `media/drafts/` | Screenshots of older draft builds and Automation screens, for reference only |
 
 ## Core rules to keep consistent
 
