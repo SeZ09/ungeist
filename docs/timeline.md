@@ -37,7 +37,7 @@
 
 | Year | Event |
 |---|---|
-| **1982** | **Scharf launch:** A and B sedans. G engine family. Black Edition. |
+| **1982** | **Scharf launch:** A and B sedans. G engine family. Black Edition. Driver airbag standard on every B. |
 | 1983 | Sperber B1 2.7 |
 | 1984 | Sperber B2 2.8 |
 | 1985 | TA and TB touring. At the show: the **K Studie**, plus an A sedan and the unreleased A coupé with the 1.6 turbo concept. |

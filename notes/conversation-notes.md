@@ -6,6 +6,7 @@ Things discussed in the original planning conversation that are not (or only par
 
 - 2026-12-01: Kompressor-first story (`docs/brand.md`, `docs/timeline.md`), founders' ages (`docs/brand.md`, `docs/models.md`), successor launch order (`docs/future.md`), pre-1982 engine names and family letters (`docs/naming.md`), interior trim (`docs/technology.md`, `docs/naming.md`, `builds/200B.md`). Edition 40 math was already in `docs/models.md`.
 - 2026-12-01: decided and recorded: catalytic converters from 1986, on-board computer and memory seats (1986), xenon and double glazing on the F (1991), navigation and side airbags on the Schwert and late K, the wood trim ladder (`docs/technology.md`); Werk and Black Edition rules and model list (`docs/models.md`, `docs/model-timeline.md`, `docs/naming.md`).
+- 2026-12-02: 200B interior review: base seat fabric, no wood on base A and B, driver airbag standard on every B from 1982 and optional on the A (`docs/technology.md`, `builds/200B.md`).
 
 ## Design review notes
 

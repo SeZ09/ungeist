@@ -72,7 +72,7 @@ Black Edition: manual only on the A and B; the F and K Black Editions are also o
 
 | Car | Interior | Entertainment | Safety |
 |---|---|---|---|
-| A, B | Premium | Cassette, later CD | Best 1980s level available; driver airbag optional from ~1985, standard from 1990 |
+| A, B | Premium | Cassette, later CD | Best 1980s level available. Driver airbag standard on every B from 1982, optional on the A |
 | Werk, S | Sport seats | Upgraded cassette, later CD | As base |
 | F, K | Leather and wood | Cassette, CD from ~1987, changer from 1990; car phone optional on F | Driver airbag from launch, passenger airbag from 1990, side airbags on the K from 1995 |
 | LF | Luxury rear seats | Rear controls | As F |
@@ -82,10 +82,10 @@ Black Edition: manual only on the A and B; the F and K Black Editions are also o
 
 | Car | Upholstery | Wood |
 |---|---|---|
-| Base A and B | Tan or beige patterned cloth | Wood trim as standard |
-| A sixes, B from 2.7 L, V8 B | As base, or leather | More wood |
+| Base A and B | Orange-brown velour with black-and-white patterned inserts | No wood |
+| A sixes, B from 2.7 L, V8 B | As base, or leather | Wood trim |
 | F, LF, K, Sperber | Leather | Full wood and a wood-rim steering wheel |
-| Werk, Black Edition | Patterned sport fabric as an option | Black or dark trim instead of wood |
+| Werk, Black Edition | A bolder patterned sport fabric as an option | Black or dark trim instead of wood |
 | S | Sport seats | Black or dark trim instead of wood |
 
 ## Comfort
