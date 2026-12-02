@@ -32,7 +32,6 @@ Forced induction: **K** = Kompressor (supercharged), **T** = turbo. **S-prefixed
 | 230B | B sedan | G · 2.3 I6 |
 | 250B | B sedan | G · 2.5 I6 |
 | 270B | B sedan | G · 2.7 I6 |
-| 300B | B sedan | G · 3.0 I6 |
 
 *Black Edition offered from launch on almost every model.*
 
@@ -46,7 +45,7 @@ Forced induction: **K** = Kompressor (supercharged), **T** = turbo. **S-prefixed
 
 | Code | Car | Engine |
 |---|---|---|
-| Sperber B2 3.2 | 300B sedan | G · 3.2 I6, Sperber |
+| Sperber B2 2.8 | B sedan | G · 2.8 I6, Sperber |
 | 160A | A sedan, tax special | G · 1.6 I4 |
 
 ## 1985
@@ -55,7 +54,7 @@ Forced induction: **K** = Kompressor (supercharged), **T** = turbo. **S-prefixed
 |---|---|---|
 | 200TA, 230TA | A touring | G · I4 |
 | 250TA | A touring | G · 2.5 I6 |
-| 230TB, 270TB, 300TB | B touring | G · I6 |
+| 230TB, 270TB | B touring | G · I6 |
 | K Studie | K concept | Ferrandi Tipo 358 · 3.5 V8 |
 | 1.6 turbo concept | A sedan and coupé, show cars | H · 1.6 I4 T |
 
@@ -72,14 +71,14 @@ Forced induction: **K** = Kompressor (supercharged), **T** = turbo. **S-prefixed
 | 250XA | A sedan, AWD | G · 2.5 I6 |
 | **S230A** | A sedan, Group A homologation | H · 2.3 I4 16v |
 | 253A Werk, 250CA Werk | A sedan and coupé, Werk | G · 2.5 I6 |
-| 203B, 233B, 253B, 273B, 303B | B sedan, Modellpflege | G · I6 |
+| 203B, 233B, 253B, 273B | B sedan, Modellpflege | G · I6 |
 | **S30B** | B sedan, Rennsport, the first two-digit S | SH · 3.0 I6 |
-| 233TB, 273TB, 303TB | B touring, Modellpflege | G · I6 |
+| 233TB, 273TB | B touring, Modellpflege | G · I6 |
 | 203B Taxi | B sedan, taxi | G · 2.0 I6 |
 | 230XB, 230XTB | B sedan and touring, AWD | G · 2.3 I6 |
 | 233B Polizei, 233TB Polizei | B sedan and touring, police | G · 2.3 I6 |
 | 233LB | B long wheelbase, base for Vossberg ambulance and hearse | G · 2.3 I6 |
-| 303B Werk | B sedan, Werk | G · 3.0 I6 |
+| 273B Werk | B sedan, Werk | G · 2.7 I6 |
 | 300F | F sedan | H · 3.0 I6 24v |
 | 380F, 380LF | F sedan and long | P · 3.8 V8 |
 | 420F, 420LF | F sedan and long | P · 4.2 V8 |
@@ -105,9 +104,9 @@ Forced induction: **K** = Kompressor (supercharged), **T** = turbo. **S-prefixed
 | **S230CA Turbo** | A coupé, American racing | H · 2.3 I5 T |
 | **233A Kompressor** | A sedan | H · 2.3 I4 K |
 | **S25CA** | A coupé, Rennsport | SH · 2.5 I4 |
-| 303B 24V, 303TB 24V | B sedan and touring, H 24-valve replaces the G 3.0 | H · 3.0 I6 24v |
+| 300B, 300TB | B sedan and touring | H · 3.0 I6 24v |
 | **S350B** | B sedan | H · 3.5 I6 24v |
-| 303B 24V Werk | B sedan, Werk | H · 3.0 I6 24v |
+| 300B Werk | B sedan, Werk, replacing the 273B Werk | H · 3.0 I6 24v |
 | 500RK | K roadster | P · 5.0 V8 |
 | 500CK Werk, 500RK Werk | K coupé and roadster, Werk | P · 5.0 V8 |
 | Sperber B3 3.5 | B sedan and touring | H · 3.5 I6, Sperber |
@@ -118,11 +117,11 @@ Forced induction: **K** = Kompressor (supercharged), **T** = turbo. **S-prefixed
 |---|---|---|
 | 230RA | A cabrio | G · 2.3 I4 |
 | 250RA | A cabrio | G · 2.5 I6 |
-| **303B Kompressor** | B sedan | H · 3.0 I6 K |
+| **300B Kompressor** | B sedan | H · 3.0 I6 K |
 | 560F, 560LF | F sedan and long | Y · 5.6 V12 |
 | 560CK, 560RK, 560VK | K coupé, roadster, four-seat coupé | Y · 5.6 V12 |
 | 253A Edition 40 | A sedan, 477 built | G · 2.5 I6 |
-| 303B Edition 40 | B sedan, 477 built | H · 3.0 I6 |
+| 300B Edition 40 | B sedan, 477 built | H · 3.0 I6 |
 | 560F Edition 40 | F sedan, 477 built | Y · 5.6 V12 |
 | 560CK Edition 40 | K coupé, 477 built | Y · 5.6 V12 |
 | **Ungeist Scharf Typ 1** | Tribute roadster on the A platform, 41 built: 40 sold, 1 kept by Ungeist | H · 1.5 I4, forged, 12,500 rpm (`H15R4-19N125-HB`) |

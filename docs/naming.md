@@ -62,7 +62,6 @@ The 17-character VIN became standard in 1981, so the 1982 Scharf is the first Un
 Written out on the car, never coded as letters:
 
 - **Turbo**, **Kompressor**
-- **24V**: the 1988–1990 303B and 303TB with the H 3.0 24-valve, set apart from the G 3.0 12-valve
 - **Black Edition**: extra power from tuning around the engine (valve timing, intake, exhaust) and slightly higher revs
 - **Werk**: the step between the normal car and the S model
 - **Evo**, **Evo II**: homologation evolutions

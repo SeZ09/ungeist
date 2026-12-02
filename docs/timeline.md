@@ -39,7 +39,7 @@
 |---|---|
 | **1982** | **Scharf launch:** A and B sedans. G engine family. Black Edition. Driver airbag standard on every B. |
 | 1983 | Sperber B1 2.7 |
-| 1984 | Sperber B2 3.2 |
+| 1984 | Sperber B2 2.8 |
 | 1985 | TA and TB touring. At the show: the **K Studie**, plus an A sedan and the unreleased A coupé with the 1.6 turbo concept. |
 | 1986 | **Modellpflege** of the A and B (codes end in 3). F and K launch on a shared platform, with the A coupé. AWD A and B. H family. **S230A**. Werk on the A and B. Catalytic converters and unleaded fuel on every car. |
 | 1987 | Traction control on F and K |

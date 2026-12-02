@@ -22,7 +22,7 @@
 ## Next
 
 1. Finish the 200B
-2. The rest of the B: 230B, 250B, 270B, 300B, TB, 303B 24V, S350B, facelift, S500B, STB
+2. The rest of the B: 230B, 250B, 270B, TB, 300B, S350B, facelift, S500B, STB
 3. The A
 4. The F and K
 5. The S230A and its Evo versions, the S230CA Turbo, the S550CK

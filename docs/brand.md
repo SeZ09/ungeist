@@ -75,7 +75,7 @@ The Scharf runs until 1998, when the successors return to separate names, one bl
 
 When the Scharf needed more power, Haller's engineers still would not touch a turbocharger. They chose the supercharger instead: instant response, smooth delivery and the durability Haller demanded. Even the 1985 1.6 turbo concept stayed a show car.
 
-The **233A Kompressor** of 1988 was the first Ungeist Kompressor, followed by the **303B Kompressor** in 1989 and the **505CK Kompressor** in 1993. The only turbocharged Ungeist of the period was a racing car with number plates: the **S230CA Turbo**, built in 1988 because American racing demanded it.
+The **233A Kompressor** of 1988 was the first Ungeist Kompressor, followed by the **300B Kompressor** in 1989 and the **505CK Kompressor** in 1993. The only turbocharged Ungeist of the period was a racing car with number plates: the **S230CA Turbo**, built in 1988 because American racing demanded it.
 
 Turbos returned to the range in **1994** with the **205A Turbo** and the new J family. Twin-turbo V8s followed in **1995**.
 

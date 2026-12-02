@@ -7,7 +7,7 @@ Things discussed in the original planning conversation that are not (or only par
 - 2026-12-01: Kompressor-first story (`docs/brand.md`, `docs/timeline.md`), founders' ages (`docs/brand.md`, `docs/models.md`), successor launch order (`docs/future.md`), pre-1982 engine names and family letters (`docs/naming.md`), interior trim (`docs/technology.md`, `docs/naming.md`, `builds/200B.md`). Edition 40 math was already in `docs/models.md`.
 - 2026-12-01: decided and recorded: catalytic converters from 1986, on-board computer and memory seats (1986), xenon and double glazing on the F (1991), navigation and side airbags on the Schwert and late K, the wood trim ladder (`docs/technology.md`); Werk and Black Edition rules and model list (`docs/models.md`, `docs/model-timeline.md`, `docs/naming.md`).
 - 2026-12-02: 200B interior review: base seat fabric, no wood on base A and B, driver airbag standard on every B from 1982, optional on the A until its 1990 standardisation (`docs/technology.md`, `builds/200B.md`).
-- 2026-12-02: G 3.0 300B added at the 1982 launch (300TB 1985, 303B/303TB 1986, 303B 24V with the H engine 1988); Sperber B2 becomes the B2 3.2.
+- 2026-12-02: a G 3.0 300B at the 1982 launch was considered and cut: too many knock-on changes (24V badge, Sperber B2, renamed 1988 cars). The 270B stays the top of the 1982 B range.
 
 ## Design review notes
 
@@ -38,7 +38,7 @@ These were built before the lore existed; badges and figures are wrong by design
 - **Ride height** in Automation is measured from the car's lowest point and depends on the body: judge it by eye (the 200B ended at 261.5 mm).
 - **Braking distance is grip-limited:** once the brakes exceed tyre grip (check the Braking vs Grip graph), bigger brakes, more pistons, vents or ABS do not shorten it. Only tyre size and compound, weight and weight balance do. Lowering the 200B's weight to 1,260 kg and raising tyre quality took it from 48.7 m to 46.5 m. Real class rivals (W124, W201, E34) stopped in the low to mid 40s; the E36 in the high 30s.
 - **Quality sliders** add noticeable cost and engineering time; the 200B went from about $3,690 to $5,360 (still a healthy margin at a $12,900 price).
-- **Cloning engine families:** clone the G-I6 and remove two cylinders for the G-I4, then widen the G-I4 family to 89 × 92 mm so the 2.0 and 2.3 fours fit. The G 3.0 (88.5 mm bore, shared with Sperber's 3.2) and the Typ 1's 1.5 four need their own families.
+- **Cloning engine families:** clone the G-I6 and remove two cylinders for the G-I4, then widen the G-I4 family to 89 × 92 mm so the 2.0 and 2.3 fours fit. Sperber's 2.8 six and the Typ 1's 1.5 four need their own families.
 - **Unused octane warning:** raise compression or pick lower-octane fuel.
 - **Number plates:** set the German-style plate in BeamNG; a UK plate keeps appearing on some exports.
 - **Mod names** are prefixed "SeZ09" so they sort together in BeamNG.

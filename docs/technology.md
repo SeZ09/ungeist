@@ -107,7 +107,7 @@ Black Edition: manual only on the A and B; the F and K Black Editions are also o
 
 | Period | Fuel and exhaust |
 |---|---|
-| 1982–1985 | Leaded fuel, no catalytic converter: regular (92 RON) on the smaller engines, super (98 RON) on the 270B and 300B |
+| 1982–1985 | Leaded fuel, no catalytic converter: regular (92 RON) on the smaller engines, super (98 RON) on the 270B |
 | From 1986 | Catalytic converter and unleaded fuel on every car, from the Modellpflege A and B and the new F and K onwards. Carried-over G engines become revision B with a few hp less (`G20R6-12N67-B`). |
 
 ## In BeamNG
