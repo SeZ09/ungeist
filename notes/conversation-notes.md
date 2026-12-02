@@ -16,7 +16,7 @@ Things discussed in the original planning conversation that are not (or only par
 - **Rear wheel offset:** fixed; the wheels sit nearly flush with the arches.
 - **Rear end:** done. Ribbed rear bumper, chrome-edged plate recess between the lights, red-dominant tail lights with small amber indicators (outer top) and reverse lights (outer bottom), chrome badges.
 - **Big black plastic bumpers are correct** for the W124/W201 reference (owner's correction).
-- **Hood ornament** is visible in BeamNG; low-quality screenshots made it look thin. Now bigger; a shorter stalk with a wider base would stop it reading as an antenna.
+- **Hood ornament** is visible in BeamNG; low-quality screenshots made it look thin. Now bigger and chrome; a shorter stalk with a wider base would stop it reading as an antenna.
 
 ## Interiors
 

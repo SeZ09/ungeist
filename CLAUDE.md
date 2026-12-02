@@ -59,7 +59,7 @@ The `docs/` folder is authoritative. When something here and in `docs/` disagree
 ## Current state
 
 - **First build, 1982 200B:** engine G20R6-12N67-A done (124.4 hp, leaded 92 RON, 10.3:1), suspension, tyres (195/65 R15 95V), brakes (46.5 m, no ABS on base B), weight 1,260 kg, cost $5,362 / price $12,900. Drives very well in BeamNG.
-- **200B to-dos:** hood ornament stalk (shorter, wider base, chrome), period-correct plate if Automation has one, steering-wheel rim, door-panel inserts, automatic trim. Interior settled: orange-brown velour with black-and-white inserts, burgundy wheel and console, no wood, driver airbag (standard on every B).
+- **200B to-dos:** hood ornament stalk (shorter, wider base), automatic trim. Automation has no period-correct plate, so the modern EU plate stays. Interior settled: orange-brown velour with black-and-white inserts, burgundy wheel and console, no wood, driver airbag (standard on every B).
 - **200B Black Edition:** about 143 hp (`G20R6-14N70-A`, 7,000 rpm), viscous LSD, manual only; needs a Black Edition badge, visibly larger exhaust, smoked tail lights, glossier Nachtschwarz.
 - Several older drafts exist (450B, Sperber B6 4.5 sedan, 205A Turbo, 205A Turbo Black Edition, a V12 B concept) and will be rebuilt to match the lore.
 
