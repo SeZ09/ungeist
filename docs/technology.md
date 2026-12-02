@@ -38,10 +38,15 @@ Black Edition: manual only on the A and B; the F and K Black Editions are also o
 
 | Aid | Introduction |
 |---|---|
-| ABS | Standard on F and K from 1986; not on base B models (e.g. 200B) or the A in 1982; standard across the range from 1990 |
+| ABS | Standard on the B from the 270B up from 1982, and on F and K from launch (1986); not on the 200B, 230B, 250B or the A until 1990; standard across the range from 1990 |
 | Traction control | 1987 on F and K, optional on B; standard on A and B from 1990; always switchable |
 | Stability control | 1995, late F and K only |
 | Homologation cars | ABS only |
+
+## Wheels
+
+- **Base B (200B to 250B):** steel wheels with full covers, 195/65 R15
+- **From the 270B up:** the Ungeist house alloy, 205/60 R15
 
 ## Suspension
 
@@ -102,7 +107,7 @@ Black Edition: manual only on the A and B; the F and K Black Editions are also o
 
 | Period | Fuel and exhaust |
 |---|---|
-| 1982–1985 | Leaded fuel, no catalytic converter |
+| 1982–1985 | Leaded fuel, no catalytic converter: regular (92 RON) on the smaller engines, super (98 RON) on the 270B and 300B |
 | From 1986 | Catalytic converter and unleaded fuel on every car, from the Modellpflege A and B and the new F and K onwards. Carried-over G engines become revision B with a few hp less (`G20R6-12N67-B`). |
 
 ## In BeamNG

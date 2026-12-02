@@ -15,7 +15,9 @@
 
 ## In progress
 
-**Scharf 200B**: see the [build log](builds/200B.md).
+**Scharf 200B**: see the [build log](builds/200B.md). Automatic trim still to come.
+
+**Scharf 270B**: see the [build log](builds/270B.md).
 
 ## Next
 
@@ -38,6 +40,5 @@ Suggested order: Pfeil 1500, Pfeil 2, Gleiter L, Brandt, Typ 4 Roadster, Typ 1, 
 
 ## Open
 
-- Which B models get standard ABS before 1990
 - Engine power figures stay targets until built
 - Concepts to confirm: colours, taglines, motorsport stories

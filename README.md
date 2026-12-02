@@ -52,6 +52,7 @@ Highlights: the **S230A** touring-car homologation sedan and its Evo versions, t
 | [Timeline](docs/timeline.md) | 1949–1998, year by year |
 | [The future](docs/future.md) | The blade-named successors and the Messer |
 | [Build log: 200B](builds/200B.md) | The first car being built |
+| [Build log: 270B](builds/270B.md) | The top six of the 1982 launch range |
 | [Roadmap](ROADMAP.md) | What is done, in progress and planned |
 
 ## Current build: 1982 Scharf 200B

@@ -27,6 +27,7 @@ The `docs/` folder is authoritative. When something here and in `docs/` disagree
 | `docs/timeline.md` | Year-by-year history |
 | `docs/future.md` | Successors (blade names), Messer, Hellebarde |
 | `builds/200B.md` | Build log of the first car |
+| `builds/270B.md` | Build log of the 270B, the second car |
 | `ROADMAP.md` | Done, in progress, next, open |
 | `notes/conversation-notes.md` | Things from the planning conversation not yet in `docs/`: agreed lore, proposed technology, design review notes, Automation lessons. **Read this too.** |
 | `media/drafts/` | Screenshots of older draft builds and Automation screens, for reference only |
@@ -61,6 +62,7 @@ The `docs/` folder is authoritative. When something here and in `docs/` disagree
 - **First build, 1982 200B:** engine G20R6-12N67-A done (124.4 hp, leaded 92 RON, 10.3:1), suspension, tyres (195/65 R15 95V), brakes (46.5 m, no ABS on base B), weight 1,260 kg, cost $5,362 / price $12,900. Drives very well in BeamNG.
 - **200B to-dos:** automatic trim, BeamNG check of the current build. Automation has no period-correct plate, so the modern EU plate stays. Interior settled: orange-brown velour with black-and-white inserts, burgundy wheel and console, no wood, driver airbag (standard on every B).
 - **200B Black Edition:** about 143 hp (`G20R6-14N70-A`, 7,000 rpm), viscous LSD, manual only; needs a Black Edition badge, visibly larger exhaust, smoked tail lights, glossier Nachtschwarz.
+- **Next build, 1982 270B:** G27R6-16N62-A (84 × 81.2 mm, ~165 hp, leaded 98 RON), standard ABS, house alloy wheels on 205/60 R15, gas mono-tube dampers, wood trim. See `builds/270B.md`.
 - Several older drafts exist (450B, Sperber B6 4.5 sedan, 205A Turbo, 205A Turbo Black Edition, a V12 B concept) and will be rebuilt to match the lore.
 
 ## Open questions
