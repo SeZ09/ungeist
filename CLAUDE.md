@@ -51,7 +51,7 @@ The `docs/` folder is authoritative. When something here and in `docs/` disagree
 - Never use a term or code before it has been explained in a conversation.
 - Ask focused questions to settle decisions (multiple-choice Q&A rounds worked well), give a recommendation, then record decisions in `docs/`.
 - Be honest in design reviews: name weaknesses plainly (e.g. the generic front grille), with concrete fixes.
-- Older Automation builds shown as screenshots may predate the lore; their badges and figures can be wrong. Judge them as drafts.
+- Older Automation builds shown as screenshots may predate the lore; their badges and figures can be wrong. Judge them as drafts. The 200B shots in `media/` are older than the current build; judge the car from the owner's latest screenshots.
 - Engine power figures stay as **targets** until built in Automation.
 - Interiors are mixed and matched between models in Automation.
 - Keep `docs/` updated after every decision, and keep the model list and model timeline in sync.
@@ -59,7 +59,7 @@ The `docs/` folder is authoritative. When something here and in `docs/` disagree
 ## Current state
 
 - **First build, 1982 200B:** engine G20R6-12N67-A done (124.4 hp, leaded 92 RON, 10.3:1), suspension, tyres (195/65 R15 95V), brakes (46.5 m, no ABS on base B), weight 1,260 kg, cost $5,362 / price $12,900. Drives very well in BeamNG.
-- **200B to-dos:** grille identity (a pointed "arrowhead" lower edge plus a chrome surround is the leading idea), rear wheel offset (front 25 / rear 60, rear sits too deep), steering-wheel rim, door-panel inserts, automatic trim. Interior settled: orange-brown velour with black-and-white inserts, burgundy wheel and console, no wood, driver airbag (standard on every B).
+- **200B to-dos:** rear end (plainer than the front), bigger and more refined hood ornament, period-correct plate if Automation has one, steering-wheel rim, door-panel inserts, automatic trim. Interior settled: orange-brown velour with black-and-white inserts, burgundy wheel and console, no wood, driver airbag (standard on every B).
 - **200B Black Edition:** about 143 hp (`G20R6-14N70-A`, 7,000 rpm), viscous LSD, manual only; needs a Black Edition badge, visibly larger exhaust, smoked tail lights, glossier Nachtschwarz.
 - Several older drafts exist (450B, Sperber B6 4.5 sedan, 205A Turbo, 205A Turbo Black Edition, a V12 B concept) and will be rebuilt to match the lore.
 
