@@ -72,7 +72,7 @@ Black Edition: manual only on the A and B; the F and K Black Editions are also o
 
 | Car | Interior | Entertainment | Safety |
 |---|---|---|---|
-| A, B | Premium | Cassette, later CD | Best 1980s level available. Driver airbag standard on every B from 1982, optional on the A |
+| A, B | Premium | Cassette, later CD | Best 1980s level available. Driver airbag standard on every B from 1982; optional on the A, standard from 1990 |
 | Werk, S | Sport seats | Upgraded cassette, later CD | As base |
 | F, K | Leather and wood | Cassette, CD from ~1987, changer from 1990; car phone optional on F | Driver airbag from launch, passenger airbag from 1990, side airbags on the K from 1995 |
 | LF | Luxury rear seats | Rear controls | As F |

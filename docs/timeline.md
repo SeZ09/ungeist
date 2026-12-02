@@ -45,7 +45,7 @@
 | 1987 | Traction control on F and K |
 | 1988 | **233A Kompressor**, the first Ungeist Kompressor. Werk on the K. **S250A Evo**, **S230CA Turbo**, S350B, 500RK roadster. Sperber B3. |
 | 1989 | **Edition 40** and the **Ungeist Scharf Typ 1**, hand-built by Haller and Brandt. Y-family V12 and the F1 programme. 560F, 560CK, 560RK. RA cabrio. Sperber B4. |
-| **1990** | **Facelift.** V12 stroked to 6.0 L. U-family V8. **S255A Evo II**, 600F, **S600F**. |
+| **1990** | **Facelift.** Driver airbag standard on the A. V12 stroked to 6.0 L. U-family V8. **S255A Evo II**, 600F, **S600F**. |
 | 1991 | **450B**, **S500B**. Sperber B5 6.0. |
 | ~1992 | Ferrandi Tipo 6212 test cars. S350STA, S350STB. Sperber B6 4.5 (sedan and touring). |
 | 1993 | Successors revealed. Sperber B7 6.0 Coupé. |
