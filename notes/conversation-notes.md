@@ -13,11 +13,10 @@ Things discussed in the original planning conversation that are not (or only par
 - **Front grille: the owner keeps the current square-mesh grille** (it fits the period, next to the Senator, 740, W201 and W124). The arrowhead idea below is parked.
 - *Earlier review:* **Front grille is the weakest part of the design.** The dark mesh grille reads generic, and the chrome egg-crate grille on some drafts reads American (Cadillac/Lincoln). Leading idea: a **pointed "arrowhead" lower edge** (tied to Pfeil = arrow, Scharf = sharp, blade successors) plus **one chrome surround** around grille and headlights (like E32/E34). The green V12 B concept already had a pointed centre, and the owner liked the idea. Thinner vertical bars read more German.
 - **Chrome window surrounds** on luxury trims (Mercedes-style), black on Werk and S.
-- **Tail lights:** the amber section is large and saturated, slightly Opel-like; a larger red section or softer amber would look more upmarket (taste, not a flaw).
 - **Rear wheel offset:** fixed; the wheels sit nearly flush with the arches.
-- **Rear end** is plainer than the front. Owner agrees, fix not decided yet.
+- **Rear end:** done. Ribbed rear bumper, chrome-edged plate recess between the lights, red-dominant tail lights with small amber indicators (outer top) and reverse lights (outer bottom), chrome badges.
 - **Big black plastic bumpers are correct** for the W124/W201 reference (owner's correction).
-- **Hood ornament** is visible in BeamNG; low-quality screenshots made it look thin. Owner will make it bigger and more refined.
+- **Hood ornament** is visible in BeamNG; low-quality screenshots made it look thin. Now bigger; a shorter stalk with a wider base would stop it reading as an antenna.
 
 ## Interiors
 
