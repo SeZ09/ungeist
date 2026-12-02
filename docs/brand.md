@@ -4,7 +4,7 @@
 
 ![Ungeist eagle badge](../media/eagle-badge.png)
 
-![Ungeist eagle hood ornament](../media/eagle-hood-ornament.png)
+![Ungeist eagle hood ornament](../media/eagle-hood-ornament-chrome.png)
 
 ## Identity
 

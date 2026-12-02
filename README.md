@@ -58,9 +58,13 @@ Highlights: the **S230A** touring-car homologation sedan and its Evo versions, t
 
 The pre-facelift E-segment sedan with the 2.0 litre G-family six is the base for the whole project.
 
-![Scharf 200B on the street](media/200B-1982-street.png)
+![Scharf 200B, front](media/200B-1982-beamng-front.png)
 
-![Scharf 200B in Rauchsilber](media/200B-1982-studio-front.png)
+![Scharf 200B, rear at sunset](media/200B-1982-beamng-rear-sunset.png)
+
+![Scharf 200B sliding](media/200B-1982-beamng-drift.png)
+
+![Scharf 200B cockpit](media/200B-1982-beamng-cockpit.png)
 
 **G20R6-12N67-A**: 2.0 L inline-6, 124 hp at 6,200 rpm, 161 Nm at 4,100 rpm, 6,700 rpm redline.
 
