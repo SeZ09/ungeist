@@ -10,7 +10,7 @@ In three-digit model codes, `560` and `600` always mean the V12. Two-digit Renns
 
 | Family | Year | Design | Variants | Range | Used in |
 |---|---|---|---|---|---|
-| **G** | 1982 | Cast iron, SOHC, 2 valves per cylinder | I4, I6 | I4 1.8–2.3 · I6 2.0–2.7 | Base A and B |
+| **G** | 1982 | Cast iron, SOHC, 2 valves per cylinder | I4, I6 | I4 1.8–2.3 · I6 2.0–3.0 | Base A and B |
 | **H** | 1986 | DOHC, 4 valves per cylinder | I4, I5 turbo, I6 | I4 2.0–2.5 · I5 2.3 · I6 3.0–3.5 | S230A and Evos, S230CA Turbo, facelift A and B, B and F sixes, S350 models |
 | **J** | 1994 | Modern DOHC turbo | I4 | 2.0 | 205A Turbo, successors |
 | **P** | 1986 | Iron SOHC V8 | V8 | 3.8–5.0 | Pre-facelift F and K |
@@ -60,7 +60,8 @@ Automation families: **G-I6** at 84.0 × 81.2 mm (cast iron, SOHC, 2 valves, sta
 | G23R6 | 84 × 69 | 2,294 cc | 230B |
 | G25R6 | 84 × 75 | 2,494 cc | 250A |
 | G27R6 | 84 × 81.2 | 2,700 cc | Same cylinder as G18R4 |
-| G28R6 | 86 × 81.2 | 2,830 cc | Sperber; its own Automation family |
+| G30R6 | 88.5 × 81.2 | 2,997 cc | 300B; its own Automation family |
+| G32R6 | 88.5 × 86.7 | 3,200 cc | Sperber B2 3.2; same family as G30R6 |
 
 ### H family
 
@@ -90,13 +91,15 @@ From 1986 every engine runs with a catalytic converter on unleaded fuel; carried
 | G23R4-13N60-A | 2.3 I4, ~130 hp | 230A | Target |
 | G25R6-15N63-A | 2.5 I6, ~150 hp | 250A | Target |
 | G27R6-16N62-A | 2.7 I6, ~165 hp | 270B | Target |
+| G30R6-18N62-A | 3.0 I6, ~185 hp | 300B | Target |
+| G32R6-21N62-S1 | 3.2 I6, ~205 hp, Sperber | Sperber B2 3.2 | Target |
 | H16R4-15T65-A | 1.6 I4 turbo, ~150 hp | 1985 concept | Target |
 | H20R4-14N65-A | 2.0 I4 16v, ~140 hp | 205A | Target |
 | H23R4-19N75-A | 2.3 I4 16v, ~195 hp | S230A | Target |
 | H25R4-22N78-A | 2.5 I4 16v, ~220 hp | S250A Evo | Target |
 | H25R4-24N80-B | 2.5 I4 16v, ~235 hp | S255A Evo II | Target |
 | H23R5-22T65-A | 2.3 I5 turbo, ~220 hp | S230CA Turbo | Target |
-| H30R6-22N68-A | 3.0 I6 24v, ~220 hp | 300B, 300F | Target |
+| H30R6-22N68-A | 3.0 I6 24v, ~220 hp | 303B 24V, 300F | Target |
 | H35R6-30N72-A | 3.5 I6 24v, ~300 hp | S350B, S350STA, S350STB | Target |
 | J20R4-17T60-A | 2.0 I4 turbo, ~170 hp | 205A Turbo | Target |
 | P38V8-20N58-A | 3.8 V8, ~205 hp | 380F, 380CK | Target |
@@ -107,7 +110,7 @@ From 1986 every engine runs with a catalytic converter on unleaded fuel; carried
 | U45V8-38T60-A | 4.5 V8 twin-turbo, ~380 hp | 450B/F/CK Turbo | Target |
 | U50V8-40K60-A | 5.0 V8 supercharged, ~400 hp | 505CK Kompressor | Target |
 | H23R4-17K62-A | 2.3 I4 supercharged, ~170 hp | 233A Kompressor | Target |
-| H30R6-25K65-A | 3.0 I6 supercharged, ~250 hp | 300B Kompressor | Target |
+| H30R6-25K65-A | 3.0 I6 supercharged, ~250 hp | 303B Kompressor | Target |
 | J23R4-20T60-A | 2.3 I4 turbo, ~200 hp | 235A Turbo | Target |
 | H30R6-27T62-A | 3.0 I6 turbo, ~270 hp | 305B Turbo | Target |
 | Y56V12-38N65-A | 5.6 V12, ~380 hp | 560F | Target |

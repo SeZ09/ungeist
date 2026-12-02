@@ -50,19 +50,20 @@ The complete list of Scharf variants, 1982–1998. Code rules are in [Naming sys
 |---|---|---|---|---|
 | 1982 | **200B** | Sedan | G 2.0 I6 | The first build |
 | 1982 | 230B, 250B, 270B | Sedan | G 2.3, 2.5, 2.7 I6 | |
+| 1982 | 300B | Sedan | G 3.0 I6 | Top of the range |
 | 1982 | 200B Taxi | Sedan | G 2.0 I6 | Ivory taxi package |
-| 1985 | 230TB, 270TB | Touring | G | |
-| 1986 | 203B, 233B, 253B, 273B | Sedan | G | Modellpflege |
+| 1985 | 230TB, 270TB, 300TB | Touring | G | |
+| 1986 | 203B, 233B, 253B, 273B, 303B | Sedan | G | Modellpflege |
 | 1986 | **S30B** | Sedan | SH 3.0 I6 | Rennsport; the first two-digit S |
-| 1986 | 233TB, 273TB | Touring | G | Modellpflege |
+| 1986 | 233TB, 273TB, 303TB | Touring | G | Modellpflege |
 | 1986 | 230XB, 230XTB | Sedan, touring | G 2.3 I6 | All-wheel drive |
 | 1986 | 203B Taxi | Sedan | G 2.0 I6 | Modellpflege |
 | 1986 | 233B Polizei, 233TB Polizei | Sedan, touring | G 2.3 I6 | Police |
 | 1986 | 233LB | Long wheelbase | G 2.3 I6 | Base for the ambulance and hearse built by Karosseriebau Vossberg |
-| 1988 | 300B, 300TB | Sedan, touring | H 3.0 I6 | |
+| 1988 | 303B 24V, 303TB 24V | Sedan, touring | H 3.0 I6 | The H 24-valve replaces the G 3.0 |
 | 1988 | **S350B** | Sedan | H 3.5 I6 | First performance B |
-| 1989 | **300B Kompressor** | Sedan | H 3.0 I6 supercharged | |
-| 1989 | 300B Edition 40 | Sedan | H 3.0 I6 | 40th anniversary |
+| 1989 | **303B Kompressor** | Sedan | H 3.0 I6 supercharged | |
+| 1989 | 303B Edition 40 | Sedan | H 3.0 I6 | 40th anniversary |
 | 1990 | 205B, 235B, 255B, 275B, 305B | Sedan | G, H | Facelift |
 | 1990 | 235TB, 275TB, 305TB | Touring | | Facelift |
 | 1990 | 235XB, 235XTB | Sedan, touring | | Facelift, all-wheel drive |
@@ -144,8 +145,8 @@ The step between the Black Edition and the S models: lowered sport suspension, g
 | Year | Werk models | Engine |
 |---|---|---|
 | 1986 | 253A Werk, 250CA Werk | G 2.5 I6 |
-| 1986 | 273B Werk | G 2.7 I6 |
-| 1988 | 300B Werk, replacing the 273B Werk | H 3.0 I6 |
+| 1986 | 303B Werk | G 3.0 I6 |
+| 1988 | 303B 24V Werk | H 3.0 I6 |
 | 1988 | 500CK Werk, 500RK Werk | P 5.0 V8 |
 | 1990 | 255A Werk | G 2.5 I6 |
 | 1990 | 310CA Werk | H 3.1 I6 |
@@ -154,7 +155,7 @@ The step between the Black Edition and the S models: lowered sport suspension, g
 
 ## Edition 40 (1989)
 
-Ungeist's 40th anniversary. Glossy Nachtschwarz or Rauchsilber, a numbered plaque, special interior. **477 of each segment** (253A, 300B, 560F and 560CK Edition 40: 1,908 cars) **plus 41 of a special Scharf** (40 sold, 1 kept by Ungeist) makes **1,949**, the founding year.
+Ungeist's 40th anniversary. Glossy Nachtschwarz or Rauchsilber, a numbered plaque, special interior. **477 of each segment** (253A, 303B, 560F and 560CK Edition 40: 1,908 cars) **plus 41 of a special Scharf** (40 sold, 1 kept by Ungeist) makes **1,949**, the founding year.
 
 ### Ungeist Scharf Typ 1
 
@@ -179,7 +180,7 @@ The Edition 40 special: a tribute roadster to the 1951 Typ 1, the car that won *
 | Name | Year | Based on |
 |---|---|---|
 | B1 2.7 | 1983 | A sedan |
-| B2 2.8 | 1984 | B sedan |
+| B2 3.2 | 1984 | 300B sedan |
 | B3 3.5 | 1988 | B sedan, touring |
 | B4 3.5 | 1989 | A sedan, coupé |
 | B5 6.0 | 1991 | F sedan |

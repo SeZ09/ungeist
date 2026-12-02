@@ -24,10 +24,10 @@ Representative models, not every combination.
 
 | Year | Models | Notes |
 |---|---|---|
-| 1982 | **200B**, 230B, 270B | G-family sixes only |
+| 1982 | **200B**, 230B, 250B, 270B, 300B | G-family sixes only |
 | 1985 | TB | Touring |
-| 1986 | 203B, 233B, 273B; 230XB, 230XTB | Modellpflege (light rework); all-wheel drive |
-| 1988 | 300B, **S350B** | H-family sixes; the first performance B |
+| 1986 | 203B, 233B, 253B, 273B, 303B; 230XB, 230XTB | Modellpflege (light rework); all-wheel drive |
+| 1988 | 303B 24V, **S350B** | The H-family 24-valve six replaces the G 3.0; the first performance B |
 | 1990 | 205B, 235B, 275B, 305B, **S355B** | Facelift |
 | 1991 | **450B**, **S500B** | The comfortable V8 executive sedan (like the 400E) and the V8 performance sedan (like the 500E) |
 | 1992 | **S350STB** | Performance touring |

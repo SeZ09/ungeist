@@ -18,7 +18,7 @@ Founded around **1965** by a former Ungeist racing engineer. For almost twenty y
 | Car | Year | Based on | Engine |
 |---|---|---|---|
 | B1 2.7 | 1983 | A sedan | G-family six, enlarged to 2.7 L |
-| B2 2.8 | 1984 | B sedan | G-family six, enlarged to 2.8 L |
+| B2 3.2 | 1984 | 300B sedan | G-family 3.0 six, stroked to 3.2 L |
 | B3 3.5 | 1988 | B sedan, touring | H-family 3.5 L six |
 | B4 3.5 | 1989 | A sedan, coupé | H-family 3.5 L six |
 | B5 6.0 | 1991 | F sedan | Y-family 6.0 L V12 |
