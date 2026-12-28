@@ -15,7 +15,7 @@
 
 ## In progress
 
-**Scharf 200B**: see the [build log](builds/200B.md). Automatic trim still to come.
+**Scharf 200B**: see the [build log](builds/200B.md). The automatic exists in the patched BeamNG version and awaits its test drive.
 
 **Scharf 270B**: see the [build log](builds/270B.md).
 

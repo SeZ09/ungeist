@@ -1,0 +1,223 @@
+#!/usr/bin/env python3
+"""Patch the Automation export of the 200B for BeamNG.drive.
+
+Usage: python3 patch_200b.py <unpacked mod folder> <output.zip>
+
+The folder is the one holding `art/` and `vehicles/`. It is not modified; the
+patched copy goes into the zip. Lamps are found by position, not by name, so
+the script can be run again on a fresh export of the same car.
+"""
+import json
+import re
+import sys
+import zipfile
+from pathlib import Path
+
+HALOGEN = (255, 226, 188)          # light on the road
+HALOGEN_GLOW = [1, 0.78, 0.5]      # lit bulb and lens
+TAIL_RED = (255, 45, 30)
+AUTO_GEARS = (2.09, 2.48, 1.48, 1.00, 0.73)   # R, 1-4
+AUTO_FINAL = 4.27
+
+LAMP = re.compile(r'^\s*\["(\w+)", "SPOTLIGHT", "(l_[a-z]+_\d+)_0"')
+
+
+def need(ok, what):
+    if not ok:
+        sys.exit(f"patch failed: {what}")
+
+
+def number(line, key):
+    return float(re.search(rf'"{key}":([\d.]+)', line).group(1))
+
+
+def set_number(line, key, value):
+    return re.sub(rf'"{key}":[\d.]+', f'"{key}":{value:.6f}', line)
+
+
+def set_colour(line, rgb):
+    r, g, b = rgb
+    return re.sub(r'"lightColor":\{[^}]*\}',
+                  f'"lightColor":{{"r":{r}, "g":{g}, "b":{b}, "a":255}}', line)
+
+
+def patch_main(text, log):
+    pos = {m[1]: tuple(map(float, m.group(2, 3, 4))) for m in re.finditer(
+        r'\["(l_[a-z]+_\d+)_0", (-?[\d.]+), (-?[\d.]+), (-?[\d.]+),', text)}
+    need(pos, "no lamp nodes")
+
+    # Merge the bulb and lens beams of each headlamp into the front one.
+    lines = text.split("\n")
+    front = {}
+    for line in lines:
+        m = LAMP.match(line)
+        if m and m[1] in ("lowbeam", "highbeam"):
+            x, y, _ = pos[m[2]]
+            if y < -1.5:
+                front.setdefault((m[1], x > 0), []).append(
+                    (y, m[2], number(line, "lightBrightness")))
+    need(len(front) == 4, "expected a low and a high beam on each side")
+    keep = {(func, min(lamps)[1]): sum(l[2] for l in lamps)
+            for (func, _), lamps in front.items()}
+
+    out, count = [], dict.fromkeys(("headlamp", "tail", "rear", "cabin", "merged"), 0)
+    for line in lines:
+        m = LAMP.match(line)
+        if not m:
+            out.append(line)
+            continue
+        func, lamp = m[1], m[2]
+        x, y, _ = pos[lamp]
+        kind = lamp.split("_")[1]
+        if abs(x) < 0.1 and abs(y) < 1.5:
+            count["cabin"] += 1                    # clock glass, hazard switch
+            continue
+        if func in ("lowbeam", "highbeam"):
+            if y < -1.5:
+                if (func, lamp) not in keep:
+                    count["merged"] += 1
+                    continue
+                line = set_number(line, "lightBrightness", keep[func, lamp])
+                line = set_colour(line, HALOGEN).replace(
+                    '"lightRange"', '"lightCastShadows":true, "lightRange"')
+                count["headlamp"] += 1
+            elif kind == "tl" and func == "lowbeam":
+                line = line.replace('["lowbeam"', '["lowhighbeam"', 1)
+                line = set_colour(set_number(line, "lightBrightness", 0.35), TAIL_RED)
+                line = set_number(line, "lightRange", 4)
+                count["tail"] += 1
+            else:
+                count["rear"] += 1                 # white beams facing backwards
+                continue
+        elif func == "brake":
+            line = set_colour(line, TAIL_RED)
+        out.append(line)
+    need(count["tail"] == 2 and count["headlamp"] == 4, f"lamp count {count}")
+    text = "\n".join(out)
+    log.append(f"lamps: {count}")
+
+    text, n = re.subn(r'"lightCastShadows":true,\n', '"lightCastShadows":false,\n', text, count=1)
+    need(n == 1, "lamp defaults")
+
+    # The hazard switch uses a brake light lens and an indicator bulb.
+    text, a = re.subn(r'("\w*fixtureglass_brakelight_009_\d+":\{"simpleFunction":)\{"brake":0\.49\}',
+                      r'\1{"lowhighbeam":0.49,"brake":1}', text)
+    text, b = re.subn(r'("\w*fixtureglass_brakelight_011_\d+":\{"simpleFunction":)\{"brake":0\.49\}',
+                      r'\1{"hazard":0.49}', text)
+    text, c = re.subn(r'("material_84_fixturebulb_light_003_\d+":\{"simpleFunction":)\{"signal_L":0\.49\}',
+                      r'\1{"hazard":0.49}', text)
+    need((a, b, c) == (1, 1, 1), f"glow maps {(a, b, c)}")
+    return text
+
+
+def patch_materials(text, log):
+    mats, n = json.loads(text), 0
+    for name, mat in mats.items():
+        stage = mat.get("Stages", [{}])[0]
+        if "emissiveFactor" not in stage:
+            continue
+        if re.search(r"fixturebulb_light_001|fixtureglass_headlight_002", name):
+            stage["emissiveFactor"] = HALOGEN_GLOW
+            n += 1
+        elif re.search(r"fixtureglass_brakelight_009_\d+_on$", name):
+            stage["emissiveFactor"] = [0.28, 0.0047, 0.0023]   # dimmer than the brake light
+            n += 1
+    need(n == 5, f"lamp materials {n}")
+    log.append(f"materials: {n}")
+    return json.dumps(mats, indent=1)
+
+
+def automatic(uid):
+    rev, *fwd = AUTO_GEARS
+    return {
+        f"Camso_Transmission_automatic_{uid}": {
+            "information": {"authors": "SeZ09", "name": "200B 4-Speed Automatic Transmission", "value": 1500},
+            "slotType": "Camso_Transmission",
+            "slots": [["type", "default", "description"],
+                      ["Camso_TransferCase", f"Camso_TransferCase_RWD_{uid}", "Drive Type"]],
+            "powertrain": [["type", "name", "inputName", "inputIndex"],
+                           ["torqueConverter", "torqueConverter", "mainEngine", 1],
+                           ["automaticGearbox", "gearbox", "torqueConverter", 1]],
+            "gearbox": {"uiName": "Gearbox", "gearRatios": [-rev, 0, *fwd], "friction": 6,
+                        "parkLockTorque": 3000, "oneWayViscousCoef": 11, "gearboxNode:": ["engine0"]},
+            "torqueConverter": {"uiName": "Torque Converter", "converterDiameter": 0.25,
+                                "converterStiffness": 8, "couplingAVRatio": 0.9,
+                                "stallTorqueRatio": 1.9, "lockupClutchTorque": 350},
+            "vehicleController": {"automaticModes": "PRND21", "defaultAutomaticMode": "P",
+                                  "useSmartAggressionCalculation": False,
+                                  "calculateOptimalLoadShiftPoints": True,
+                                  "transmissionGearChangeDelay": 1.5,
+                                  "gearboxDecisionSmoothingUp": 0.5, "gearboxDecisionSmoothingDown": 0.5,
+                                  "lowShiftDownRPM": 1250, "lowShiftUpRPM": 2300,
+                                  "torqueConverterLockupRPM": 1700, "torqueConverterLockupRange": 300,
+                                  "torqueConverterLockupMinGear": 4}},
+        f"Camso_finaldrive_rear_automatic_{uid}": {
+            "information": {"name": f"{AUTO_FINAL} Rear Final Drive (Automatic)", "value": 150},
+            "slotType": "Camso_finaldrive_rear",
+            "rearDiff": {"gearRatio": AUTO_FINAL}}}
+
+
+def paint(rgb, metallic, roughness):
+    return {"baseColor": [*rgb, 1], "clearcoat": 1, "clearcoatRoughness": 0,
+            "metallic": metallic, "roughness": roughness}
+
+
+def main(src, dst):
+    src, log = Path(src), []
+    need((src / "vehicles").is_dir(), "no vehicles/ in that folder")
+    car = next(p for p in (src / "vehicles").iterdir() if p.is_dir())
+    info = json.loads((car / "info.json").read_text())      # also drops duplicate paints
+    uid = info["default_pc"]
+    new = {}
+
+    def put(rel, data):
+        new[(car / rel).relative_to(src).as_posix()] = data if isinstance(data, bytes) else data.encode()
+
+    def dump(obj):
+        return json.dumps(obj, indent=2, ensure_ascii=False) + "\n"
+
+    put(f"{uid}/{uid}_main.jbeam", patch_main((car / uid / f"{uid}_main.jbeam").read_text(), log))
+    put(f"{uid}.materials.json", patch_materials((car / f"{uid}.materials.json").read_text(), log))
+    put(f"{uid}/scharf_automatic_{uid}.jbeam", dump(automatic(uid)))
+
+    paints = info["paints"]
+    info.update({"Name": "Scharf", "Brand": "Ungeist", "Type": "Car", "Body Style": "Sedan",
+                 "Country": "Germany", "Author": "SeZ09, exported from Automation (Camshaft Software LTD)",
+                 "Description": "Safe like a Mercedes, fun like a BMW.",
+                 "Years": {"min": 1982, "max": 1985}})
+    info["paints"] = {"Rauchsilber": paints.pop("Default1"),
+                      "Tannengrün": paint((0.012, 0.075, 0.035), 0.35, 0.35),
+                      "Elfenbein": paint((0.80, 0.73, 0.55), 0.0, 0.4), **paints}
+    put("info.json", dump(info))
+
+    cfg = json.loads((car / f"info_{uid}.json").read_text())
+    cfg.update({"Configuration": "200B", "Value": 12900, "defaultPaintName1": "Rauchsilber",
+                "Description": "2.0 straight-six, 5-speed manual.", "Years": {"min": 1982, "max": 1985}})
+    put(f"info_{uid}.json", dump(cfg))
+    # Weight and 0-100 are estimates until measured in game.
+    cfg = dict(cfg, **{"Configuration": "200B Automatic", "Transmission": "Automatic", "Value": 13900,
+                       "Description": "2.0 straight-six, 4-speed automatic.", "0-100 km/h": 11.0,
+                       "Top Speed": 55.6, "Weight": cfg["Weight"] + 15})
+    cfg["Weight/Power"] = round(cfg["Weight"] / cfg["Power"], 4)
+    put(f"info_{uid}_automatic.json", dump(cfg))
+
+    pc = json.loads((car / f"{uid}.pc").read_text())
+    pc["parts"].update({"Camso_Transmission": f"Camso_Transmission_automatic_{uid}",
+                        "Camso_finaldrive_rear": f"Camso_finaldrive_rear_automatic_{uid}"})
+    pc.pop("vars", None)
+    put(f"{uid}_automatic.pc", dump(pc))
+    put(f"{uid}_automatic.png", (car / f"{uid}.png").read_bytes())
+
+    with zipfile.ZipFile(dst, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+        for p in sorted(src.rglob("*")):
+            rel = p.relative_to(src).as_posix()
+            if p.is_file() and rel not in new:
+                z.write(p, rel)
+        for rel, data in new.items():
+            z.writestr(rel, data)
+    print(*log, *sorted(new), sep="\n")
+
+
+if __name__ == "__main__":
+    need(len(sys.argv) == 3, __doc__)
+    main(*sys.argv[1:])
