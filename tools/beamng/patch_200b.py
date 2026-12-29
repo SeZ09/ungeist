@@ -13,6 +13,7 @@ import sys
 import zipfile
 from pathlib import Path
 
+import cabin
 import selector
 
 HALOGEN = (255, 205, 135)          # light on the road
@@ -22,7 +23,6 @@ AUTO_GEARS = (2.09, 2.48, 1.48, 1.00, 0.73)   # R, 1-4
 AUTO_FINAL = 4.55
 LAMP_FORWARD = 0.09                 # m, clears the bulb and lens so they cast no shadow
 
-ZERO = {"x": 0, "y": 0, "z": 0}
 LAMP = re.compile(r'^\s*\["(\w+)", "SPOTLIGHT", "(l_[a-z]+_\d+)_0"')
 
 
@@ -109,12 +109,6 @@ def patch_main(text, log):
     for lamp in {lamp for _, lamp in keep}:
         move(lamp, lambda i, x, y, z: (x, y - LAMP_FORWARD, z))
 
-    # The hazard switch's old brake light nodes now carry the automatic's lever.
-    pivot = next(l for l in pos if l.startswith("l_bl") and abs(pos[l][0]) < 0.1)
-    body = re.search(r'_body0", \["CarBody"\], \[\], (\{"pos":\{"x":(-?[\d.]+), "y":(-?[\d.]+), "z":(-?[\d.]+)\}.*?\}\})\]', text)
-    x, y, z = (-selector.PIVOT[0] / 100, float(body[3]) - selector.PIVOT[1] / 100, float(body[4]) + selector.PIVOT[2] / 100)
-    move(pivot, lambda i, *_: (x + 0.1 * (i == 1), y - 0.1 * (i == 2), z))
-
     text, n = re.subn(r'"lightCastShadows":true,\n', '"lightCastShadows":false,\n', text, count=1)
     need(n == 1, "lamp defaults")
 
@@ -126,7 +120,8 @@ def patch_main(text, log):
     text, c = re.subn(r'("material_84_fixturebulb_light_003_\d+":\{"simpleFunction":)\{"signal_L":0\.49\}',
                       r'\1{"hazard":0.49}', text)
     need((a, b, c) == (1, 1, 1), f"glow maps {(a, b, c)}")
-    return text, pivot, body[1]
+    body = re.search(r'_body0", \["CarBody"\], \[\], (\{"pos".*?\}\})\]', text)
+    return text, body[1]
 
 
 def patch_materials(text, log):
@@ -146,7 +141,7 @@ def patch_materials(text, log):
     return json.dumps(mats, indent=1)
 
 
-def automatic(uid, pivot, place):
+def automatic(uid, props, place):
     rev, *fwd = AUTO_GEARS
     return {
         f"Camso_Transmission_automatic_{uid}": {
@@ -158,8 +153,7 @@ def automatic(uid, pivot, place):
                            [f"{uid}_selector_gate", ["CarBody"], [], place]],
             "props": [["func", "mesh", "idRef:", "idX:", "idY:", "baseRotation", "rotation", "translation",
                        "min", "max", "offset", "multiplier"],
-                      ["gear_A", f"{uid}_selector_lever", f"{pivot}_0", f"{pivot}_1", f"{pivot}_2",
-                       ZERO, {"x": -selector.TRAVEL, "y": 0, "z": 0}, ZERO, 0, 1, 0, 1]],
+                      *props],
             "powertrain": [["type", "name", "inputName", "inputIndex"],
                            ["torqueConverter", "torqueConverter", "mainEngine", 1],
                            ["automaticGearbox", "gearbox", "torqueConverter", 1]],
@@ -200,29 +194,38 @@ def main(src, dst):
     def dump(obj):
         return json.dumps(obj, indent=2, ensure_ascii=False) + "\n"
 
-    text, pivot, place = patch_main((car / uid / f"{uid}_main.jbeam").read_text(), log)
-    put(f"{uid}/{uid}_main.jbeam", text)
+    main_file, place = patch_main((car / uid / f"{uid}_main.jbeam").read_text(), log)
+    body, meshes, props, manual, auto, main_file, count = cabin.build(
+        uid, (car / uid / f"{uid}_bodymesh.dae").read_text(), main_file)
+    log.append(f"moving parts: {count}")
+    main_file, n = re.subn(r'(\["cefaero"\])', r'\1,\n\t        ["scharfCabin"]', main_file)
+    need(n == 1, "controller list")
+    put(f"{uid}/{uid}_main.jbeam", main_file)
+    put(f"{uid}/{uid}_bodymesh.dae", body)
+    put("lua/controller/scharfCabin.lua", (Path(__file__).parent / "scharfCabin.lua").read_text())
+    put("input_actions_scharf.json", dump({"scharf_wipers": {
+        "order": 1, "title": "Windscreen wiper", "desc": "Off, slow, fast",
+        "onDown": "controller.getControllerSafe('scharfCabin').cycleWipers()"}}))
+    put("inputmaps/keyboard_scharf.json", dump({"bindings": [{"control": "k", "action": "scharf_wipers"}]}))
+
     materials = (car / f"{uid}.materials.json").read_text()
     put(f"{uid}.materials.json", patch_materials(materials, log))
-    put(f"{uid}/scharf_automatic_{uid}.jbeam", dump(automatic(uid, pivot, json.loads(place))))
-
-    # The manual lever leaves the body and comes back with the manual gearboxes.
-    body, lever = selector.cut_lever((car / uid / f"{uid}_bodymesh.dae").read_text())
-    need(1300 < len(lever) < 1700, f"gear lever: {len(lever)} triangles")
-    log.append(f"manual lever: {len(lever)} triangles")
-    put(f"{uid}/{uid}_bodymesh.dae", body)
     names = {}
     for short in (selector.SUEDE, selector.PLASTIC, selector.BLACK, selector.WHITE, selector.CHROME):
         found = sorted(m for m in json.loads(materials) if re.fullmatch(rf"material_\d+_{short}_{uid}", m))
         need(found, f"material {short}")
         names[short] = found[0]
-    put(f"{uid}/scharf_selector_{uid}.dae", selector.write_dae(
-        {f"{uid}_manual_lever": lever, f"{uid}_selector_gate": selector.gate(),
-         f"{uid}_selector_lever": selector.to_prop(selector.lever())}, names))
-    row = (f'"flexbodies": [\n\t\t\t["mesh", "[group]:", "nonFlexMaterials"],\n'
-           f'\t\t\t["{uid}_manual_lever", ["CarBody"], [], {place}],\n\t\t],')
+    put(f"{uid}/scharf_cabin_{uid}.dae", selector.write_dae(meshes, names))
+
+    # Clutch pedal and gear stick come with the manual gearboxes, the selector with the automatic.
+    put(f"{uid}/scharf_automatic_{uid}.jbeam", dump(automatic(uid, auto, json.loads(place))))
+    rows = "\n".join(f"\t\t\t{json.dumps(p)}," for p in manual)
+    extra = (f'"flexbodies": [\n\t\t\t["mesh", "[group]:", "nonFlexMaterials"],\n'
+             f'\t\t\t["{uid}_manual_plate", ["CarBody"], [], {place}],\n\t\t],\n'
+             f'\t\t"props": [\n\t\t\t["func", "mesh", "idRef:", "idX:", "idY:", "baseRotation", "rotation", '
+             f'"translation", "min", "max", "offset", "multiplier"],\n{rows}\n\t\t],')
     for rel, parts in ((f"{uid}/camso_transmission_{uid}.jbeam", 1), ("camso_transmission_sequential.jbeam", 2)):
-        text, n = re.subn(r'("slotType"\s*:\s*"Camso_Transmission",)', lambda m: f"{m[1]}\n\t\t{row}", (car / rel).read_text())
+        text, n = re.subn(r'("slotType"\s*:\s*"Camso_Transmission",)', lambda m: f"{m[1]}\n\t\t{extra}", (car / rel).read_text())
         need(n == parts, rel)
         put(rel, text)
 

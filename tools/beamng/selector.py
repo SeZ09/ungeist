@@ -1,9 +1,8 @@
-"""Swap the gear lever: cut the manual one out of the body, build an automatic one.
+"""The automatic's selector, and a small Collada writer.
 
 All coordinates are the body mesh's own: centimetres, x right, y forward, z up.
 """
 import math
-import re
 
 LEVER_BOX = ((-6.0, 39.9, 42.7), (6.0, 51.8, 58.3))     # manual lever and gaiter
 PIVOT = (0.0, 45.8, 33.5)
@@ -12,40 +11,6 @@ TOP = 43.47                                             # console surface
 SUEDE, PLASTIC, BLACK, WHITE, CHROME = (
     "cs_suede_inst", "mi_plastic_matte", "mi_plastic_matte_black",
     "mi_plastic_matte_white", "fixtureopaque_chrome_001")
-
-
-def cut_lever(dae):
-    """Return the DAE without the manual lever, and the lever as triangles."""
-    start = dae.index('_body0-lib"')
-    start = dae.rindex("<geometry", 0, start)
-    end = dae.index("</geometry>", start)
-    geo = dae[start:end]
-
-    def floats(name, stride):
-        raw = re.search(rf'<float_array id="[^"]*_body0-{name}-array"[^>]*>([^<]*)<', geo)[1].split()
-        return [tuple(map(float, raw[i:i + stride])) for i in range(0, len(raw), stride)]
-
-    pos, nor, uv = floats("POSITION", 3), floats("Normal0", 3), floats("UV0", 2)
-    lo, hi = LEVER_BOX
-    inside = [all(a <= c <= b for a, c, b in zip(lo, p, hi)) for p in pos]
-    lever = []
-
-    def block(m):
-        idx = m[4].split()
-        rows = [idx[i:i + 12] for i in range(0, len(idx), 12)]
-        keep = []
-        for row in rows:
-            if all(inside[int(row[i])] for i in (0, 4, 8)):
-                lever.append((m[2], [(pos[int(row[i])], nor[int(row[i + 1])], uv[int(row[i + 2])])
-                                     for i in (0, 4, 8)]))
-            else:
-                keep.append(" ".join(row))
-        if len(keep) == len(rows):
-            return m[0]
-        return f'<triangles count="{len(keep)}" material="{m[2]}">{m[3]}<p>\n{" ".join(keep)}\n</p>'
-
-    geo = re.sub(r'<triangles count="(\d+)" material="([^"]+)">(.*?)<p>([^<]*)</p>', block, geo, flags=re.S)
-    return dae[:start] + geo + dae[end:], lever
 
 
 class Shape:
@@ -141,19 +106,6 @@ def lever():
     s.blob(SUEDE, (0, PIVOT[1], 54.6), (2.5, 1.55, 2.0))
     s.blob(BLACK, (-2.45, PIVOT[1] + 0.25, 54.9), (0.35, 0.6, 0.6))      # release button, driver's side
     return s.tris
-
-
-def to_prop(tris):
-    """Tilt to P, then into prop axes: x left, y up, z forward, origin at the pivot."""
-    a = math.radians(TRAVEL / 2)
-    c, s = math.cos(a), math.sin(a)
-
-    def turn(v):
-        x, y, z = v
-        y, z = y * c + z * s, z * c - y * s
-        return (-x, z, y)
-    return [(m, [(turn(tuple(p[i] - PIVOT[i] for i in range(3))), turn(n), uv) for p, n, uv in t])
-            for m, t in tris]
 
 
 def write_dae(meshes, materials):
