@@ -13,12 +13,16 @@ import sys
 import zipfile
 from pathlib import Path
 
-HALOGEN = (255, 226, 188)          # light on the road
-HALOGEN_GLOW = [1, 0.78, 0.5]      # lit bulb and lens
+import selector
+
+HALOGEN = (255, 205, 135)          # light on the road
+HALOGEN_GLOW = [1, 0.6, 0.25]     # lit bulb and lens
 TAIL_RED = (255, 45, 30)
 AUTO_GEARS = (2.09, 2.48, 1.48, 1.00, 0.73)   # R, 1-4
-AUTO_FINAL = 4.27
+AUTO_FINAL = 4.55
+LAMP_FORWARD = 0.09                 # m, clears the bulb and lens so they cast no shadow
 
+ZERO = {"x": 0, "y": 0, "z": 0}
 LAMP = re.compile(r'^\s*\["(\w+)", "SPOTLIGHT", "(l_[a-z]+_\d+)_0"')
 
 
@@ -96,6 +100,21 @@ def patch_main(text, log):
     text = "\n".join(out)
     log.append(f"lamps: {count}")
 
+    def move(lamp, at):
+        nonlocal text
+        text, n = re.subn(rf'(\["{lamp}_(\d)", )(-?[\d.]+), (-?[\d.]+), (-?[\d.]+)',
+                          lambda m: m[1] + ", ".join(f"{c:.6f}" for c in at(int(m[2]), *map(float, m.group(3, 4, 5)))), text)
+        need(n == 3, f"nodes of {lamp}")
+
+    for lamp in {lamp for _, lamp in keep}:
+        move(lamp, lambda i, x, y, z: (x, y - LAMP_FORWARD, z))
+
+    # The hazard switch's old brake light nodes now carry the automatic's lever.
+    pivot = next(l for l in pos if l.startswith("l_bl") and abs(pos[l][0]) < 0.1)
+    body = re.search(r'_body0", \["CarBody"\], \[\], (\{"pos":\{"x":(-?[\d.]+), "y":(-?[\d.]+), "z":(-?[\d.]+)\}.*?\}\})\]', text)
+    x, y, z = (-selector.PIVOT[0] / 100, float(body[3]) - selector.PIVOT[1] / 100, float(body[4]) + selector.PIVOT[2] / 100)
+    move(pivot, lambda i, *_: (x + 0.1 * (i == 1), y - 0.1 * (i == 2), z))
+
     text, n = re.subn(r'"lightCastShadows":true,\n', '"lightCastShadows":false,\n', text, count=1)
     need(n == 1, "lamp defaults")
 
@@ -107,7 +126,7 @@ def patch_main(text, log):
     text, c = re.subn(r'("material_84_fixturebulb_light_003_\d+":\{"simpleFunction":)\{"signal_L":0\.49\}',
                       r'\1{"hazard":0.49}', text)
     need((a, b, c) == (1, 1, 1), f"glow maps {(a, b, c)}")
-    return text
+    return text, pivot, body[1]
 
 
 def patch_materials(text, log):
@@ -127,7 +146,7 @@ def patch_materials(text, log):
     return json.dumps(mats, indent=1)
 
 
-def automatic(uid):
+def automatic(uid, pivot, place):
     rev, *fwd = AUTO_GEARS
     return {
         f"Camso_Transmission_automatic_{uid}": {
@@ -135,21 +154,26 @@ def automatic(uid):
             "slotType": "Camso_Transmission",
             "slots": [["type", "default", "description"],
                       ["Camso_TransferCase", f"Camso_TransferCase_RWD_{uid}", "Drive Type"]],
+            "flexbodies": [["mesh", "[group]:", "nonFlexMaterials"],
+                           [f"{uid}_selector_gate", ["CarBody"], [], place]],
+            "props": [["func", "mesh", "idRef:", "idX:", "idY:", "baseRotation", "rotation", "translation",
+                       "min", "max", "offset", "multiplier"],
+                      ["gear_A", f"{uid}_selector_lever", f"{pivot}_0", f"{pivot}_1", f"{pivot}_2",
+                       ZERO, {"x": -selector.TRAVEL, "y": 0, "z": 0}, ZERO, 0, 1, 0, 1]],
             "powertrain": [["type", "name", "inputName", "inputIndex"],
                            ["torqueConverter", "torqueConverter", "mainEngine", 1],
                            ["automaticGearbox", "gearbox", "torqueConverter", 1]],
-            "gearbox": {"uiName": "Gearbox", "gearRatios": [-rev, 0, *fwd], "friction": 6,
+            "gearbox": {"uiName": "Gearbox", "gearRatios": [-rev, 0, *fwd], "friction": 4,
                         "parkLockTorque": 3000, "oneWayViscousCoef": 11, "gearboxNode:": ["engine0"]},
-            "torqueConverter": {"uiName": "Torque Converter", "converterDiameter": 0.25,
-                                "converterStiffness": 8, "couplingAVRatio": 0.9,
-                                "stallTorqueRatio": 1.9, "lockupClutchTorque": 350},
+            "torqueConverter": {"uiName": "Torque Converter", "converterDiameter": 0.24,
+                                "converterStiffness": 10, "couplingAVRatio": 0.9,
+                                "stallTorqueRatio": 2.1, "lockupClutchTorque": 350},
             "vehicleController": {"automaticModes": "PRND21", "defaultAutomaticMode": "P",
-                                  "useSmartAggressionCalculation": False,
                                   "calculateOptimalLoadShiftPoints": True,
-                                  "transmissionGearChangeDelay": 1.5,
-                                  "gearboxDecisionSmoothingUp": 0.5, "gearboxDecisionSmoothingDown": 0.5,
-                                  "lowShiftDownRPM": 1250, "lowShiftUpRPM": 2300,
-                                  "torqueConverterLockupRPM": 1700, "torqueConverterLockupRange": 300,
+                                  "transmissionGearChangeDelay": 0.6,
+                                  "gearboxDecisionSmoothingUp": 5, "gearboxDecisionSmoothingDown": 2,
+                                  "lowShiftDownRPM": 1400, "lowShiftUpRPM": 2400,
+                                  "torqueConverterLockupRPM": 2000, "torqueConverterLockupRange": 300,
                                   "torqueConverterLockupMinGear": 4}},
         f"Camso_finaldrive_rear_automatic_{uid}": {
             "information": {"name": f"{AUTO_FINAL} Rear Final Drive (Automatic)", "value": 150},
@@ -176,9 +200,31 @@ def main(src, dst):
     def dump(obj):
         return json.dumps(obj, indent=2, ensure_ascii=False) + "\n"
 
-    put(f"{uid}/{uid}_main.jbeam", patch_main((car / uid / f"{uid}_main.jbeam").read_text(), log))
-    put(f"{uid}.materials.json", patch_materials((car / f"{uid}.materials.json").read_text(), log))
-    put(f"{uid}/scharf_automatic_{uid}.jbeam", dump(automatic(uid)))
+    text, pivot, place = patch_main((car / uid / f"{uid}_main.jbeam").read_text(), log)
+    put(f"{uid}/{uid}_main.jbeam", text)
+    materials = (car / f"{uid}.materials.json").read_text()
+    put(f"{uid}.materials.json", patch_materials(materials, log))
+    put(f"{uid}/scharf_automatic_{uid}.jbeam", dump(automatic(uid, pivot, json.loads(place))))
+
+    # The manual lever leaves the body and comes back with the manual gearboxes.
+    body, lever = selector.cut_lever((car / uid / f"{uid}_bodymesh.dae").read_text())
+    need(1300 < len(lever) < 1700, f"gear lever: {len(lever)} triangles")
+    log.append(f"manual lever: {len(lever)} triangles")
+    put(f"{uid}/{uid}_bodymesh.dae", body)
+    names = {}
+    for short in (selector.SUEDE, selector.PLASTIC, selector.BLACK, selector.WHITE, selector.CHROME):
+        found = sorted(m for m in json.loads(materials) if re.fullmatch(rf"material_\d+_{short}_{uid}", m))
+        need(found, f"material {short}")
+        names[short] = found[0]
+    put(f"{uid}/scharf_selector_{uid}.dae", selector.write_dae(
+        {f"{uid}_manual_lever": lever, f"{uid}_selector_gate": selector.gate(),
+         f"{uid}_selector_lever": selector.to_prop(selector.lever())}, names))
+    row = (f'"flexbodies": [\n\t\t\t["mesh", "[group]:", "nonFlexMaterials"],\n'
+           f'\t\t\t["{uid}_manual_lever", ["CarBody"], [], {place}],\n\t\t],')
+    for rel, parts in ((f"{uid}/camso_transmission_{uid}.jbeam", 1), ("camso_transmission_sequential.jbeam", 2)):
+        text, n = re.subn(r'("slotType"\s*:\s*"Camso_Transmission",)', lambda m: f"{m[1]}\n\t\t{row}", (car / rel).read_text())
+        need(n == parts, rel)
+        put(rel, text)
 
     paints = info["paints"]
     info.update({"Name": "Scharf", "Brand": "Ungeist", "Type": "Car", "Body Style": "Sedan",
@@ -196,7 +242,7 @@ def main(src, dst):
     put(f"info_{uid}.json", dump(cfg))
     # Weight and 0-100 are estimates until measured in game.
     cfg = dict(cfg, **{"Configuration": "200B Automatic", "Transmission": "Automatic", "Value": 13900,
-                       "Description": "2.0 straight-six, 4-speed automatic.", "0-100 km/h": 11.0,
+                       "Description": "2.0 straight-six, 4-speed automatic.", "0-100 km/h": 10.5,
                        "Top Speed": 55.6, "Weight": cfg["Weight"] + 15})
     cfg["Weight/Power"] = round(cfg["Weight"] / cfg["Power"], 4)
     put(f"info_{uid}_automatic.json", dump(cfg))
@@ -208,7 +254,7 @@ def main(src, dst):
     put(f"{uid}_automatic.pc", dump(pc))
     put(f"{uid}_automatic.png", (car / f"{uid}.png").read_bytes())
 
-    with zipfile.ZipFile(dst, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+    with zipfile.ZipFile(dst, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as z:
         for p in sorted(src.rglob("*")):
             rel = p.relative_to(src).as_posix()
             if p.is_file() and rel not in new:
