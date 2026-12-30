@@ -9,10 +9,9 @@ Boxes and curves are in the body mesh's coordinates (centimetres, x right,
 y forward, z up).
 """
 import math
-import re
 
 import solid
-from vectors import cross, dot, turned, unit
+from vectors import cross, dot, unit
 
 DOORS = ("fl", "fr", "rl", "rr")
 NAMES = tuple(f"door_{d}" for d in DOORS) + ("bonnet", "boot")
@@ -22,12 +21,10 @@ cowl = lambda x: 101.5 - 0.00277 * x * x        # rear edge of the bonnet
 scuttle = lambda x: -186.5 + 0.00207 * x * x    # front edge of the boot lid
 FRONT_EDGE = 60.2                               # the bonnet ends just above the headlamps
 LAMP_TOP, PLATE_HALF = 59.5, 36.5               # the boot lid goes around the tail lamps
-SHELF_CUT = -122
 
 # Angle when open, and seconds to get there.
 RECESS = ((-34.5, 41.5), (34.5, 58.0))               # number plate, inside its surround (x, z)
 OPEN = {**{f"door_{d}": (62 if d[0] == "f" else 66, 0.9) for d in DOORS}, "bonnet": (52, 1.4), "boot": (70, 1.2)}
-MASS = {**{f"door_{d}": 8.4 for d in DOORS}, "bonnet": 8.0, "boot": 7.0}
 
 
 # ---------------------------------------------------------------- geometry
@@ -135,6 +132,22 @@ def rim(material, edges, start, end):
     return out
 
 
+def soften(tris, degrees=38):
+    """Shared normals where faces meet at a small angle, so that bent bands look round."""
+    near, faces, limit = {}, [], math.cos(math.radians(degrees))
+    for m, t in tris:
+        n = cross(add(t[1][0], t[0][0], -1), add(t[2][0], t[0][0], -1))
+        if dot(n, n) < 1e-14:
+            continue
+        faces.append((m, t, n, unit(n)))
+        for p, _, _ in t:
+            near.setdefault(key(p), []).append(faces[-1])
+    out = []
+    for m, t, _, u in faces:
+        out.append((m, [(p, unit(tuple(map(sum, zip(*(f[2] for f in near[key(p)] if dot(f[3], u) > limit))))), uv) for p, _, uv in t]))
+    return out
+
+
 def fine(tris, size):
     """Halve triangles until no edge is longer than size."""
     out, todo = [], list(tris)
@@ -173,17 +186,20 @@ def inward(name):
     return lambda p: unit((0, min(1, max(0, (82 - p[2]) / 5)), -min(1, max(0, (p[2] - 74) / 5)))) if p[1] < -228 else (0, 0, -1)
 
 
-def thicken(skin, way, depth, material, upper=None):
+def thicken(skin, way, depth, material, upper=None, foot=None):
     """An inner skin, and bands around every edge. Around a window the band is the rubber that holds the glass."""
     out = []
     for _, t in skin:
         mid = sum(p[2] for p, _, _ in t) / 3
         m = upper if upper and mid > BELT else material
         out.append((m, [(add(p, way(p), depth), tuple(-c for c in n), (0, 0)) for p, n, _ in reversed(t)]))
+    if foot:                                                # black below a door's card, where paint would show past the sill
+        above, below = clip(out, lambda p: p[2] - 23)
+        out = above + [(foot, t) for _, t in below]
     edges = border(skin)
     window = {k for loop in loops(edges) if min(p[2] for e in loop.values() for p in e) > 60 for k in loop} if upper else set()
     for m, wanted in ((material, lambda k: k not in window), (upper, lambda k: k in window)):
-        out += rim(m, [e for k, e in edges.items() if wanted(k)], lambda p: p, lambda p: add(p, way(p), depth))
+        out += soften(rim(m, [e for k, e in edges.items() if wanted(k)], lambda p: p, lambda p: add(p, way(p), depth)))
     return out
 
 
@@ -275,8 +291,27 @@ def pocket_back(card, axle):
     return [(m, [((math.copysign(NEW_BACK, p[0]), fit(p[1], 0), fit(p[2], 1)), n, uv) for p, n, uv in t]) for m, t in old]
 
 
+def capped(tris, y, ahead):
+    """A moulding cut at a door gap: 3 mm shorter, its hollow end closed. ahead: which side of the gap it lies on."""
+    s = 1 if ahead else -1
+    where = y if callable(y) else lambda z: y
+    tris, _ = clip(tris, lambda p: s * (p[1] - where(p[2])) - 0.3)
+    ends = [e for e in border(tris).values() if all(abs(p[1] - where(p[2]) - s * 0.3) < 0.02 for p in e)]
+    if not ends:
+        return tris
+    c = tuple(sum(p[k] for e in ends for p in e) / 2 / len(ends) for k in range(3))
+    dark = max((m for m, _ in tris), key=lambda m: "black" in m or "vinyl" in m)
+    for a, b in ends:
+        f = face(dark, a, b, c)
+        out = [(m, t if n[1] * s < 0 else [(p, (0, -s, 0), uv) for p, _, uv in reversed(t)]) for m, t in f for n in (t[0][1],)]
+        tris = tris + out
+    return tris
+
+
 def cut(body, paint, black, looks):
     """Returns the panels' meshes, the additions to the fixed body and the side mouldings per host."""
+    import doors                                            # both build on this module
+    import trunk
     span = lambda rows, k: [f(body.pos[v][k] for r in rows for v in body.corners[r]) for f in (min, max)]
     shell = max(body.pieces, key=len)
     skins = {}
@@ -332,7 +367,7 @@ def cut(body, paint, black, looks):
         pocket = [(m, [((p[0] - side * (BACK - NEW_BACK), *p[1:]), nn, uv) for p, nn, uv in t]) for m, t in body.take(inside)]
         card = body.take(card)
         pocket += pocket_back(card, d[0])
-        mesh[n] = skins[n] + thicken(skins[n], inward(n), 4.5, paint, black) + body.take(rows) + pocket + fitted(card, skins[n])
+        mesh[n] = skins[n] + thicken(skins[n], inward(n), 4.5, paint, black, looks.vinyl) + body.take(rows) + pocket + fitted(card, skins[n])
     mesh["bonnet"] = skins["bonnet"] + thicken(skins["bonnet"], inward("bonnet"), 1.8, paint) + body.part((-45, 100, 69), (45, 212, 80))
     lid = [p for p in body.pieces if p[0] not in body.gone and body.inside(p, (-62, -243, 39.5), (62, -228.9, 76))
            and (span(p, 2)[0] > LAMP_TOP or max(map(abs, span(p, 0))) < PLATE_HALF)]
@@ -353,19 +388,33 @@ def cut(body, paint, black, looks):
     for s, x0, x1 in (("l", -88.2, -82.8), ("r", 82.8, 88.2)):
         def sections(tris):
             ahead, rest = clip(tris, lambda p: p[1] - GAP_FRONT)
-            return ahead, *clip(rest, lambda p: p[1] - GAP_MIDDLE)
+            front, rear = clip(rest, lambda p: p[1] - GAP_MIDDLE)
+            return capped(ahead, GAP_FRONT, True), capped(capped(front, GAP_FRONT, False), GAP_MIDDLE, True), capped(rear, GAP_MIDDLE, False)
+        def tail(tris, z):
+            """What reaches past the rear door's sloping edge stays on the body."""
+            (_, y0, _), (_, y1, _) = (doors.edge(skins[f"door_r{s}"], h, False) for h in (z - 2.5, z + 2.5))
+            y = lambda h: y0 + (y1 - y0) * (h - z + 2.5) / 5
+            return capped(tris, y, True), capped(tris, y, False)
         ahead, front, rear = sections(body.part((x0, -107, 36), (x1, 117, 39)))
-        fixed += ahead
+        rear, rest = tail(rear, 37.5)
+        fixed += ahead + rest
         mesh[f"door_f{s}"] += front
         mesh[f"door_r{s}"] += rear
         ahead, front, rear = sections(body.part((x0, -107, 30), (x1, 117, 35.5)))
+        rear, rest = tail(rear, 33)
+        fixed += rest
         side |= {f"side_{s}": ahead, f"side_f{s}": front, f"side_r{s}": rear}
 
     fixed += jambs(skins, paint, black)
     fixed += engine_bay(skins["bonnet"], paint, black)
-    fixed += boot(body, skins["boot"], paint, looks.carpet)
+    fixed += trunk.build(body, skins["boot"], paint, looks, scuttle) + doors.on_body(looks, skins, paint)
+    mesh["boot"] += trunk.lid(skins["boot"], looks)
     mat, _ = clip(skins["bonnet"], lambda p: min(52 - abs(p[0]), p[1] - 113, 192 - p[1]))
-    mesh["bonnet"] += [(looks.quilt, [(add(p, (0, 0, -2.6)), (0, 0, -1), (0, 0)) for p, _, _ in reversed(t)]) for _, t in mat]
+    mat = [(looks.quilt, [(add(p, (0, 0, -3.0)), (0, 0, -1), (0, 0)) for p, _, _ in reversed(t)]) for _, t in mat]
+    c = (0, 152)                                            # its edge is pressed flat against the bonnet
+    turn = lambda p: (p[0] + 0.02 * (p[0] - c[0]), p[1] + 0.025 * (p[1] - c[1]), p[2] + 1.4)
+    band = rim(looks.quilt, border(mat).values(), lambda p: p, turn)
+    mesh["bonnet"] += mat + band + [(m, [(p, tuple(-k for k in n), uv) for p, n, uv in reversed(t)]) for m, t in band]
     return mesh, fixed, side, skins
 
 
@@ -381,7 +430,7 @@ def jambs(skins, paint, black):
         shared = set(outer["f"]) & set(outer["r"])
         edges = [e for d in "fr" for k, e in outer[d].items() if k not in shared]
         depth = lambda p: 5 if p[2] > BELT + 3 else 15 if p[2] < 24 else 9
-        out += rim(paint, edges, lambda p: p, lambda p: add(p, way(p), depth(p)))
+        out += soften(rim(paint, edges, lambda p: p, lambda p: add(p, way(p), depth(p))))
         out += rim(black, edges, lambda p: add(p, way(p), depth(p)), lambda p: add(p, way(p), depth(p) + 1.2))
         for line in chains(edges):                          # the rubber the doors close on
             line = [q for i, q in enumerate(line) if not i or math.dist(q, line[i - 1]) > 0.8]
@@ -392,7 +441,7 @@ def jambs(skins, paint, black):
         if len(line) < 5 or line[-1][2] - line[0][2] < 90:
             raise SystemExit("patch failed: the doors do not meet")
         def ring(p):                                        # beside the windows it stands behind the doors' lining
-            a, b = (5.2, 9.6) if p[2] > BELT else (2, 8)
+            a, b = (5.2, 9.6) if p[2] > BELT else (4.8, 8.6)
             return [add(p, (way(p)[0] * i, y, 0)) for i, y in ((a, 5), (a, -5), (b, -5), (b, 5))]
         for a, b in zip(line, line[1:]):
             ra, rb = ring(a), ring(b)
@@ -416,204 +465,3 @@ def engine_bay(skin, paint, black):
     out += rim(paint, front, lambda p: p, lock(FRONT_EDGE)) + rim(paint, front, lock(FRONT_EDGE), lock(55))
     out += box(black, (-57, 93, 42), (64, 96, 50))                      # hides the dashboard's lower edge in the firewall
     return out
-
-
-def boot(body, skin, paint, carpet):
-    edges = border(skin).values()
-    top = [e for e in edges if min(p[2] for p in e) > 74]
-    back = [e for e in edges if e not in top]
-    out = rim(paint, top, lambda p: p, lambda p: add(p, (0, 0, -4)))
-    behind = lambda p: (p[0], max(p[1], -239.2), p[2]) if abs(p[0]) < 34 else p      # behind the number plate
-    out += rim(paint, back, behind, lambda p: (p[0], -225, p[2]))
-    # The export's liner fills the boot; keep its front edge and put a flat parcel shelf behind it.
-    rows = [r for p in body.pieces if len(p) < 400 and body.inside(p, (-72, -214, 51), (72, -110, 77)) for r in p
-            if "mi_plastic_matte" in body.rows[r][1]]
-    shelf, _ = clip(body.take(rows), lambda p: p[1] - SHELF_CUT)
-    if not shelf:
-        raise SystemExit("patch failed: no parcel shelf")
-    out += shelf
-    for i in range(10):
-        x0, x1 = -71 + 14.2 * i, -56.8 + 14.2 * i
-        out += face(shelf[0][0], (x0, SHELF_CUT, 75.6), (x1, SHELF_CUT, 75.6), (x1, scuttle(x1) + 0.4, 79), (x0, scuttle(x0) + 0.4, 79))
-    F, W, S, N, D, R, T = 40, 40, 69, -146, -178, -225, 62       # floor, wheel arches, sides, front, step, rear, arch top
-    quad = lambda *p: face(carpet, *p)
-    out += quad((-W, N, F), (W, N, F), (W, D, F), (-W, D, F)) + quad((-S, D, F), (S, D, F), (S, R, F), (-S, R, F))
-    out += quad((-S, N, F), (S, N, F), (S, N, 74), (-S, N, 74))
-    for s in (-1, 1):
-        out += quad((s * W, N, F), (s * W, D, F), (s * W, D, T), (s * W, N, T)) + quad((s * W, N, T), (s * S, N, T), (s * S, D, T), (s * W, D, T))
-        out += quad((s * W, D, F), (s * S, D, F), (s * S, D, T), (s * W, D, T))
-        out += quad((s * S, N, T), (s * S, D, T), (s * S, D, 77), (s * S, N, 74)) + quad((s * S, D, F), (s * S, R, F), (s * S, R, 72), (s * S, D, 77))
-        out += quad((s * PLATE_HALF, R, F), (s * S, R, F), (s * S, R, LAMP_TOP), (s * PLATE_HALF, R, LAMP_TOP))
-    low = min(p[2] for e in back for p in e)
-    return out + quad((-PLATE_HALF, R, F), (PLATE_HALF, R, F), (PLATE_HALF, R, low), (-PLATE_HALF, R, low))
-
-
-# ---------------------------------------------------------------- physics
-
-# Nodes in mesh coordinates; x is for the left side of the doors. "skin" snaps to the panel.
-# hinges: two points on the axis. latch: nodes the actuators hold. handle: what is clicked.
-def layout(name):
-    if name.startswith("door"):
-        s = -1 if name[-1] == "l" else 1
-        front = name[5] == "f"
-        yz = {"a": (75, 16), "b": (-31, 16), "c": (75, 66), "h": (-19.3, 61.1), "e": (-37, 112), "f": (24, 110)} if front else \
-             {"a": (-37, 16), "b": (-95, 16), "c": (-36, 66), "h": (-115.5, 62.5), "e": (-98, 112), "f": (-43, 112)}
-        skin = {k: (s * 86, *v) for k, v in yz.items()}
-        inner = {k + "i": (k, (-9 * s, 0, 0)) for k in "abch"}
-        y = 77 if front else -34.5
-        return skin, inner, ((s * 83, y, 26), (s * 83, y, 60)), "hb", "h"
-    if name == "bonnet":
-        skin = {"a": (-72, 92, 74), "b": (72, 92, 74), "c": (-71, 198, 62), "d": (71, 198, 62), "h": (0, 208, 73), "m": (0, 150, 73), "r": (0, 104, 77)}
-        return skin, {"ci": ("c", (18, -10, -24)), "di": ("d", (-18, -10, -24)),
-                      "hi": ("h", (0, -10, -28)), "mi": ("m", (0, 0, -28))}, ((-62, 86, 72), (62, 86, 72)), "cd", "h"
-    skin = {"a": (-62, -184, 83), "b": (62, -184, 83), "c": (-60, -234, 79), "d": (60, -234, 79), "e": (-33, -240, 51), "f": (33, -240, 51), "h": (0, -240.5, 61)}
-    return skin, {"ai": ("a", (15, -12, -9)), "bi": ("b", (-15, -12, -9))}, ((-52, -184, 81), (52, -184, 81)), "ef", "h"
-
-
-class Hinged:
-    def __init__(self, name, mesh, world):
-        self.name, self.group = name, f"scharf_{name}"
-        skin, inner, hinges, latch, handle = layout(name)
-        verts = {p for _, t in mesh for p, _, _ in t}
-        at = {k: min(verts, key=lambda v: math.dist(v, p)) for k, p in skin.items()}
-        far = 0 if name.startswith("door") else max(math.dist(at[k], skin[k]) for k in at)
-        if far > 8:
-            raise SystemExit(f"patch failed: {name} has another shape")
-        if name.startswith("door"):
-            at["h"] = skin["h"]
-        at |= {k: add(at[b], d) for k, (b, d) in inner.items()}
-        self.nodes = {f"{self.group}_{k}": world(p) for k, p in at.items()}
-        self.hinges = [f"{self.group}_x", f"{self.group}_y"]
-        self.nodes |= dict(zip(self.hinges, map(world, hinges)))
-        self.latch = [f"{self.group}_{k}" for k in latch]
-        self.handle = f"{self.group}_{handle}"
-        self.o = self.nodes[self.hinges[0]]
-        axis = unit(add(self.nodes[self.hinges[1]], self.o, -1))
-        # Positive angles open: the handle has to move outwards or up.
-        out = {"bonnet": (0, 0, 1), "boot": (0, 0, 1)}.get(name, (1 if name[-1] == "l" else -1, 0, 0))
-        p = self.nodes[self.latch[0]]
-        self.axis = axis if dot(add(self.at(p, axis, 5), p, -1), out) > 0 else tuple(-c for c in axis)
-        self.angle, self.time = OPEN[name]
-
-    def at(self, p, axis, degrees):
-        return add(self.o, turned(add(p, self.o, -1), axis, degrees))
-
-    def length(self, node, anchor, degrees):
-        return math.dist(self.at(self.nodes[node], self.axis, degrees), anchor)
-
-    def curve(self, node, anchor):
-        """length² = a + b cos + c sin"""
-        l0, l1, l2 = (self.length(node, anchor, d) ** 2 for d in (0, 90, 180))
-        a = (l0 + l2) / 2
-        return a, l0 - a, l1 - a
-
-    def actuators(self, shell):
-        """Three body nodes for every latch node: far enough apart in direction, and never too close on the way."""
-        out = []
-        steps = [self.angle * i / 12 for i in range(13)]
-        for n in self.latch:
-            p, able = self.nodes[n], {}
-            for s, q in shell.items():
-                if self.name == "bonnet" and s.startswith("body"):
-                    continue                            # the soft nose; hold on to the frame
-                lengths = [self.length(n, q, d) for d in steps]
-                if min(lengths) > 0.22 and lengths[0] < 1.1 and max(lengths) / lengths[0] < 3.5:
-                    able[s] = (unit(add(q, p, -1)), lengths)
-            # The first one pushes the panel open most directly and gets longer all the way.
-            pull = {s: (l[1] - l[0]) for s, (_, l) in able.items() if all(b > a for a, b in zip(l, l[1:]))}
-            chosen = [max(pull, key=pull.get)]
-            while len(chosen) < 3:
-                chosen.append(min((s for s in able if s not in chosen),
-                                  key=lambda s: sum(dot(able[s][0], able[c][0]) ** 2 for c in chosen)))
-            out += [(n, s, able[s][1], s == chosen[0]) for s in chosen]
-        return out
-
-
-def structure(uid, main, meshes, world, insert, anchors, body_nodes, struts):
-    """Nodes, beams, hinges and actuators. Returns the new main file, the panels and the Lua table."""
-    shell = body_nodes(main)
-    panels = {n: Hinged(n, meshes[n], world) for n in NAMES}
-    nodes, beams, hydros, table = [], [], [], []
-    for n, h in panels.items():
-        g = h.group
-        weight = MASS[n] / len(h.nodes)
-        # The bonnet's brace reaches down into the engine bay and must not touch anything.
-        hidden = lambda k: '"collision":false' if n == "bonnet" and k.endswith("i") else ""
-        nodes += [f'\t\t\t{{"group":"{g}"}}, {{"nodeWeight":{weight:.4f}}},']
-        nodes += [f'\t\t\t["{k}", {", ".join(f"{c:.6f}" for c in p)}, {{ {hidden(k)} }}],' for k, p in h.nodes.items()]
-        names = list(h.nodes)
-        beams += ['\t\t\t{"beamStrength":"FLT_MAX"}, {"beamDeform":6000}, {"breakGroup":""}, {"breakGroupType":0}, {"beamSpring":90000,"beamDamp":45},']
-        beams += [f'\t\t\t["{a}", "{b}", {{  }}],' for i, a in enumerate(names) for b in names[i + 1:]]
-        for x in h.hinges:
-            beams += [f'\t\t\t{{"beamStrength":26000}}, {{"beamDeform":9000}}, {{"breakGroup":"{x}"}}, {{"beamSpring":160000,"beamDamp":60}},']
-            beams += [f'\t\t\t["{x}", "{s}", {{  }}],' for s in anchors(h.nodes[x], shell)]
-        rows = []
-        for i, (node, s, lengths, stop) in enumerate(h.actuators(shell)):
-            l0, func = lengths[0], f"{g}_{i}"
-            grow, shrink = max(1.05, 1.02 * max(lengths) / l0), min(0.95, 0.98 * min(lengths) / l0)
-            hydros.append(f'\t\t\t["{node}", "{s}", {{"inputSource":"{func}", "inLimit":{shrink:.5f}, "outLimit":{grow:.5f}, "inputFactor":1, '
-                          f'"inRate":50, "outRate":50, "autoCenterRate":50, "breakGroup":"{g}_latch"}}],')
-            a, b, c = (v / l0 ** 2 for v in h.curve(node, shell[s]))
-            rows.append(f'{{"{func}", {a:.7f}, {b:.7f}, {c:.7f}, {grow - 1:.5f}, {1 - shrink:.5f}}}')
-            if stop:            # once the latch has burst: not into the car, and not past fully open
-                beams += [f'\t\t\t{{"beamStrength":"FLT_MAX"}}, {{"beamDeform":20000}}, {{"breakGroup":""}}, {{"beamSpring":40000,"beamDamp":80}}, '
-                          f'{{"beamType":"|SUPPORT","beamLongBound":20}},', f'\t\t\t["{node}", "{s}", {{  }}],',
-                          f'\t\t\t{{"beamType":"|BOUNDED","beamLongBound":{1.06 * lengths[-1] / l0 - 1:.5f},"beamShortBound":1}}, '
-                          f'{{"beamSpring":0,"beamDamp":0,"beamLimitSpring":40000,"beamLimitDamp":200}},', f'\t\t\t["{node}", "{s}", {{  }}],',
-                          '\t\t\t{"beamType":"|NORMAL","beamLongBound":1,"beamShortBound":1,"beamLimitSpring":1,"beamLimitDamp":1},']
-        strut = ""
-        if n in struts:
-            foot, head = (add(world(p), h.o, -1) for p in struts[n])
-            strut = "strut = {" + ", ".join(f"{v:.5f}" for v in (*foot[1:], *head[1:])) + f", {round(h.axis[0])}}}, "
-        table.append(f'  {n} = {{angle = {h.angle}, time = {h.time}, {strut}{", ".join(rows)}}},')
-    main = insert(main, ['\t\t\t{"selfCollision":false}, {"collision":true},', *nodes, '\t\t\t{"group":""},'], [*beams, '\t\t\t{"breakGroup":""},'])
-    main = lighten(main, {n: (h.nodes, MASS[n]) for n, h in panels.items()}, shell)
-    at = main.index('"triangles": [')
-    main = (main[:at] + '"hydros": [\n\t\t\t["id1:", "id2:"],\n\t\t\t{"beamPrecompression":1, "beamType":"|NORMAL", "beamLongBound":1, "beamShortBound":1},\n'
-            '\t\t\t{"beamSpring":70000, "beamDamp":70, "beamDeform":7000, "beamStrength":11000},\n' + "\n".join(hydros) + "\n\t\t],\n\n\t\t" + main[at:])
-    return main, panels, "local PANELS = {\n" + "\n".join(table) + "\n}\n"
-
-
-def lighten(main, parts, shell):
-    """The weight of new parts comes out of the body nodes behind them. parts: {name: (nodes, kg)}"""
-    weight, now = {}, None
-    for m in re.finditer(r'\{"nodeWeight":([\d.]+)\}|^\s*\["((?:body|a)\d+)", -?[\d.]+,', main, re.M):
-        if m[1]:
-            now = float(m[1])
-        else:
-            weight[m[2]] = now
-    for m in re.finditer(r'^\s*\["((?:body|a)\d+)", -?[\d.][^{\n]*\{"nodeWeight":([\d.]+)', main, re.M):
-        weight[m[1]] = float(m[2])                          # already changed before
-    new = dict(weight)
-    for n, (nodes, mass) in parts.items():
-        lo, hi = ([f(p[k] for p in nodes.values()) for k in range(3)] for f in (min, max))
-        near = [s for s, p in shell.items() if all(a - 0.12 < c < b + 0.12 for a, c, b in zip(lo, p, hi))]
-        share = mass / sum(weight[s] for s in near)
-        if share > 0.5:
-            raise SystemExit(f"patch failed: {n} is too heavy for the {len(near)} nodes behind it")
-        for s in near:
-            new[s] -= weight[s] * share
-    for s, w in new.items():
-        if w != weight[s]:
-            main, k = re.subn(rf'^(\s*\["{s}", -?[\d.][^{{\n]*\{{)([^}}\n]*)\}}',
-                              lambda m: '%s"nodeWeight":%s}' % (m[1], ", ".join([f"{w:.5f}", *filter(None, [re.sub(r'"nodeWeight":[\d.]+,?\s*', "", m[2]).strip()])])),
-                              main, count=1, flags=re.M)
-            if k != 1:
-                raise SystemExit(f"patch failed: weight of {s}")
-    return main
-
-
-def rehang(main, fixture, host):
-    """A fixture that sits on a panel moves with it: tie it to the panel's nodes instead of the body's."""
-    spots = {m[1]: tuple(map(float, m.group(2, 3, 4))) for m in re.finditer(
-        rf'^\s*\["([^"]*{fixture}\d)", (-?[\d.e-]+), (-?[\d.e-]+), (-?[\d.e-]+)', main, re.M)}
-    count = {}
-
-    def row(m):
-        i = count[m[2]] = count.get(m[2], -1) + 1
-        near = sorted(host, key=lambda k: math.dist(host[k], spots[m[2]]))
-        return f'{m[1]}["{m[2]}", "{near[i % len(near)]}", '
-    main = re.sub(rf'^(\s*)\["([^"]*{fixture}\d)", "(?:body|a)\d+", ', row, main, flags=re.M)
-    if len(count) < 4:
-        raise SystemExit(f"patch failed: mounts of {fixture}: {count}")
-    return main

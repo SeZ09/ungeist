@@ -62,48 +62,92 @@ def cushion(looks):
     return skin, bright + floor
 
 
+def spoke(which, side):
+    """Where a spoke runs: t -> (middle of its section, across, half width, half depth)."""
+    (x0, z0), bend, angle, w0, w1, w2 = SPOKES[which]
+    end = (RADIUS * math.cos(math.radians(angle)), RADIUS * math.sin(math.radians(angle)))
+
+    def on(t):
+        x, z = ((1 - t) ** 2 * a + 2 * t * (1 - t) * b + t * t * c for a, b, c in ((x0, bend[0], end[0]), (z0, bend[1], end[1])))
+        dx, dz = (2 * (1 - t) * (b - a) + 2 * t * (c - b) for a, b, c in ((x0, bend[0], end[0]), (z0, bend[1], end[1])))
+        across = cross(unit(at(side * dx, dz, 0)), (0, 1, 0))
+        wide = w1 + (w0 - w1) * max(0, 1 - t / 0.5) ** 1.8 + (w2 - w1) * max(0, (t - 0.55) / 0.45) ** 1.8
+        return at(side * x, z, 7.25 + (RIM_Y - 7.25) * t - 0.10 * math.sin(math.pi * t)), across, wide / 2, 1.0 - 0.22 * math.sin(math.pi * t)
+    return on
+
+
 def spokes(looks):
+    """Flat faces with crisp edges, a shallow channel along them, and covers that wrap around the rim."""
     out = []
-    for (x0, z0), bend, angle, w0, w1, w2 in SPOKES:
-        end = (RADIUS * math.cos(math.radians(angle)), RADIUS * math.sin(math.radians(angle)))
+    # Section: (across, height) as parts of the half width and depth, from the left edge over the front.
+    front = [(-1.0, -0.20), (-0.985, 0.35), (-0.94, 0.72), (-0.86, 0.94), (-0.76, 1.0), (-0.62, 0.99), (-0.55, 0.90), (-0.46, 0.84)]
+    section = front + [(-u, v) for u, v in reversed(front)] + [(0.90, -0.70), (0.62, -0.98), (0.0, -1.05), (-0.62, -0.98), (-0.90, -0.70)]
+    for which in range(len(SPOKES)):
         for side in (1, -1):
-            rings, steps, sides = [], 18, 28
+            on, rings, steps = spoke(which, side), [], 22
             for i in range(steps + 1):
                 t = i / steps
-                x, z = ((1 - t) ** 2 * a + 2 * t * (1 - t) * b + t * t * c for a, b, c in ((x0, bend[0], end[0]), (z0, bend[1], end[1])))
-                dx, dz = (2 * (1 - t) * (b - a) + 2 * t * (c - b) for a, b, c in ((x0, bend[0], end[0]), (z0, bend[1], end[1])))
-                d = unit(at(side * dx, dz, 0))
-                up = (0, 1, 0)
-                across = cross(d, up)
-                wide = w1 + (w0 - w1) * max(0, 1 - t / 0.5) ** 1.8 + (w2 - w1) * max(0, (t - 0.55) / 0.45) ** 1.8
-                deep = 1.05 - 0.25 * math.sin(math.pi * t)
-                y = 7.35 + (RIM_Y - 7.35) * t - 0.15 * math.sin(math.pi * t)
-                c = at(side * x, z, y)
+                c, across, wide, deep = on(t)
+                fade = min(1, max(0, (t - 0.12) / 0.10)) * min(1, max(0, (0.86 - t) / 0.10))   # the channel runs out at both ends
                 ring = []
-                for k in range(sides):
-                    a = 2 * math.pi * k / sides
-                    p, q = (math.copysign(abs(f(a)) ** 0.72, f(a)) for f in (math.cos, math.sin))
-                    ring.append(tuple(o + deep * p * u + wide / 2 * q * s for o, u, s in zip(c, up, across)))
-                rings.append(ring)
-            out += loft(looks.vinyl, rings)
+                for u, v in section:
+                    if abs(u) < 0.6 and v > 0:
+                        v = 1.0 + (v - 1.0) * fade
+                    ring.append(tuple(o + deep * v * up + wide * u * s for o, up, s in zip(c, (0, 1, 0), across)))
+                rings.append(ring[::-1])
+            out += loft(looks.satin, rings) if solid.dot(loft(looks.satin, rings[:2])[0][1][0][1], solid.sub(rings[0][0], on(0)[0])) > 0 else loft(looks.satin, [r[::-1] for r in rings])
+            # The cover around the rim's inner half.
+            angle = math.radians(SPOKES[which][2] if side > 0 else 180 - SPOKES[which][2])
+            half = (SPOKES[which][5] / 2 + 0.35) / RADIUS
+            shells = []
+            for i in range(15):
+                s = -1 + 2 * i / 14
+                lift = 0.10 if abs(s) < 0.93 else 0.02
+                shells.append([tube_at(angle + half * s, math.radians(88 + 184 * k / 22), lift)[0] for k in range(23)])
+            skin = loft(looks.satin, shells, closed=False)
+            mid = tube_at(angle, math.pi, -1.0)[0]
+            out += skin if solid.dot(skin[len(skin) // 2][1][0][1], solid.sub(skin[len(skin) // 2][1][0][0], mid)) > 0 else loft(looks.satin, [r[::-1] for r in shells], closed=False)
     return out
+
+
+HORN = [[(-0.62, -0.13), (-0.62, 0.13), (-0.36, 0.13), (0.18, 0.42), (0.18, -0.42), (-0.36, -0.13), (-0.62, -0.13)],
+        [(0.40, -0.20), (0.46, 0.0), (0.40, 0.20)], [(0.58, -0.32), (0.68, 0.0), (0.58, 0.32)]]
+
+
+def horns(looks):
+    """A horn button on each upper spoke."""
+    out = []
+    for side in (1, -1):
+        c, across, wide, deep = spoke(0, side)(0.50)
+        u0, v0, y = -c[0], c[2], c[1] + deep * 0.84
+        place = lambda g, n: [at(u0 + u, v0 + v, y + n) for u, v in rounded(-1.45 - g, -0.92 - g, 1.45 + g, 0.92 + g, 0.42 + g, 6)]
+        out += loft(looks.dark, [place(0.12, -0.05), place(0.12, 0.02)]) + loft(looks.vinyl, [place(0, 0), place(0, 0.18), place(-0.06, 0.27), place(-0.20, 0.30)]) + flat(looks.vinyl, place(-0.20, 0.30), (0, 1, 0))
+        for path in HORN:
+            out += solid.pen(looks.print, [(side * a, b) for a, b in path], 0.07, lambda u, v: at(u0 + u, v0 + v, y + 0.32), (0, 1, 0))
+    return out
+
+
+def swell(a):
+    """Thumb rests above the upper spokes."""
+    a = math.degrees(a) % 360
+    return 0.20 * sum(math.exp(-((x - 27) / 9) ** 2) for x in (abs(a), abs(180 - a))) if a < 181 else 0
+
+
+def tube_at(a, b, lift=0.0):
+    """Point and normal on the rim: a around the wheel, b around the tube. The back has soft finger grips."""
+    back = max(0, -math.sin(b)) ** 2
+    g = swell(a) * (1 - back) + 0.055 * back * math.cos(44 * a)
+    r, y = (TUBE[0] + g + lift) * math.cos(b), (TUBE[1] + g + lift) * math.sin(b)
+    n = unit((math.cos(b) / TUBE[0], math.sin(b) / TUBE[1], 0))
+    return at((RADIUS + r) * math.cos(a), (RADIUS + r) * math.sin(a), RIM_Y + y), at(n[0] * math.cos(a), n[0] * math.sin(a), n[1])
 
 
 def rim(looks):
     """Leather with a grip swelling where the thumbs go, and the seam on the inside."""
-    around, sides = 144, 24
-    out, size = [], 16.0
+    around, sides = 176, 24
+    out, size = [], 12.0
 
-    def swell(a):
-        a = math.degrees(a) % 360
-        a = 180 - a if a <= 180 else a
-        return 0.16 * sum(math.exp(-((x - m) / 11) ** 2) for x in (abs(a), abs(180 - a)) for m in (34,)) if a < 181 else 0
-
-    def on(a, b, lift=0.0):
-        g = swell(a)
-        r, y = (TUBE[0] + g + lift) * math.cos(b), (TUBE[1] + g + lift) * math.sin(b)
-        n = unit((math.cos(b) / TUBE[0], math.sin(b) / TUBE[1], 0))
-        return at((RADIUS + r) * math.cos(a), (RADIUS + r) * math.sin(a), RIM_Y + y), at(n[0] * math.cos(a), n[0] * math.sin(a), n[1])
+    on = tube_at
     for i in range(around):
         for k in range(sides):
             q = []
@@ -111,7 +155,7 @@ def rim(looks):
                 a, b = 2 * math.pi * (i + di) / around, 2 * math.pi * (k + dk) / sides
                 p, n = on(a, b)
                 # Whole repeats around, so that the leather meets itself.
-                q.append((p, n, (7 * (i + di) / around, (k + dk) / sides * 9.1 / size)))
+                q.append((p, n, (9 * (i + di) / around, (k + dk) / sides * 9.1 / size)))
             out += [(looks.rim, [q[0], q[1], q[2]]), (looks.rim, [q[0], q[2], q[3]])]
     b0, stitches = math.radians(142), 172
     for i in range(stitches):
@@ -158,4 +202,4 @@ def build(looks):
     height = surface(skin)
     letters = solid.write(looks.print, "AIRBAG", 4.55, -5.75, .46, .075, lambda u, v: at(u, v, height(u, v) + 0.025), (0, 1, 0))
     column = loft(looks.vinyl, [[at(*p, y) for p in circle(0, 0, r, 40)] for r, y in ((5.6, -0.5), (5.6, 2.6), (5.9, 3.4), (6.6, 4.2), (6.6, 4.9))])
-    return rim(looks) + spokes(looks) + skin + emblem + letters + column
+    return rim(looks) + spokes(looks) + horns(looks) + skin + emblem + letters + column

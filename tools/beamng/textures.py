@@ -71,6 +71,15 @@ def leather():
     return grey(toned(tone, 0.150)), relief(h, 3.2)
 
 
+def nappa():
+    """Fine, soft leather with shallow creases. 12 cm."""
+    n = 2048
+    h = 0.55 * cells(n, 118, 121, 0.95) + 0.45 * cells(n, 67, 122, 0.95)
+    h = h * (0.45 + 0.55 * noise(n, 123, 80)) + 0.10 * noise(n, 124, 2.0)
+    tone = 0.80 + 0.09 * h + 0.11 * noise(n, 125, 110)
+    return grey(toned(tone, 0.150)), relief(h, 1.9)
+
+
 def velour():
     """A short pile that lies differently from place to place. 25 cm."""
     n = 2048
@@ -177,7 +186,7 @@ def cracks():
     return im.filter(ImageFilter.GaussianBlur(0.8)).resize((n, n), Image.LANCZOS)
 
 
-DRAWN = {f.__name__: f for f in (grain, leather, velour, pepita, carpet, belt, headliner, quilt, fins, flutes)}
+DRAWN = {f.__name__: f for f in (grain, leather, nappa, velour, pepita, carpet, belt, headliner, quilt, fins, flutes)}
 
 
 def made(name):

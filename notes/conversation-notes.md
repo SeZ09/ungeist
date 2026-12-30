@@ -41,6 +41,7 @@ These were built before the lore existed; badges and figures are wrong by design
 - **Cloning engine families:** clone the G-I6 and remove two cylinders for the G-I4, then widen the G-I4 family to 89 × 92 mm so the 2.0 and 2.3 fours fit. Sperber's 2.8 six and the Typ 1's 1.5 four need their own families.
 - **Unused octane warning:** raise compression or pick lower-octane fuel.
 - **Number plates:** set the German-style plate in BeamNG; a UK plate keeps appearing on some exports.
+- **Two exports of the same car clash:** every export of the 200B uses the same folder and material names, so an old one in the mods folder mixes with the patched car. The patch gives its car its own names since the tenth version.
 - **Mod names** are prefixed "SeZ09" so they sort together in BeamNG.
 
 ## Ideas not yet discussed

@@ -10,7 +10,7 @@ from vectors import cross, dot, unit
 PLASTIC = 12.0
 # Material: factor for its texture coordinates.
 STRETCH = {"mi_plastic_matte": 1 / PLASTIC, "mi_plastic_matte_black": 1 / PLASTIC, "mi_plastic_matte_darkgrey": 1 / PLASTIC,
-           "mp_plastic_inst": 1 / PLASTIC, "mp_plastic": 1 / PLASTIC, "rb_rk_alcantara_master": 49.3 / 24}
+           "mp_plastic_inst": 1 / PLASTIC, "mp_plastic": 1 / PLASTIC, "rb_rk_alcantara_master": 49.3 / 12}
 BAY = 106.0                                                 # the floor pan is painted ahead of this, undersealed behind
 
 
@@ -150,13 +150,13 @@ def apply(materials, uid):
         elif what == "cs_cloth_lines_inst":
             maps(stage, "pepita", diffuseMap="scharf_pepita_d.dds", roughnessFactor=0.90)
         elif what == "rb_rk_alcantara_master":
-            maps(stage, "leather", diffuseMap="scharf_leather_d.dds", roughnessFactor=0.42)
+            maps(stage, "nappa", diffuseMap="scharf_nappa_d.dds", roughnessFactor=0.46)
         elif what == "fixtureglass_headlight_002":
             stage.update(normalMap="scharf_flutes_n.dds", normalMapStrength=1)
             count["flutes"] = count.get("flutes", 0) + 1
         elif what in ("chassis_steel", "m_seamsealer"):
             stage.update(diffuseColor=[0.030, 0.030, 0.031, 1], roughnessFactor=0.75, metallicFactor=0)
             count["underseal"] = count.get("underseal", 0) + 1
-    if set(count) != {"grain", "velour", "pepita", "leather", "flutes", "underseal"}:
+    if set(count) != {"grain", "velour", "pepita", "nappa", "flutes", "underseal"}:
         raise SystemExit(f"patch failed: surfaces {count}")
     return materials, count

@@ -53,12 +53,23 @@ class Looks:
                               diffuseColor=[*tint, 1], roughnessFactor=rough, metallicFactor=0)
         self.headliner = cloth("headliner", (0.50, 0.43, 0.34), 0.95)
         self.carpet = cloth("carpet", (0.055, 0.052, 0.050), 0.95)
+        self.trunk = glow.plain("trunk", "mi_plastic_matte_black", diffuseMap="scharf_carpet_d.dds", normalMap="scharf_carpet_n.dds", diffuseColor=[0.105, 0.102, 0.098, 1], roughnessFactor=0.95, metallicFactor=0)
+        self.zinc = glow.plain("zinc", diffuseColor=[0.34, 0.34, 0.345, 1], roughnessFactor=0.38, metallicFactor=0.35)
+        self.hinge = glow.plain("hinge", diffuseColor=[0.060, 0.060, 0.062, 1], roughnessFactor=0.45)
+        self.reflector = glow.plain("reflector", diffuseColor=[0.55, 0.012, 0.010, 1], roughnessFactor=0.12)
         self.quilt = cloth("quilt", (0.040, 0.040, 0.042), 0.9)
         self.fins = cloth("fins", (0.05, 0.05, 0.052), 0.55)
         self.vinyl = glow.plain("vinyl", normalMap="scharf_grain_n.dds", diffuseColor=[0.030, 0.030, 0.031, 1], roughnessFactor=0.55)
         self.belt = cloth("belt", (0.028, 0.028, 0.029), 0.8)
         # The steering wheel: burgundy leather like the console, sewn with thread in the colour of the seats.
-        self.rim = glow.plain("rim_leather", "rb_rk_alcantara_master", diffuseMap="scharf_leather_d.dds", normalMap="scharf_leather_n.dds", roughnessFactor=0.40)
+        self.rim = glow.plain("rim_leather", "rb_rk_alcantara_master", diffuseMap="scharf_nappa_d.dds", normalMap="scharf_nappa_n.dds", roughnessFactor=0.42)
+        # Finer leather for what hands touch: wheel, knob, console, armrests, door trim. The gaiter is softer and black.
+        self.nappa = glow.plain("nappa", "rb_rk_alcantara_master", diffuseMap="scharf_nappa_d.dds", normalMap="scharf_nappa_n.dds", roughnessFactor=0.46)
+        self.boot = glow.plain("gaiter", diffuseMap="scharf_nappa_d.dds", normalMap="scharf_nappa_n.dds", diffuseColor=[0.13, 0.13, 0.135, 1], roughnessFactor=0.55)
+        self.satin = glow.plain("satin", diffuseColor=[0.022, 0.022, 0.023, 1], roughnessFactor=0.33)
+        self.rubber = glow.plain("rubber", diffuseColor=[0.034, 0.034, 0.035, 1], roughnessFactor=0.70)
+        self.tray = glow.plain("tray", diffuseColor=[0.46, 0.46, 0.47, 1], roughnessFactor=0.30, metallicFactor=1)
+        self.arm = glow.plain("arm", diffuseColor=[0.075, 0.075, 0.078, 1], roughnessFactor=0.42)
         # Dashboard and trim: grained hide in the colour of the seats.
         self.hide = glow.plain("hide", "cs_suede_inst", diffuseMap="scharf_leather_d.dds", normalMap="scharf_leather_n.dds",
                                diffuseColor=[0.66, 0.385, 0.28, 1], roughnessFactor=0.50)
@@ -77,7 +88,7 @@ class Looks:
         self.glass = {n: glow.plain(f"glass_{n}", GLASS) for n in ("windscreen", "rear", "door")}
         self.cracked = glow.plain("glass_cracked", GLASS, opacityMap="scharf_cracks_o.dds", opacityFactor=1,
                                   diffuseColor=[0.72, 0.78, 0.76, 1], roughnessFactor=0.35)
-        for m in (self.hide, self.suede, self.rim):         # the export's own shine and shadows do not fit these
+        for m in (self.hide, self.suede, self.rim, self.nappa, self.boot):         # the export's own shine and shadows do not fit these
             for k in ("roughnessMap", "ambientOcclusionMap"):
                 glow.new[m]["Stages"][0].pop(k, None)
         self.gone = glow.plain("glass_gone", GLASS, opacityFactor=0, diffuseColor=[0, 0, 0, 0])
@@ -88,7 +99,7 @@ class Looks:
                 stage.pop("opacityMap", None)
         glow.new[self.chrome].update({"doubleSided": True, "invertBackFaceNormals": True})
         # Repeat of the textures, in centimetres.
-        self.repeat = {self.hide: 18, self.suede: 18, self.headliner: 14, self.carpet: 12, self.vinyl: 12, self.belt: 12, self.quilt: 40, self.fins: 16}
+        self.repeat = {self.nappa: 12, self.boot: 12, self.hide: 18, self.suede: 18, self.headliner: 14, self.carpet: 12, self.trunk: 12, self.vinyl: 12, self.belt: 12, self.quilt: 40, self.fins: 16}
 
     def wrap(self, tris):
         """Texture coordinates for the drawn textures, projected along the main direction."""
@@ -269,22 +280,6 @@ def struts(looks, name):
         tube = rod(looks.dark, a, panels.add(a, way, 0.93 * length), 1.0) + ball(a)
         thin = rod(looks.steel, panels.add(b, way, -0.93 * length), b, 0.45) + ball(b)
         out[side] = tube, thin
-    return out
-
-
-def boot_kit(looks):
-    """First-aid case, warning triangle in its box, jack handle roll and a lamp."""
-    out = []
-    floor = 40.0
-    lo, hi = (-38, -203, floor), (-12, -187, floor + 9)
-    out += panels.box(looks.dark, lo, hi)
-    x, y, top = -25, -195, floor + 9.06
-    for w, h in ((8.5, 2.6), (2.6, 8.5)):
-        out += panels.face(looks.white, (x - w / 2, y - h / 2, top), (x + w / 2, y - h / 2, top), (x + w / 2, y + h / 2, top), (x - w / 2, y + h / 2, top))
-    out += panels.box(looks.red, (-24, -154, floor), (22, -148.5, floor + 6))
-    out += panels.box(looks.white, (-10, -154.08, floor + 1.6), (8, -153.9, floor + 4.4))
-    out += rod(looks.carpet, (30, -152, floor + 3.2), (38.5, -152, floor + 3.2), 3.2)
-    out += panels.box(looks.boot_lamp, (-4, -183, 77.3), (4, -179, 78.7))
     return out
 
 

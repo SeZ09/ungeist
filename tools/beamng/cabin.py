@@ -13,10 +13,14 @@ import accessories
 import bay
 import black as black_edition
 import cluster
+import controls
+import crumple
 import dash
+import doors
 import exterior
 import front
 import finish
+import hinges
 import lighting
 import mirrors
 import panels
@@ -64,7 +68,8 @@ TRIM = {
 
 # name: (pivot, axis the part turns around, across)
 FRAMES = {
-    "pedals":    ((-38.0, 74.0, 12.2), (1, 0, 0), REARWARD),
+    "pedals":    (controls.HUNG, (-1, 0, 0), REARWARD),
+    "accelerator": (controls.ORGAN, (1, 0, 0), REARWARD),
     "handbrake": ((-2.1, 9.5, 33.0), (-1, 0, 0), REARWARD),
     "key":       ((-25.9, 55.65, 61.2), (1, 0, 0), UP),
     "stick":     ((0.0, 45.9, 43.5), (-1, 0, 0), FORWARD),
@@ -300,8 +305,6 @@ def build(uid, dae, main, glow):
     head, inner_glass, *inner_view = mirrors.inner(body, looks, world)
     frames["mirror"] = Frame(uid, "mirror", inner_view[0], inner_view[1], RIGHTWARD)
     main, side_mirrors = mirrors.outside(main, outlines, looks, dy, dz)
-    for n in ("clutch", "brake", "throttle"):
-        tris[n] = inside.pedals(tris[n], looks)
     old = dash.clear(body)
     outer = exterior.Looks(glow, looks)
     exterior.clear(body)
@@ -324,7 +327,7 @@ def build(uid, dae, main, glow):
     opening, fixed, side, skins = panels.cut(body, paint, black, looks)
     trim |= side
     shell = max(body.pieces, key=len)
-    fixed += finish.headliner(body, shell, looks) + finish.crossmembers(paint) + finish.boot_kit(looks)
+    fixed += finish.headliner(body, shell, looks) + finish.crossmembers(paint)
     screens = finish.screens(body, shell, looks)
     ends, rest = finish.bumpers(body, shell)
     fixed += rest + behind
@@ -339,7 +342,7 @@ def build(uid, dae, main, glow):
     for d in panels.DOORS:
         panes[d], opening[f"door_{d}"] = finish.split(opening[f"door_{d}"], lambda t: finish.GLASS in t[0])
         panes[d] = [(looks.glass["door"], [(p, n, uv[:2]) for p, n, uv in t]) for _, t in panes[d]]
-        opening[f"door_{d}"] += finish.edging(skins[f"door_{d}"], looks.chrome) + inside.door(looks, d) + exterior.handle(outer, d)
+        opening[f"door_{d}"] += finish.edging(skins[f"door_{d}"], looks.chrome) + inside.door(looks, d) + doors.on_door(looks, d, skins[f"door_{d}"]) + exterior.handle(outer, d)
     count = {n: len(t) for n, t in (tris | trim | opening).items()}
     expected = {"clutch": 1764, "brake": 1952, "throttle": 2072, "handbrake": 644,
                 "key": 3848, "stick": 1434,
@@ -355,7 +358,9 @@ def build(uid, dae, main, glow):
     top = lambda t: max(p[2] for p, _, _ in t[1])
     plate = [t for t in whole if selector.BLACK not in t[0] and selector.SUEDE not in t[0] and top(t) < 45]
     gaiter = [t for t in whole if selector.BLACK in t[0]]
-    stick = inside.knob([t for t in whole if t not in plate and t not in gaiter], looks, inside.SHIFT)
+    stick = controls.knob([t for t in whole if t not in plate and t not in gaiter], looks, inside.SHIFT)
+    plate, gaiter = controls.frame(looks), controls.gaiter(looks)
+    tris |= controls.pedals(looks)
 
     mesh, props = {}, []
 
@@ -363,9 +368,9 @@ def build(uid, dae, main, glow):
         mesh[f"{uid}_{name}"] = frames[frame].local(geometry, world, rest)
         return frames[frame].row(func, f"{uid}_{name}", rate, lo, hi, x)
 
-    pedal = lambda n, func: add(f"pedal_{n}", "pedals", func, 14, 0, 1, tris[n], -9)
+    pedal = lambda n, func, frame="pedals": add(f"pedal_{n}", frame, func, 13, 0, 1, tris[n])
     props += [
-        pedal("throttle", "throttle"), pedal("brake", "brake"),
+        pedal("throttle", "throttle", "accelerator"), pedal("brake", "brake"),
         add("handbrake", "handbrake", "parkingbrake", 16, 0, 1, tris["handbrake"], -6),
         add("stalk_turn", "turn", "scharf_turn", -7, -1, 1, tris["turn"]),
         add("stalk_wash", "wash", "scharf_wiper_stalk", -10, 0, 1, tris["wash"]),
@@ -401,14 +406,26 @@ def build(uid, dae, main, glow):
     flex = {f"{uid}_bay": bay_side, f"{uid}_dashboard": moulding, f"{uid}_inside": fixtures + head, f"{uid}_mirror_int": inner_glass}
     main = hang(main, frames.values(), props)
     main = clickable(uid, main, frames)
-    main, hinged, lua = panels.structure(uid, main, opening, world, insert_structure, anchors, body_nodes, finish.STRUTS)
+    # The outer sheet ahead of the cabin and behind it, in finer pieces: they can bend.
+    metal = [r for r in range(len(body.rows)) if r not in body.gone and "_m_carpaint" in body.rows[r][1] and r not in body.tags
+            and not -140 < sum(body.pos[v][1] for v in body.corners[r]) / 3 < 100]
+    sheet = panels.fine(body.take(metal), 13)
+    fixed += sheet
+    for n in ("bonnet", "boot"):
+        opening[n] = panels.fine(opening[n], 13)
+    main, zones = crumple.tune(main, body_nodes(main))
+    main, hinged, lua = hinges.structure(uid, main, opening, world, insert_structure, anchors, body_nodes, finish.STRUTS)
+    main, made = crumple.dents(main, body_nodes(main), {world(p) for _, t in sheet for p, _, _ in t}, insert_structure)
+    for some in (lambda p: p[1] < 0, lambda p: p[1] > 0):
+        part = {n: p for n, p in made.items() if some(p)}
+        main = hinges.lighten(main, {"dents": (part, crumple.WEIGHT * len(part))}, body_nodes(main))
     for fixture, n in (("EFT_AERIAL0", "bonnet"), ("EFT_MIRROR1", "door_fr"), ("EFT_MIRROR2", "door_fl")):
-        main = panels.rehang(main, fixture, hinged[n].nodes)
+        main = hinges.rehang(main, fixture, hinged[n].nodes)
     main, ends = breakaway(uid, main, {n: trim[n] for n in ends}, world, {}, BUMPER)
-    main = panels.lighten(main, {n: (c, 8 * BUMPER["weight"]) for n, c in ends.items()}, body_nodes(main))
-    main = panels.rehang(main, "EFT_NUMBER_PLATE5", ends["bumper_f"])
+    main = hinges.lighten(main, {n: (c, 8 * BUMPER["weight"]) for n, c in ends.items()}, body_nodes(main))
+    main = hinges.rehang(main, "EFT_NUMBER_PLATE5", ends["bumper_f"])
     for i in range(6, 15):
-        main = panels.rehang(main, f"EFT_BUMPER_BAR{i}", ends["bumper_r"])
+        main = hinges.rehang(main, f"EFT_BUMPER_BAR{i}", ends["bumper_r"])
     hosts = {f"side_{d}": hinged[f"door_{d}"].nodes for d in panels.DOORS}
     hosts |= {n: ends["bumper_f"] for n in TRIM}
     main, _ = breakaway(uid, main, {n: t for n, t in trim.items() if n not in ends}, world, hosts)
@@ -446,7 +463,7 @@ def build(uid, dae, main, glow):
         raise SystemExit("patch failed: parts menu")
     fresh = [m for m in glow.names() if m not in rename.values()]
     mesh = {n: looks.wrap([(rename.get(m, m), t) for m, t in g]) for n, g in mesh.items()}
-    count |= {"old plate": plate_size, "old dashboard": old, "trim": added}
+    count |= {"crumple": zones, "dents": len(made), "old plate": plate_size, "old dashboard": old, "trim": added}
     return body.write(rename, fresh), mesh, props, manual, auto, main, count, lua, (look, looks, row[2], skins, exterior.tip(outer)), (options, extra)
 
 

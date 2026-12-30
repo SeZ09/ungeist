@@ -6,8 +6,6 @@ import json
 import math
 import re
 
-from PIL import Image, ImageDraw
-
 import finish
 import panels
 import solid
@@ -158,7 +156,7 @@ def badge(material, skin, text="BLACK EDITION", start=35.5, foot=66.6, high=HIGH
                 n = math.ceil(math.dist(a, b) / 0.7)
                 steps += [tuple(p + (q - p) * i / n for p, q in zip(a, b)) for i in range(n)]
             steps.append(pts[-1])
-            for mat, grow, off in ((edge, 1.6, 0.16), (material, 1, 0.34)) if edge else ((material, 1, 0.28),):     # a dark foot sets chrome off from silver paint
+            for mat, grow, off in ((edge, 2.15, 0.16), (material, 1, 0.34)) if edge else ((material, 1, 0.28),):     # a dark foot sets chrome off from silver paint
                 stroke = solid.pen(mat, steps, pen * grow, lambda x, z: (x, surface(x, z) - off, z), (0, -1, 0))
                 stroke = [(m, t if rearward(t) else [t[0], t[2], t[1]]) for m, t in stroke]
                 out += solid.raised(mat, stroke, (0, -1, 0), 0.5)
@@ -247,36 +245,3 @@ def packages(uid, look, looks, place, skins, tip, glow):
         f'\t\t"flexbodies": [\n\t\t\t["mesh", "[group]:", "nonFlexMaterials"],\n' + "\n".join(rows[kind]) + "\n\t\t]\n\t}"
         for kind, name, value in (("standard", "Standard Trim, Chrome", 300), ("black", "Black Edition Trim", 900)))
     return "{\n" + text + "\n}\n", mesh
-
-
-# Outline of the painted body in the selector picture (500 x 281), and the wheels as centre and radii.
-OUTLINE = [(68, 110), (90, 92), (115, 78), (140, 74), (253, 72), (287, 78), (343, 116), (393, 125), (447, 136), (418, 139), (383, 142),
-           (389, 164), (365, 167), (352, 163), (327, 152), (300, 160), (294, 172), (297, 207), (253, 201), (117, 193), (100, 157), (80, 145),
-           (60, 151), (23, 152), (25, 118)]
-WHEELS = [((80.7, 175.7), (14.5, 19.5)), ((326.7, 192.3), (21, 24))]
-
-
-def picture(path):
-    """The selector picture, repainted."""
-    import io
-    img = Image.open(path).convert("RGB")
-    big = Image.new("L", (img.width * 4, img.height * 4))
-    ImageDraw.Draw(big).polygon([(x * 4, y * 4) for x, y in OUTLINE], fill=255)
-    body = big.resize(img.size, Image.LANCZOS)
-    px, mask = img.load(), body.load()
-    for y in range(img.height):
-        for x in range(img.width):
-            r, g, b = px[x, y]
-            if max(r, g, b) - min(r, g, b) > 30:
-                continue                                    # lamps
-            v, k = (r + g + b) / 3, mask[x, y] / 255
-            for (cx, cy), (rx, ry) in WHEELS:
-                d = ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2
-                if d < 0.68:
-                    v, k = v * 0.55, 1
-            if k:
-                new = 255 * (v / 255) ** 2.3
-                px[x, y] = (round(r + (new - r) * k), round(g + (new - g) * k), round(b + (new + 1 - b) * k))
-    out = io.BytesIO()
-    img.save(out, "PNG")
-    return out.getvalue()

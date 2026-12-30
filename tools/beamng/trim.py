@@ -1,8 +1,9 @@
-"""Inside trim: armrests and levers on the doors, head restraints, map pockets, gear knob, rubber on the pedals."""
+"""Inside trim: armrests and levers on the doors, head restraints, map pockets."""
 import math
 
 import solid
 from dash import Panel, rimmed
+import doors
 import panels
 from panels import clip
 from solid import loft, rounded
@@ -43,7 +44,7 @@ def cushion(looks, x, low, front, wide, high):
     out = rimmed(looks.suede, rings) + solid.disc(looks.suede, rings[-1]) + solid.disc(looks.suede, rings[0][::-1])
     # Piping where front and side meet.
     mid = rings[steps - 4]
-    out += tube(looks.rim, mid, 0.26)
+    out += tube(looks.nappa, mid, 0.26)
     for s in (-1, 1):
         c = at(s * POSTS * min(1, wide / 25), 0, deep / 2)
         turn = lambda r, z, y=0.0: [(c[0] + r * math.cos(a), c[1] + y + r * math.sin(a), z) for a in (2 * math.pi * k / 16 for k in range(16))]
@@ -54,9 +55,9 @@ def cushion(looks, x, low, front, wide, high):
 
 def tunnel(looks):
     """Carpet over the bare steel of the transmission tunnel."""
-    side = [(14.6, -8.6), (11.6, -2.9), (9.6, -0.5), (7.6, 0.45), (0, 0.6)]
+    side = [(18.6, -15.0), (15.6, -11.2), (14.6, -8.6), (11.6, -2.9), (9.6, -0.5), (7.6, 0.45), (0, 0.6)]
     line = [(-x, z) for x, z in side] + [(x, z) for x, z in side[-2::-1]]
-    return loft(looks.carpet, [[(x, y, 27.9 + 0.04 * (y + 40) + z) for x, z in line] for y in (63.5, -45.8)], closed=False)
+    return loft(looks.carpet, [[(x, y, 27.9 + 0.04 * (y + 40) + z) for x, z in line] for y in (76.0, 63.5, -45.8)], closed=False)
 
 
 SILL = 20.6                                                 # height of the door sills inside
@@ -75,12 +76,13 @@ def sills(body, looks):
     for s in (-1, 1):
         # A panel beside the feet closes the gap between the tub and the door frame.
         for z0, z1 in ((13.0, 24.0), (24.0, 35.0), (35.0, 46.0)):
-            kick = [(s * x, 72.0 + (2 + 0.21 * (z - 15) if x > 70 else 0), z) for x, z in ((60.5, z0), (78.4, z0), (78.4, z1), (60.5, z1))]
+            kick = [(s * x, 72.0 + (2 + 0.21 * (z - 15) if x > 70 else 0), z) for x, z in ((60.5, z0), (80.9, z0), (80.9, z1), (60.5, z1))]
             out += panels.face(looks.vinyl, *kick[::-s])
         rings = [[(s * x, y, z) for x, z in line][::s] for y in (72.5, -88.5)]
         out += loft(looks.vinyl, rings, closed=False)
-        out += loft(looks.steel, [[(s * x, y, SILL + z) for x, z in ((64.0, 0.15), (63.9, 0.4), (60.8, 0.4), (60.7, 0.15))][::s] for y in (62, -22)], closed=False)
-        out += loft(looks.steel, [[(s * x, y, SILL + z) for x, z in ((64.0, 0.15), (63.9, 0.4), (60.8, 0.4), (60.7, 0.15))][::s] for y in (-46, -82)], closed=False)
+        out += loft(looks.zinc, [[(s * x, y, SILL + z) for x, z in ((64.0, 0.15), (63.9, 0.4), (60.8, 0.4), (60.7, 0.15))][::s] for y in (62, -22)], closed=False)
+        out += doors.sill_name(looks, s, 20, SILL + 0.43)
+        out += loft(looks.zinc, [[(s * x, y, SILL + z) for x, z in ((64.0, 0.15), (63.9, 0.4), (60.8, 0.4), (60.7, 0.15))][::s] for y in (-46, -82)], closed=False)
     return out
 
 
@@ -134,7 +136,7 @@ def backs(body, looks):
         out += skin
         deep = [(x, back(x, z1 - 7) - 0.05, z1 - 7) for x, _, _ in rings[-1]]
         out += rimless(looks.dark, rings[-1], deep)
-        out += tube(looks.rim, rings[-1], 0.32, closed=False)
+        out += tube(looks.nappa, rings[-1], 0.32, closed=False)
     return out
 
 
@@ -144,34 +146,6 @@ def rimless(mat, top, foot):
     return tris if tris[0][1][0][1][1] > 0 or tris[0][1][0][1][2] > 0 else loft(mat, [foot[::-1], top[::-1]], closed=False)
 
 
-def pedals(tris, looks):
-    """Ribbed rubber on the pads."""
-    return swap(tris, "suede", looks.fins)
-
-
-def knob(stick, looks, shift):
-    """Leather ball with the shift pattern in place of the plain one."""
-    round_ = lambda t: "suede" in t[0] and min(p[2] for p, _, _ in t[1]) > 54
-    ball, rest = [t for t in stick if round_(t)], [t for t in stick if not round_(t)]
-    if not 800 < len(ball) < 1100:
-        raise SystemExit(f"patch failed: gear knob {len(ball)}")
-    pts = [p for _, t in ball for p, _, _ in t]
-    x, y, z = ((min(c) + max(c)) / 2 for c in zip(*pts))
-    lean = unit((0, -0.24, 1))
-    p = Panel((x, y, z), (1, 0, 0), unit(cross(lean, (1, 0, 0))))
-    ring = lambda r, n: p.ring(solid.circle(0, 0, r, 40), n)
-    shape = [(0.75, -2.6), (1.05, -2.45), (1.45, -1.9), (1.95, -0.9), (2.22, 0.1), (2.25, 0.8), (2.08, 1.5), (1.78, 1.95)]
-    out = loft(looks.rim, [ring(*s) for s in shape]) + loft(looks.chrome, [ring(1.80, 1.93), ring(1.78, 2.06), ring(1.68, 2.12), ring(1.60, 2.06)])
-    out += loft(looks.dark, [ring(1.62, 2.05), ring(1.0, 2.14), ring(0.0, 2.17)])
-    lift = 2.2
-    for path in shift["lines"]:
-        out += p.pen(looks.white, path, 0.075, lift)
-    for text, u, v in shift["text"]:
-        out += p.text(looks.white, text, u, v, 0.36, 0.065, lift)
-    return rest + out
-
-
-# Five speeds, reverse to the left of first, as the stick moves.
 GATES = (-0.96, -0.32, 0.32, 0.96)
 SHIFT = {"lines": [[(GATES[0], 0.45), (GATES[0], 0), (GATES[3], 0), (GATES[3], 0.45)]] + [[(u, 0.45), (u, -0.45)] for u in GATES[1:3]],
          "text": [("R", GATES[0], 0.78), ("1", GATES[1], 0.78), ("2", GATES[1], -0.78), ("3", GATES[2], 0.78), ("4", GATES[2], -0.78), ("5", GATES[3], 0.78)]}
@@ -202,9 +176,9 @@ def armrest(looks, side, axle):
             c, s = (math.copysign(abs(f(t)) ** 0.7, f(t)) for f in (math.cos, math.sin))
             ring.append(at(out + deep * c, y - way[1] * tall * s, z + way[0] * tall * s))
         rings.append(ring)
-    out = rimmed(looks.hide, rings)
+    out = rimmed(looks.hide, rings) + solid.disc(looks.hide, rings[0]) + solid.disc(looks.hide, rings[0][::-1])
     # Welting along the armrest.
-    out += tube(looks.rim, [r[3] for r in rings[6:22]], 0.16, closed=False)
+    out += tube(looks.nappa, [r[3] for r in rings[6:22]], 0.16, closed=False)
     return out
 
 

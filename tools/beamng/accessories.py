@@ -226,7 +226,7 @@ INTERIORS = {"black": ((0.055, 0.055, 0.058), (0.10, 0.10, 0.105), (0.16, 0.16, 
              "blue": ((0.165, 0.200, 0.285), (0.19, 0.23, 0.34), (0.30, 0.35, 0.45), (0.050, 0.060, 0.085), (0.78, 0.85, 1.0)),
              "beige": ((0.700, 0.600, 0.485), (0.60, 0.43, 0.31), (0.55, 0.46, 0.36), (0.200, 0.160, 0.120), (1.0, 0.92, 0.80)),
              "brown": ((0.380, 0.243, 0.188), (0.5176, 0.1882, 0.1882), (0.50, 0.32, 0.23), (0.055, 0.052, 0.050), (1, 1, 1))}
-KINDS = {"velour": r"material_\d+_cs_suede_inst|scharf_suede", "cloth": r"material_\d+_cs_cloth_lines_inst", "trim": r"material_\d+_rb_rk_alcantara_master|scharf_rim_leather",
+KINDS = {"velour": r"material_\d+_cs_suede_inst|scharf_suede", "cloth": r"material_\d+_cs_cloth_lines_inst", "trim": r"material_\d+_rb_rk_alcantara_master|scharf_rim_leather|scharf_nappa",
          "hide": "scharf_hide", "thread": "scharf_thread", "carpet": "scharf_carpet"}
 
 

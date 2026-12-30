@@ -356,7 +356,7 @@ def tower(looks):
         q = [base[i], low[i], back[1], back[0]]
         w = [low[i], foot_y[i], back[2], back[1]]
         for f in (q, w):
-            out += flat(looks.pad, f if s > 0 else f[::-1], (s, 0, 0))
+            out += flat(looks.felt, f if s > 0 else f[::-1], (s, 0, 0))
     return out
 
 

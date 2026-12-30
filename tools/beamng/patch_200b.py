@@ -191,6 +191,19 @@ def paint(rgb, metallic, roughness):
             "metallic": metallic, "roughness": roughness}
 
 
+OWN = "ungeist_200b", "200b"         # folder and id of this car; every fresh export uses the same old ones
+
+
+def own_names(name, data, folder, uid):
+    """An export of the same car clashes with this one unless folder, parts, meshes and materials are called something else."""
+    def swap(b):
+        b = re.sub(rf"(?<![0-9A-Za-z.]){uid}(?=[_.\"/-])".encode(), OWN[1].encode(), b)
+        return re.sub(rf"{folder}(?=[_/\"])".encode(), OWN[0].encode(), b)
+    text = name.rsplit(".", 1)[-1].lower() in ("jbeam", "json", "pc", "dae", "lua", "cs")
+    path = "/".join(OWN[1] if part == uid else part for part in swap(name.encode()).decode().split("/"))
+    return path, swap(data) if text else data
+
+
 def main(src, dst):
     src, log = Path(src), []
     need((src / "vehicles").is_dir(), "no vehicles/ in that folder")
@@ -320,7 +333,10 @@ def main(src, dst):
                         "Camso_finaldrive_rear": f"Camso_finaldrive_rear_automatic_{uid}"})
     pc.pop("vars", None)
     put(f"{uid}_automatic.pc", dump(pc))
-    put(f"{uid}_automatic.png", (car / f"{uid}.png").read_bytes())
+    picture = lambda key: (Path(__file__).parent / f"menu_{key}.png").read_bytes()
+    for n in (f"{uid}.png", "default.png"):
+        put(n, picture("base"))
+    put(f"{uid}_automatic.png", picture("automatic"))
 
     cfg = dict(base, **{"Configuration": "200B Black Edition", "Value": 16400, "defaultPaintName1": "Nachtschwarz",
                         "Description": "2.0 straight-six with 143 hp and 7,000 rpm, viscous limited-slip differential, 5-speed manual.",
@@ -334,7 +350,7 @@ def main(src, dst):
                         "Camso_wheels_rear": f"Camso_wheels_rear_black_{uid}"})
     pc["paints"] = [info["paints"]["Nachtschwarz"]] * 3
     put(f"{uid}_black.pc", dump(pc))
-    put(f"{uid}_black.png", black.picture(car / f"{uid}.png"))
+    put(f"{uid}_black.png", picture("black"))
 
     for key, name, text, value, parts, colour in (
             ("front", "200B Test Front", "Trial of a new front end: pointed grille, round reflectors behind clear glass.", 12900,
@@ -348,15 +364,15 @@ def main(src, dst):
         pc["parts"].update(parts)
         pc["paints"] = [info["paints"][colour]] * 3
         put(f"{uid}_{key}.pc", dump(pc))
-        put(f"{uid}_{key}.png", (Path(__file__).parent / f"menu_{key}.png").read_bytes())
+        put(f"{uid}_{key}.png", picture(key))
 
     with zipfile.ZipFile(dst, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as z:
         for p in sorted(src.rglob("*")):
             rel = p.relative_to(src).as_posix()
             if p.is_file() and rel not in new:
-                z.write(p, rel)
-        for rel, data in new.items():
-            z.writestr(rel, data)
+                new[rel] = p.read_bytes()
+        for rel, data in sorted(new.items()):
+            z.writestr(*own_names(rel, data, car.name, uid))
     print(*log, *sorted(new), sep="\n")
 
 
