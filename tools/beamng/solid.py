@@ -119,6 +119,75 @@ def rounded(x0, y0, x1, y1, r, steps=8):
     return out
 
 
+def across(axis):
+    """Two directions square to an axis, so that u x v = axis."""
+    u = unit(cross((0, 0, 1) if abs(axis[2]) < 0.9 else (1, 0, 0), axis))
+    return u, cross(axis, u)
+
+
+def lathe(mat, centre, axis, profile, sides=24):
+    """A turned part. profile: (radius, distance along the axis), or (.., .., material), None for a sharp edge; runs along the axis."""
+    axis = unit(axis)
+    u, v = across(axis)
+    ways = [(math.cos(2 * math.pi * k / sides), math.sin(2 * math.pi * k / sides)) for k in range(sides)]
+
+    def ring(p):
+        pts = [tuple(c + p[1] * a + p[0] * (x * m + y * n) for c, a, m, n in zip(centre, axis, u, v)) for x, y in ways]
+        return (pts, p[2]) if len(p) > 2 else pts
+    return loft(mat, [p and ring(p) for p in profile])
+
+
+def curve(points, steps=6):
+    """A smooth line through the points."""
+    ends = [mix(points[1], points[0], 1.5), *points, mix(points[-2], points[-1], 1.5)]
+    out = []
+    for a, b, c, d in zip(ends, ends[1:], ends[2:], ends[3:]):
+        for i in range(steps):
+            t = i / steps
+            out.append(tuple(0.5 * (2 * q + (r - p) * t + (2 * p - 5 * q + 4 * r - s) * t * t + (3 * q - p - 3 * r + s) * t ** 3)
+                             for p, q, r, s in zip(a, b, c, d)))
+    return out + [tuple(points[-1])]
+
+
+def hose(mat, points, r, sides=12, steps=6, ribs=0.0):
+    """A pipe along a smooth line, with closed ends; ribs makes it a bellows."""
+    path = curve(points, steps)
+    way = lambda i: unit(sub(path[min(len(path) - 1, i + 1)], path[max(0, i - 1)]))
+    u, _ = across(way(0))
+    rings = []
+    for i, p in enumerate(path):
+        d = way(i)
+        u = unit(sub(u, tuple(dot(u, d) * c for c in d)))
+        v = cross(d, u)
+        k = r + (ribs if i % 2 and 0 < i < len(path) - 1 else 0)
+        rings.append([tuple(c + k * (math.cos(a) * m + math.sin(a) * n) for c, m, n in zip(p, u, v)) for a in (2 * math.pi * j / sides for j in range(sides))])
+    return loft(mat, rings) + disc(mat, rings[-1]) + disc(mat, rings[0][::-1])
+
+
+def case(mat, lo, hi, r=1.0, edge=0.5, steps=4):
+    """A moulded box: rounded corners seen from above, soft edges."""
+    ring = lambda inset, z: [(x, y, z) for x, y in rounded(lo[0] + inset, lo[1] + inset, hi[0] - inset, hi[1] - inset, max(0.05, r - inset), steps)]
+    side = [ring(edge, lo[2]), ring(edge * 0.3, lo[2] + edge * 0.3), ring(0, lo[2] + edge), ring(0, hi[2] - edge), ring(edge * 0.3, hi[2] - edge * 0.3), ring(edge, hi[2])]
+    return loft(mat, side) + disc(mat, side[-1]) + disc(mat, side[0][::-1])
+
+
+def raised(mat, tris, n, high):
+    """Flat lettering made solid: the sides reach down behind it."""
+    seen = {}
+    for _, t in tris:
+        pts = [p for p, _, _ in t]
+        for a, b in zip(pts, pts[1:] + pts[:1]):
+            k = frozenset(tuple(round(c, 3) for c in p) for p in (a, b))
+            seen[k] = None if k in seen else (a, b)
+    out = list(tris)
+    for e in seen.values():
+        if e and math.dist(*e) > 1e-4:
+            a, b = e
+            q = [a, tuple(c - high * m for c, m in zip(a, n)), tuple(c - high * m for c, m in zip(b, n)), b]
+            out += flat(mat, q, unit(cross(sub(q[1], q[0]), sub(q[2], q[0]))))
+    return out
+
+
 # ---------------------------------------------------------------- lettering
 
 def A(cx, cy, rx, ry, a, b, steps=None):

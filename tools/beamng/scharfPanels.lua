@@ -4,11 +4,24 @@ local M = {}
 M.type = "auxiliary"
 
 --PANELS--
+local SOUND = {
+  door = {"event:>Vehicle>Latches>Door>80s_open", "event:>Vehicle>Latches>Door>80s_close"},
+  bonnet = {"event:>Vehicle>Latches>Hood>90s_01_open_hood", "event:>Vehicle>Latches>Hood>90s_01_close"},
+  boot = {"event:>Vehicle>Latches>Trunk>90s_01_open", "event:>Vehicle>Latches>Trunk>90s_01_close"},
+}
+local nodeOf = {}                        -- where each panel's latch is
 local state = {}
 
 local function approach(value, target, step)
   if value < target then return math.min(value + step, target) end
   return math.max(value - step, target)
+end
+
+-- Sounds are an extra: nothing else may stop because the game does not know one.
+local function sound(name, closing)
+  if not (sounds and sounds.playSoundOnceFollowNode) then return end
+  local pair = SOUND[name] or SOUND.door
+  pcall(sounds.playSoundOnceFollowNode, pair[closing and 2 or 1], nodeOf[name] or 0, 1)
 end
 
 -- A gas strut is a tube that turns on the body and a rod that turns on the panel.
@@ -40,7 +53,9 @@ local function updateGFX(dt)
   for name, p in pairs(PANELS) do
     local s = state[name]
     if s.now ~= s.target then
+      if s.now == 0 then sound(name, false) end
       s.now = approach(s.now, s.target, dt / p.time)
+      if s.now == 0 then sound(name, true) end
       place(name, p)
     end
   end
@@ -65,7 +80,16 @@ local function reset()
   end
 end
 
-M.init = reset
+local function init()
+  local names = {}
+  for name in pairs(PANELS) do names["scharf_" .. name .. "_h"] = name end
+  for _, n in pairs(v and v.data and v.data.nodes or {}) do
+    if names[n.name] then nodeOf[names[n.name]] = n.cid end
+  end
+  reset()
+end
+
+M.init = init
 M.reset = reset
 M.updateGFX = updateGFX
 M.toggle = toggle

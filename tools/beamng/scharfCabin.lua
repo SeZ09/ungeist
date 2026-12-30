@@ -38,6 +38,16 @@ local tripPeg = 0
 local rearFog, fan, lightSwitch = 0, 0, 0
 local econ, econWant, econTime, econFuel, econWay = 0, 0, 0, nil, 0
 
+local CLICK, BUTTON, THUMP = "event:>Vehicle>Interior>Light>BM1_On", "event:>Vehicle>Interior>Handbrake_Ratchet>Ratchet_07_Button",
+                            "event:>Vehicle>Interior>Handbrake_Ratchet>Ratchet_07_Thump"
+local SWITCH_SOUND = {glovebox = {BUTTON, 0.6}, visor_l = {THUMP, 0.25}, visor_r = {THUMP, 0.25}}
+local dashNode, frontFogs = 0, false     -- where clicks come from; whether the fog light key has lamps of its own
+
+-- Sounds are an extra: nothing else may stop because the game does not know one.
+local function sound(event, volume)
+  if sounds and sounds.playSoundOnceFollowNode then pcall(sounds.playSoundOnceFollowNode, event, dashNode, volume) end
+end
+
 local function approach(value, target, step)
   if value < target then return math.min(value + step, target) end
   return math.max(value - step, target)
@@ -92,8 +102,8 @@ local function moveSwitches(dt, e, on)
     if not WINDOW[name] then e["scharf_on_" .. name] = on and target or 0 end
   end
   e.scharf_on_hazard = 0
-  -- Rear fog lamps only work with the headlamps on. The game's own fog light key does the same.
-  local fogOn = on and (switches.rear_fog > 0 or (e.fog or 0) > 0) and ((e.lowbeam or 0) > 0 or (e.highbeam or 0) > 0)
+  -- Rear fog lamps only work with the headlamps on. The fog light key works them too, unless the car has front ones.
+  local fogOn = on and (switches.rear_fog > 0 or not frontFogs and (e.fog or 0) > 0) and ((e.lowbeam or 0) > 0 or (e.highbeam or 0) > 0)
   rearFog = approach(rearFog, fogOn and 1 or 0, dt * 9)
   e.rearfog_filament = rearFog
   fan = (fan + math.min(e.rpm or 0, 2600) * 6 * dt) % 360
@@ -151,6 +161,7 @@ end
 
 local function resetTrip()
   tripStart, tripPeg = nil, 1
+  sound(CLICK, 0.3)
 end
 
 -- Consumption from what leaves the tank; it rests while standing still.
@@ -230,17 +241,22 @@ end
 
 local function cycleWipers()
   wiperMode = (wiperMode + 1) % 3
+  sound(CLICK, 0.45)
   if guihooks then guihooks.message("Wiper: " .. WIPER_NAME[wiperMode], 2, "scharf.wiper") end
 end
 
 local function press(name)
-  if switches[name] then switches[name] = 1 - switches[name] end
+  if not switches[name] then return end
+  switches[name] = 1 - switches[name]
+  local s = SWITCH_SOUND[name]
+  sound(s and s[1] or CLICK, s and s[2] or 0.5)
 end
 
 -- One press runs the window all the way, the next one stops it or sends it back. The switch springs back.
 local function window(name, down)
   if not WINDOW[name] then return end
   local d = name:sub(-2)
+  sound(CLICK, down and 0.4 or 0.2)
   if down then
     if glassWay[d] then
       glassWay[d] = nil
@@ -263,7 +279,9 @@ local function allWindows()
 end
 
 local function turnKnob(name)
-  if knobStep[name] then knobStep[name] = knobStep[name] % #KNOB_STEP[name] + 1 end
+  if not knobStep[name] then return end
+  knobStep[name] = knobStep[name] % #KNOB_STEP[name] + 1
+  sound(CLICK, 0.35)
 end
 
 local function reset()
@@ -282,6 +300,12 @@ local function init()
   local gearbox = powertrain and powertrain.getDevice("gearbox")
   sequential = gearbox ~= nil and gearbox.type == "sequentialGearbox"
   engine = powertrain and powertrain.getDevice("mainEngine")
+  frontFogs = false
+  for _, n in pairs(v and v.data and v.data.nodes or {}) do
+    local name = n.name or ""
+    if name:find("^scharf_hazard_%w+_0$") then dashNode = n.cid end
+    if name:find("^scharf_fog_") then frontFogs = true end
+  end
   reset()
 end
 

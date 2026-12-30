@@ -11,6 +11,7 @@ y forward, z up).
 import math
 import re
 
+import solid
 from vectors import cross, dot, turned, unit
 
 DOORS = ("fl", "fr", "rl", "rr")
@@ -88,6 +89,32 @@ def loops(edges):
     return list(out.values())
 
 
+def chains(edges):
+    """Edges in a row: a list of point lists."""
+    edges = list(edges)
+    near = {}
+    for a, b in edges:
+        for p, q in ((a, b), (b, a)):
+            near.setdefault(key(p), []).append((key(q), q))
+    where = {key(p): p for e in edges for p in e}
+    out, seen = [], set()
+    for start in sorted(near, key=lambda k: len(near[k]) == 2):          # open ends first
+        if start in seen:
+            continue
+        line, at = [where[start]], start
+        seen.add(start)
+        while True:
+            step = next(((k, q) for k, q in near[at] if k not in seen), None)
+            if not step:
+                break
+            at = step[0]
+            seen.add(at)
+            line.append(step[1])
+        if len(line) > 2:
+            out.append(line)
+    return out
+
+
 def face(material, *pts):
     """A flat polygon."""
     n = cross(tuple(q - p for p, q in zip(pts[0], pts[1])), tuple(q - p for p, q in zip(pts[0], pts[2])))
@@ -147,13 +174,17 @@ def inward(name):
 
 
 def thicken(skin, way, depth, material, upper=None):
-    """An inner skin, and bands around every edge."""
+    """An inner skin, and bands around every edge. Around a window the band is the rubber that holds the glass."""
     out = []
     for _, t in skin:
         mid = sum(p[2] for p, _, _ in t) / 3
         m = upper if upper and mid > BELT else material
         out.append((m, [(add(p, way(p), depth), tuple(-c for c in n), (0, 0)) for p, n, _ in reversed(t)]))
-    return out + rim(material, border(skin).values(), lambda p: p, lambda p: add(p, way(p), depth))
+    edges = border(skin)
+    window = {k for loop in loops(edges) if min(p[2] for e in loop.values() for p in e) > 60 for k in loop} if upper else set()
+    for m, wanted in ((material, lambda k: k not in window), (upper, lambda k: k in window)):
+        out += rim(m, [e for k, e in edges.items() if wanted(k)], lambda p: p, lambda p: add(p, way(p), depth))
+    return out
 
 
 # ---------------------------------------------------------------- cutting
@@ -223,7 +254,7 @@ def fitted(card, skin):
     whole = border(card)
     card, _ = clip(fine(card, 5), f)
     cuts = [e for k, e in border(card).items() if k not in whole and all(abs(f(p)) < 0.15 for p in e)]
-    out = lambda p: (math.copysign(83.6, p[0]), p[1], p[2])
+    out = lambda p: (math.copysign(83.6 - 0.3 * max(0, p[2] - 66), p[0]), p[1], p[2])      # stays behind the skin at the shoulder
     suede = next(m for m, _ in card if "suede" in m)
     return card + rim(suede, cuts, lambda p: p, out)
 
@@ -244,7 +275,7 @@ def pocket_back(card, axle):
     return [(m, [((math.copysign(NEW_BACK, p[0]), fit(p[1], 0), fit(p[2], 1)), n, uv) for p, n, uv in t]) for m, t in old]
 
 
-def cut(body, paint, black, clear, looks):
+def cut(body, paint, black, looks):
     """Returns the panels' meshes, the additions to the fixed body and the side mouldings per host."""
     span = lambda rows, k: [f(body.pos[v][k] for r in rows for v in body.corners[r]) for f in (min, max)]
     shell = max(body.pieces, key=len)
@@ -282,7 +313,10 @@ def cut(body, paint, black, clear, looks):
         for p in glazing:
             (x0, x1), (y0, y1), (z0, _) = (span(p, k) for k in range(3))
             if min(x0 * side, x1 * side) > 58 and z0 > 70 and mine(y0, y1):
-                rows += p
+                if "mp_plastic_inst" in body.rows[p[0]][1]:
+                    body.gone.update(p)                     # the exported rubber lies in the same plane as the new one
+                else:
+                    rows += p
         for p in body.pieces:
             if p is shell or p[0] in body.gone:
                 continue
@@ -300,12 +334,19 @@ def cut(body, paint, black, clear, looks):
         pocket += pocket_back(card, d[0])
         mesh[n] = skins[n] + thicken(skins[n], inward(n), 4.5, paint, black) + body.take(rows) + pocket + fitted(card, skins[n])
     mesh["bonnet"] = skins["bonnet"] + thicken(skins["bonnet"], inward("bonnet"), 1.8, paint) + body.part((-45, 100, 69), (45, 212, 80))
-    lid = [p for p in body.pieces if body.inside(p, (-62, -243, 39.5), (62, -228.9, 76))
+    lid = [p for p in body.pieces if p[0] not in body.gone and body.inside(p, (-62, -243, 39.5), (62, -228.9, 76))
            and (span(p, 2)[0] > LAMP_TOP or max(map(abs, span(p, 0))) < PLATE_HALF)]
     # The export's paint has a mask that opens the recess of the number plate; the lining has none and would cover the plate.
     lining = thicken(skins["boot"], inward("boot"), 1.8, paint)
     tail, rest = clip(lining, lambda p: -228 - p[1])
-    mesh["boot"] = skins["boot"] + rest + around(tail, *RECESS) + body.take([r for p in lid for r in p])
+    # The shut line's ledges run through the number plate's opening. The export's mask hides them, but they glint at the edge.
+    def ledge(points):
+        return max(q[1] for q in points) < -239.5 and 48 < min(q[2] for q in points) and max(q[2] for q in points) < 49.2
+    plate = [t for t in skins["boot"] if ledge([q for q, _, _ in t[1]])]
+    whole = [t for t in skins["boot"] if t not in plate]
+    plate += body.take([r for r in shell if r not in body.gone and "_m_carpaint" in body.rows[r][1] and ledge([body.pos[v] for v in body.corners[r]])])
+    _, plate = clip(plate, lambda p: 34 - abs(p[0]))
+    mesh["boot"] = whole + plate + rest + around(tail, *RECESS) + body.take([r for p in lid for r in p])
 
     # Side mouldings and the chrome line are single pieces over both doors.
     side = {}
@@ -321,7 +362,7 @@ def cut(body, paint, black, clear, looks):
         side |= {f"side_{s}": ahead, f"side_f{s}": front, f"side_r{s}": rear}
 
     fixed += jambs(skins, paint, black)
-    fixed += engine_bay(skins["bonnet"], paint, black, clear, looks.fins)
+    fixed += engine_bay(skins["bonnet"], paint, black)
     fixed += boot(body, skins["boot"], paint, looks.carpet)
     mat, _ = clip(skins["bonnet"], lambda p: min(52 - abs(p[0]), p[1] - 113, 192 - p[1]))
     mesh["bonnet"] += [(looks.quilt, [(add(p, (0, 0, -2.6)), (0, 0, -1), (0, 0)) for p, _, _ in reversed(t)]) for _, t in mat]
@@ -342,21 +383,26 @@ def jambs(skins, paint, black):
         depth = lambda p: 5 if p[2] > BELT + 3 else 15 if p[2] < 24 else 9
         out += rim(paint, edges, lambda p: p, lambda p: add(p, way(p), depth(p)))
         out += rim(black, edges, lambda p: add(p, way(p), depth(p)), lambda p: add(p, way(p), depth(p) + 1.2))
+        for line in chains(edges):                          # the rubber the doors close on
+            line = [q for i, q in enumerate(line) if not i or math.dist(q, line[i - 1]) > 0.8]
+            out += solid.hose(black, [add(p, way(p), depth(p) + 0.4) for p in line], 0.75, 8, 1)
         # B-pillar, behind the gap between the doors.
         line = sorted({key(p) for k in shared for p in outer["f"][k]}, key=lambda p: p[2])
         line = [p for i, p in enumerate(line) if not i or p[2] - line[i - 1][2] > 0.5]
         if len(line) < 5 or line[-1][2] - line[0][2] < 90:
             raise SystemExit("patch failed: the doors do not meet")
-        ring = lambda p: [add(p, (way(p)[0] * i, y, 0)) for i, y in ((2, 5), (2, -5), (8, -5), (8, 5))]
+        def ring(p):                                        # beside the windows it stands behind the doors' lining
+            a, b = (5.2, 9.6) if p[2] > BELT else (2, 8)
+            return [add(p, (way(p)[0] * i, y, 0)) for i, y in ((a, 5), (a, -5), (b, -5), (b, 5))]
         for a, b in zip(line, line[1:]):
             ra, rb = ring(a), ring(b)
             for i in range(4):
                 j = (i + 1) % 4
-                out += face(black if i == 2 else paint, ra[i], ra[j], rb[j], rb[i])
+                out += face(paint if i == 0 else black, ra[i], ra[j], rb[j], rb[i])
     return out
 
 
-def engine_bay(skin, paint, black, clear, fins):
+def engine_bay(skin, paint, black):
     edges = border(skin).values()
     front = [e for e in edges if all(p[2] < FRONT_EDGE + 0.05 for p in e)]
     rear = [e for e in edges if all(abs(p[1] - cowl(p[0])) < 0.3 for p in e)]
@@ -364,13 +410,10 @@ def engine_bay(skin, paint, black, clear, fins):
     down = lambda p: add(p, (0, 0, -4))
     ledge = lambda p: (math.copysign(57, p[0]), p[1], min(59.6, p[2] - 4))
     out = rim(paint, sides, lambda p: p, down) + rim(paint, sides, down, ledge)
-    ahead = lambda z: lambda p: (p[0], 102, min(p[2] - 0.5, z))          # clears the ends of the dashboard
+    ahead = lambda z: lambda p: (p[0], 102, min(p[2] - 0.8 - 0.27 * max(0, 102 - p[1]), z))     # below the bonnet, clear of the dashboard
     out += rim(black, rear, lambda p: p, ahead(99)) + rim(black, rear, ahead(99), ahead(54))
     lock = lambda z: lambda p: (p[0], 186, z)
     out += rim(paint, front, lambda p: p, lock(FRONT_EDGE)) + rim(paint, front, lock(FRONT_EDGE), lock(55))
-    out += box(fins, (-29, 180.95, 24), (29, 185.55, 55)) + box(black, (-32, 181, 22), (32, 185.5, 57)) + box(black, (-23, 177.5, 24), (23, 181, 55))       # radiator, fan shroud
-    out += box(black, (24, 147, 32), (41, 171, 50)) + box(clear, (-41, 149, 33), (-28, 166, 49))            # battery, washer bottle
-    out += box(paint, (23.5, 146.5, 30), (41.5, 171.5, 32))
     out += box(black, (-57, 93, 42), (64, 96, 50))                      # hides the dashboard's lower edge in the firewall
     return out
 
@@ -380,7 +423,8 @@ def boot(body, skin, paint, carpet):
     top = [e for e in edges if min(p[2] for p in e) > 74]
     back = [e for e in edges if e not in top]
     out = rim(paint, top, lambda p: p, lambda p: add(p, (0, 0, -4)))
-    out += rim(paint, back, lambda p: p, lambda p: (p[0], -225, p[2]))
+    behind = lambda p: (p[0], max(p[1], -239.2), p[2]) if abs(p[0]) < 34 else p      # behind the number plate
+    out += rim(paint, back, behind, lambda p: (p[0], -225, p[2]))
     # The export's liner fills the boot; keep its front edge and put a flat parcel shelf behind it.
     rows = [r for p in body.pieces if len(p) < 400 and body.inside(p, (-72, -214, 51), (72, -110, 77)) for r in p
             if "mi_plastic_matte" in body.rows[r][1]]

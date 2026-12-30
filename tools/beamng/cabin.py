@@ -9,8 +9,13 @@ import json
 import math
 import re
 
+import accessories
+import bay
+import black as black_edition
 import cluster
 import dash
+import exterior
+import front
 import finish
 import lighting
 import mirrors
@@ -73,7 +78,7 @@ FRAMES = {
 # windscreen: the blade stays 0.4 to 5.3 mm off the glass all the way across.
 WIPER = "eft_trim_misc15"
 WIPER_AXIS = (0.0006, -0.6257, 0.7801)
-WIPER_LIFT, WIPER_PITCH, WIPER_SWEEP = 0.0047, -0.37, 145
+WIPER_LIFT, WIPER_SWEEP = 0.0047, 145
 
 KNOBS = ("temperature", "fan", "flow", "volume", "tuner", "lights")
 
@@ -257,35 +262,15 @@ class Frame:
                 {"baseTranslation": zero}]
 
 
-def wiper_mesh(dae, main):
-    """The wiper in vehicle coordinates, scaled and turned as its flexbody row says."""
-    start = dae.index("<geometry", dae.rindex("</geometry>", 0, dae.index(WIPER)))
-    geo = dae[start:dae.index("</geometry>", start)]
-    row = re.search(rf'^\s*\["(\w*{WIPER}\d+)", \[[^\]]*\], \[\], \{{"pos":(\{{.*?\}}), "rot":(\{{.*?\}}), "scale":(\{{.*?\}})\}}\],?$', main, re.M)
-    pos, rot, scale = ([float(c) for c in re.findall(r':(-?[\d.e+-]+)', row[i])] for i in (2, 3, 4))
-
-    def floats(name, stride):
-        raw = re.search(rf'<float_array id="[^"]*-{name}-array"[^>]*>([^<]*)<', geo)[1].split()
-        return [tuple(map(float, raw[i:i + stride])) for i in range(0, len(raw), stride)]
-
-    def spin(v):
-        v = turned(v, UP, rot[2])
-        v = turned(v, (1, 0, 0), rot[0])
-        return turned(v, (0, 1, 0), rot[1])
-    P = [tuple(a + b for a, b in zip(pos, spin(tuple(c * s / 100 for c, s in zip(p, scale))))) for p in floats("POSITION", 3)]
-    N = [unit(spin(tuple(c / s for c, s in zip(n, scale)))) for n in floats("Normal0", 3)]
-    T = floats("UV0", 2)
-    tris = []
-    for m in re.finditer(r'<triangles count="\d+" material="([^"]+)">(.*?)<p>([^<]*)</p>', geo, re.S):
-        idx, step = list(map(int, m[3].split())), m[2].count("<input")
-        for i in range(0, len(idx), 3 * step):
-            tris.append((m[1], [(P[idx[k]], N[idx[k + 1]], T[idx[k + 2]]) for k in (i, i + step, i + 2 * step)]))
-    return row, tuple(pos), tris
+def wiper_row(main):
+    """The exported wiper's row, and its pivot."""
+    row = re.search(rf'^\s*\["(\w*{WIPER}\d+)", \[[^\]]*\], \[\], \{{"pos":(\{{.*?\}}).*$', main, re.M)
+    return row, tuple(float(c) for c in re.findall(r':(-?[\d.e+-]+)', row[2]))
 
 
 def build(uid, dae, main, glow):
     """Cut everything out. Returns the new body, the part meshes, the props and the new main file."""
-    paint, black, bottle = panel_materials(uid, glow)
+    paint, black = panel_materials(uid, glow)
     dae, outlines = mirrors.strip(dae, uid)
     body = Body(surfaces.paint_bay(surfaces.stretch(surfaces.mend(dae), uid), uid, paint))
     plate_size, _ = cluster.clear(body)
@@ -311,13 +296,16 @@ def build(uid, dae, main, glow):
     pivot, axis = wheel_pivot(main, dy, dz)
     dials = cluster.Looks(glow, looks.vinyl)
     tris = {name: body.part(*box) for name, box in PARTS.items()}
-    fixtures = inside.restraints(body, looks) + inside.backs(body, looks) + inside.tunnel(looks)
+    fixtures = inside.restraints(body, looks) + inside.backs(body, looks) + inside.tunnel(looks) + inside.sills(body, looks)
     head, inner_glass, *inner_view = mirrors.inner(body, looks, world)
     frames["mirror"] = Frame(uid, "mirror", inner_view[0], inner_view[1], RIGHTWARD)
     main, side_mirrors = mirrors.outside(main, outlines, looks, dy, dz)
     for n in ("clutch", "brake", "throttle"):
         tris[n] = inside.pedals(tris[n], looks)
     old = dash.clear(body)
+    outer = exterior.Looks(glow, looks)
+    exterior.clear(body)
+    old_front, behind, lamp_glass = front.take(body)
     moulding, turned_knobs, levers, where, hands, lid = dash.build(dash.Looks(glow, looks, dials), pivot, axis)
     for n, (c, out, knob) in turned_knobs.items():
         frames[n] = Frame(uid, n, world(c), world(out, True), RIGHTWARD)
@@ -333,20 +321,25 @@ def build(uid, dae, main, glow):
     tris |= {n: body.part((x - 0.95, y - 1.85, 43.0), (x + 0.95, y + 1.85, 44.0)) for n, (x, y) in WINDOWS.items()}
     trim = {n: body.part(*box) for n, box in TRIM.items()}
     inside.old_pulls(body)
-    opening, fixed, side, skins = panels.cut(body, paint, black, bottle, looks)
+    opening, fixed, side, skins = panels.cut(body, paint, black, looks)
     trim |= side
     shell = max(body.pieces, key=len)
     fixed += finish.headliner(body, shell, looks) + finish.crossmembers(paint) + finish.boot_kit(looks)
     screens = finish.screens(body, shell, looks)
     ends, rest = finish.bumpers(body, shell)
-    fixed += rest
+    fixed += rest + behind
     trim |= ends
-    opening["boot"] += finish.plate_lights(looks)
+    opening["boot"] += finish.plate_lights(looks) + black_edition.badge(outer.badge, skins["boot"], "200B", -58, high=3.3, edge=outer.black)[0]
+    bright = []
+    for glass in screens.values():
+        rubber, strip = exterior.gasket(outer, glass)
+        fixed += rubber
+        bright += strip
     panes = {}
     for d in panels.DOORS:
         panes[d], opening[f"door_{d}"] = finish.split(opening[f"door_{d}"], lambda t: finish.GLASS in t[0])
         panes[d] = [(looks.glass["door"], [(p, n, uv[:2]) for p, n, uv in t]) for _, t in panes[d]]
-        opening[f"door_{d}"] += finish.edging(skins[f"door_{d}"], looks.chrome) + inside.door(looks, d)
+        opening[f"door_{d}"] += finish.edging(skins[f"door_{d}"], looks.chrome) + inside.door(looks, d) + exterior.handle(outer, d)
     count = {n: len(t) for n, t in (tris | trim | opening).items()}
     expected = {"clutch": 1764, "brake": 1952, "throttle": 2072, "handbrake": 644,
                 "key": 3848, "stick": 1434,
@@ -398,18 +391,14 @@ def build(uid, dae, main, glow):
     auto = [add("selector_lever", "selector", "gear_A", selector.TRAVEL, 0, 1, selector.lever(), -selector.TRAVEL / 2)]
     mesh[f"{uid}_manual_plate"], mesh[f"{uid}_selector_gate"] = plate, selector.gate()
 
-    row, pivot, blade = wiper_mesh(dae, main)
+    row, pivot = wiper_row(main)
     axis = unit(WIPER_AXIS)
-    hinge = unit(cross((-1, 0, 0), axis))
-    lifted = tuple(p + WIPER_LIFT * a for p, a in zip(pivot, axis))
-    pitch = lambda v: turned(v, hinge, -WIPER_PITCH)
-    blade = [(m, [(tuple(o + c for o, c in zip(lifted, pitch(tuple(a - b for a, b in zip(p, pivot))))), pitch(n), uv)
-                  for p, n, uv in t]) for m, t in blade]
-    frames["wiper"] = Frame(uid, "wiper", lifted, axis, (-1, 0, 0))
-    mesh[f"{uid}_wiper"] = frames["wiper"].local(blade, lambda v, direction=False: v)
+    frames["wiper"] = Frame(uid, "wiper", tuple(p + WIPER_LIFT * a for p, a in zip(pivot, axis)), axis, (-1, 0, 0))
+    mesh[f"{uid}_wiper"] = frames["wiper"].local(exterior.wiper(outer), world)
     props.append(frames["wiper"].row("scharf_wiper", f"{uid}_wiper", -WIPER_SWEEP, 0, 1))
     main = main.replace(row[0], "", 1)
-    flex = {f"{uid}_dashboard": moulding, f"{uid}_inside": fixtures + head, f"{uid}_mirror_int": inner_glass}
+    engine_side, bay_side = bay.build(glow, looks, paint)
+    flex = {f"{uid}_bay": bay_side, f"{uid}_dashboard": moulding, f"{uid}_inside": fixtures + head, f"{uid}_mirror_int": inner_glass}
     main = hang(main, frames.values(), props)
     main = clickable(uid, main, frames)
     main, hinged, lua = panels.structure(uid, main, opening, world, insert_structure, anchors, body_nodes, finish.STRUTS)
@@ -432,10 +421,13 @@ def build(uid, dae, main, glow):
     flex[f"{uid}_openings"] = fixed
     flex[f"{uid}_cluster"] = dials[0]
     main, look = split_looks(uid, main, body, looks, dials[1], opening, trim)
+    look["CarBody"] += bright
     mesh |= screen_mesh
     mesh |= flex | {f"{uid}_{n}": t for n, t in opening.items()} | {f"{uid}_trim_{n}": t for n, t in trim.items()}
     row = re.search(r'^(\s*)\["\w*_body0", \["CarBody"\], \[\], (\{"pos".*?\}\})\],$', main, re.M)
     rows = [f'["{n}", ["CarBody"], [], {row[2]}],' for n in flex]
+    mesh[f"{uid}_engine_dress"] = engine_side
+    rows.append(f'["{uid}_engine_dress", ["engine"], [], {row[2]}],')
     rows += [f'["{uid}_{n}", ["scharf_{n}"], [], {row[2]}],' for n in opening]
     rows += [f'["{uid}_trim_{n}", ["scharf_trim_{n}"], [], {row[2]}],' for n in trim]
     for s, (glass, bezel, *_) in side_mirrors.items():
@@ -444,10 +436,18 @@ def build(uid, dae, main, glow):
             rows.append(f'["{n}", ["{uid}_EFixtureType::{mirrors.FIXTURE[s]}"], [], {row[2]}],')
     rows += [finish.breaking_row(*g, row[2]) for g in glazing]
     main = main[:row.end()] + "".join(f"{row[1]}{r}" for r in rows) + main[row.end():]
+    grille = re.search(rf'^\s*(\["{uid}_efixturetype__eft_grill4\w*", .*\]),?\s*$\n', main, re.M)
+    main = main.replace(grille[0], "", 1)
+    fronts = old_front, front.build(glow, looks, paint, lamp_glass)
+    options, more, extra = accessories.parts(uid, glow, looks, paint, row[2], world, body_nodes(main), anchors, fronts, grille[1])
+    mesh |= more
+    main, k = re.subn(r'(\["scharf_look", [^\n]*\n)', lambda m: m[1] + accessories.slots(uid), main, count=1)
+    if k != 1:
+        raise SystemExit("patch failed: parts menu")
     fresh = [m for m in glow.names() if m not in rename.values()]
     mesh = {n: looks.wrap([(rename.get(m, m), t) for m, t in g]) for n, g in mesh.items()}
     count |= {"old plate": plate_size, "old dashboard": old, "trim": added}
-    return body.write(rename, fresh), mesh, props, manual, auto, main, count, lua, (look, looks, row[2], skins)
+    return body.write(rename, fresh), mesh, props, manual, auto, main, count, lua, (look, looks, row[2], skins, exterior.tip(outer)), (options, extra)
 
 
 def wheel_pivot(main, dy, dz):
@@ -601,12 +601,11 @@ def handles(uid, main, hinged):
 
 
 def panel_materials(uid, glow):
-    """Plain body paint, black plastic and the washer bottle."""
+    """Plain body paint and black plastic."""
     def body(short, wanted):
         return next(m for m, v in sorted(glow.old.items()) if re.fullmatch(rf"material_\d+_{short}_{uid}", m)
                     and "opacityMap" not in v["Stages"][0] and wanted in v["Stages"][0])
-    return (body("m_carpaint", "instanceDiffuse"), body("mp_plastic_inst", "diffuseColor"),
-            glow.plain("bottle", diffuseColor=[0.62, 0.62, 0.55, 1], roughnessFactor=0.5))
+    return (body("m_carpaint", "instanceDiffuse"), body("mp_plastic_inst", "diffuseColor"))
 
 
 PANEL_TITLES = {"door_fl": "Door, front left", "door_fr": "Door, front right", "door_rl": "Door, rear left",
@@ -667,12 +666,12 @@ def breakaway(uid, main, trim, world, hosts, hold=STRIP):
                             [*beams, '\t\t\t{"breakGroup":""},']), made
 
 
-def anchors(p, shell):
-    """Six nearby body nodes that hold a point firmly in every direction."""
+def anchors(p, shell, many=6):
+    """Nearby body nodes that hold a point firmly in every direction."""
     near = sorted(shell, key=lambda s: math.dist(shell[s], p))[:30]
     ways = {s: unit(tuple(a - b for a, b in zip(shell[s], p))) for s in near}
     chosen = near[:1]
-    while len(chosen) < 6:
+    while len(chosen) < many:
         # Take the one pointing furthest away from the directions already held.
         chosen.append(min((s for s in near if s not in chosen),
                           key=lambda s: sum(dot(ways[s], ways[c]) ** 2 for c in chosen)))

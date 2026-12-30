@@ -11,7 +11,7 @@ Things discussed in the original planning conversation that are not (or only par
 
 ## Design review notes
 
-- **Front grille: the owner keeps the current square-mesh grille** (it fits the period, next to the Senator, 740, W201 and W124). The arrowhead idea below is parked.
+- **Front grille: the owner keeps the current square-mesh grille** (it fits the period, next to the Senator, 740, W201 and W124). The arrowhead idea below exists as a trial part in the BeamNG version of the 200B (ninth version); the owner decides after seeing it in game.
 - *Earlier review:* **Front grille is the weakest part of the design.** The dark mesh grille reads generic, and the chrome egg-crate grille on some drafts reads American (Cadillac/Lincoln). Leading idea: a **pointed "arrowhead" lower edge** (tied to Pfeil = arrow, Scharf = sharp, blade successors) plus **one chrome surround** around grille and headlights (like E32/E34). The green V12 B concept already had a pointed centre, and the owner liked the idea. Thinner vertical bars read more German.
 - **Chrome window surrounds** on luxury trims (Mercedes-style), black on Werk and S.
 - **Rear wheel offset:** fixed; the wheels sit nearly flush with the arches.

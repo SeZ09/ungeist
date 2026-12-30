@@ -208,8 +208,8 @@ def fan(looks, blades=7, radius=13.0):
     return out
 
 
-def edging(skin, material, wide=1.0, lift=0.14):
-    """A bright strip around a door's window opening."""
+def edging(skin, material, wide=1.0, lift=0.14, upward=False):
+    """A bright strip around a door's window opening, or around a screen (upward); a negative width runs outwards."""
     loop = next(l for l in panels.loops(panels.border(skin)) if min(p[2] for e in l.values() for p in e) > 60)
     ways, faces = {}, []
     for _, t in skin:
@@ -223,7 +223,7 @@ def edging(skin, material, wide=1.0, lift=0.14):
             if dot(n, n) < 1e-9:
                 continue
             n = unit(n)
-            n = n if n[0] * a[0] > 0 else tuple(-k for k in n)
+            n = n if (n[2] if upward else n[0] * a[0]) > 0 else tuple(-k for k in n)
             into = unit(panels.add(to, along, -dot(to, along) / dot(along, along)))
             for p in (a, b):
                 ways.setdefault(panels.key(p), []).append((into, n))
@@ -238,7 +238,8 @@ def edging(skin, material, wide=1.0, lift=0.14):
         ring = [(panels.add(p, n, -0.3), panels.add(p, n, lift), panels.add(panels.add(p, i, wide), n, lift), panels.add(panels.add(p, i, wide), n, -0.3))
                 for p, i, n in ((a, ia, na), (b, ib, nb))]
         for j in range(3):
-            out += panels.face(material, ring[0][j], ring[1][j], ring[1][j + 1], ring[0][j + 1])
+            strip = (ring[0][j], ring[1][j], ring[1][j + 1], ring[0][j + 1])
+            out += panels.face(material, *(strip if wide > 0 else strip[::-1]))
     return out
 
 

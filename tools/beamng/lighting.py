@@ -15,7 +15,7 @@ RED, GREEN, BLUE, AMBER = [1, 0.03, 0.02], [0.05, 0.9, 0.12], [0.05, 0.2, 1], [1
 FILAMENTS = [("lowbeam_filament", "lowbeam", 10), ("highbeam_filament", "highbeam", 10),
              ("taillight_filament", "lowhighbeam", 10), ("brakelight_filament", "brakelights", 12),
              ("reverselight_filament", "reverse", 10), ("signal_L_filament", "signal_L", 15),
-             ("signal_R_filament", "signal_R", 15), ("hazard_filament", "hazard", 15)]
+             ("signal_R_filament", "signal_R", 15), ("hazard_filament", "hazard", 15), ("fog_filament", "fog", 9)]
 BEAMS = {"lowbeam": "lowbeam", "highbeam": "highbeam", "lowhighbeam": "taillight", "brake": "brakelight",
          "reverse": "reverselight", "rearfog": "rearfog", "signal_L": "signal_L", "signal_R": "signal_R"}
 

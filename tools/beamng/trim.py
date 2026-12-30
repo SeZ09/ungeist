@@ -3,6 +3,8 @@ import math
 
 import solid
 from dash import Panel, rimmed
+import panels
+from panels import clip
 from solid import loft, rounded
 from vectors import cross, unit
 
@@ -55,6 +57,31 @@ def tunnel(looks):
     side = [(14.6, -8.6), (11.6, -2.9), (9.6, -0.5), (7.6, 0.45), (0, 0.6)]
     line = [(-x, z) for x, z in side] + [(x, z) for x, z in side[-2::-1]]
     return loft(looks.carpet, [[(x, y, 27.9 + 0.04 * (y + 40) + z) for x, z in line] for y in (63.5, -45.8)], closed=False)
+
+
+SILL = 20.6                                                 # height of the door sills inside
+
+
+def sills(body, looks):
+    """The floor tub stood 40 cm high in the door openings. Cut it down to the sills and cover them."""
+    tubs = [p for p in body.pieces if len(p) == 1024 and body.tags.get(p[0]) == looks.carpet]
+    if len(tubs) != 2:
+        raise SystemExit(f"patch failed: floor tubs {len(tubs)}")
+    rest, out = body.take([r for p in tubs for r in p]), []
+    for f in (lambda p: 57 - abs(p[0]), lambda p: SILL - p[2], lambda p: p[1] - 72, lambda p: -88 - p[1]):
+        keep, rest = clip(rest, f)
+        out += keep
+    line = [(77.8, 13.2), (77.2, 14.1), (66.0, 14.1), (66.0, SILL - 1.6), (65.5, SILL - 0.4), (64.4, SILL + 0.2), (60.2, SILL + 0.2), (59.3, SILL - 0.2), (59.0, SILL - 1.4), (59.0, 17.9)]
+    for s in (-1, 1):
+        # A panel beside the feet closes the gap between the tub and the door frame.
+        for z0, z1 in ((13.0, 24.0), (24.0, 35.0), (35.0, 46.0)):
+            kick = [(s * x, 72.0 + (2 + 0.21 * (z - 15) if x > 70 else 0), z) for x, z in ((60.5, z0), (78.4, z0), (78.4, z1), (60.5, z1))]
+            out += panels.face(looks.vinyl, *kick[::-s])
+        rings = [[(s * x, y, z) for x, z in line][::s] for y in (72.5, -88.5)]
+        out += loft(looks.vinyl, rings, closed=False)
+        out += loft(looks.steel, [[(s * x, y, SILL + z) for x, z in ((64.0, 0.15), (63.9, 0.4), (60.8, 0.4), (60.7, 0.15))][::s] for y in (62, -22)], closed=False)
+        out += loft(looks.steel, [[(s * x, y, SILL + z) for x, z in ((64.0, 0.15), (63.9, 0.4), (60.8, 0.4), (60.7, 0.15))][::s] for y in (-46, -82)], closed=False)
+    return out
 
 
 def tube(mat, path, r, sides=8, closed=True):

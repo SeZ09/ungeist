@@ -13,6 +13,8 @@ import sys
 import zipfile
 from pathlib import Path
 
+import accessories
+import bay
 import black
 import cabin
 import extras
@@ -23,6 +25,8 @@ import surfaces
 import textures
 
 HALOGEN = (255, 205, 135)          # light on the road
+LOUDNESS = 8.5                                              # exhaust gain in dB, 6 in the export
+DASH_NODE = "a49"                                           # beside the instruments; the export ticked in the engine bay
 HALOGEN_GLOW = [1, 0.6, 0.25]     # lit bulb and lens
 TAIL_RED = (255, 45, 30)
 AUTO_GEARS = (2.09, 2.48, 1.48, 1.00, 0.73)   # R, 1-4
@@ -207,19 +211,27 @@ def main(src, dst):
     old_materials = (car / f"{uid}.materials.json").read_text()
     materials = json.loads(patch_materials(old_materials, log))
     glow = lighting.Glow(uid, materials)
-    body, meshes, props, manual, auto, main_file, count, panel_table, trim = cabin.build(
+    body, meshes, props, manual, auto, main_file, count, panel_table, trim, (options, extra) = cabin.build(
         uid, (car / uid / f"{uid}_bodymesh.dae").read_text(), main_file, glow)
     packages, more = black.packages(uid, *trim, glow)
     meshes |= more
     put(f"{uid}/scharf_look_{uid}.jbeam", packages)
+    put(f"{uid}/scharf_accessories_{uid}.jbeam", options)
     looks = trim[1]
-    wheels, more = black.wheels(uid, (car / uid / f"{uid}_bodymesh.dae").read_text(),
-                                {a: (car / uid / f"camso_wheels_{a}_{uid}.jbeam").read_text() for a in "FR"}, glow, looks)
+    rims = {a: (car / uid / f"camso_wheels_{a}_{uid}.jbeam").read_text() for a in "FR"}
+    wheels, more = black.wheels(uid, (car / uid / f"{uid}_bodymesh.dae").read_text(), rims, glow, looks)
     meshes |= more
     for axle, text in zip("FR", wheels):
         put(f"{uid}/scharf_wheels_black_{axle}_{uid}.jbeam", text)
+    steel, more = accessories.steel_wheels(uid, extra, rims)
+    meshes |= {n: looks.wrap(t) for n, t in more.items()}
+    for axle, text in steel.items():
+        put(f"{uid}/scharf_wheels_steel_{axle}_{uid}.jbeam", text)
     source = next(p for p in car.glob("eng_*/camso_engine_*.jbeam"))
-    text, power, torque = black.engine(uid, source.read_text())
+    engine, n = re.subn(r'"mainGain": 6,', f'"mainGain": {LOUDNESS},', source.read_text())
+    need(n == 1, "engine loudness")
+    put(source.relative_to(car).as_posix(), engine)
+    text, power, torque = black.engine(uid, engine)
     log.append(f"Black Edition: {power[0]:.1f} hp at {power[1]:.0f}, {torque[0]:.0f} Nm at {torque[1]:.0f}")
     put(f"{uid}/scharf_engine_black_{uid}.jbeam", text)
     for name, data in textures.files().items():
@@ -230,8 +242,13 @@ def main(src, dst):
     log.append(f"moving parts: {count}")
     main_file, n = re.subn(r'(\["cefaero"\])', r'\1,\n\t        ["scharfCabin"],\n\t        ["scharfPanels"]', main_file)
     need(n == 1, "controller list")
+    main_file, n = re.subn(r'(\{"node:":)"a54"(\},\s*\["indicatorStart")', rf'\1"{DASH_NODE}"\2', main_file)
+    need(n == 1 and f'["{DASH_NODE}", ' in main_file, "indicator sound")
     put(f"{uid}/{uid}_main.jbeam", main_file)
     put(f"{uid}/{uid}_bodymesh.dae", body)
+    engine, dropped = bay.bare((car / uid / f"{uid}_mesh.dae").read_text(), (car / uid / f"camso_engine_structure_{uid}.jbeam").read_text())
+    put(f"{uid}/{uid}_mesh.dae", engine)
+    log.append(f"engine: {dropped} triangles removed")
     put("lua/controller/scharfCabin.lua", (Path(__file__).parent / "scharfCabin.lua").read_text())
     put("lua/controller/scharfPanels.lua",
         (Path(__file__).parent / "scharfPanels.lua").read_text().replace("--PANELS--\n", panel_table))
@@ -242,8 +259,10 @@ def main(src, dst):
     put("inputmaps/keyboard_scharf.json", dump({"bindings": [{"control": "k", "action": "scharf_wipers"}]}))
 
     materials, swapped = surfaces.apply(materials, uid)
+    bay.paint(materials, uid)
     log.append(f"surfaces: {swapped}")
-    put(f"{uid}.materials.json", json.dumps(materials | glow.new, indent=1))
+    colours, more = accessories.interiors(uid, materials | glow.new)
+    put(f"{uid}.materials.json", json.dumps(materials | glow.new | more, indent=1))
     for name, data in zip(("camso_germanypl.dds", "camso_germanyplnormal.dds"), plate.textures()):
         need((car / name).stat().st_size == len(data), f"{name} has another size")
         put(name, data)
@@ -270,6 +289,7 @@ def main(src, dst):
     options = [extras.springs(uid, axle, (car / uid / f"camso_suspension_{axle}_{uid}.jbeam").read_text()) for axle in "FR"]
     options.append(dump(extras.driveline(uid)).strip()[1:-1])
     options.append(dump(black.differential(uid)).strip()[1:-1])
+    options.append(dump(colours).strip()[1:-1])
     put(f"{uid}/scharf_options_{uid}.jbeam", "{\n" + ",\n".join(options) + "\n}\n")
 
     paints = info["paints"]
@@ -315,6 +335,20 @@ def main(src, dst):
     pc["paints"] = [info["paints"]["Nachtschwarz"]] * 3
     put(f"{uid}_black.pc", dump(pc))
     put(f"{uid}_black.png", black.picture(car / f"{uid}.png"))
+
+    for key, name, text, value, parts, colour in (
+            ("front", "200B Test Front", "Trial of a new front end: pointed grille, round reflectors behind clear glass.", 12900,
+             {"scharf_front": f"scharf_front_test_{uid}"}, "Rauchsilber"),
+            ("travel", "200B Travel", "Steel wheels, roof rack with luggage, tow bar, mud flaps, yellow fog lamps and blue velour.", 13700,
+             {"scharf_rack": f"scharf_rack_luggage_{uid}", "scharf_tow": f"scharf_tow_ball_{uid}", "scharf_flaps": f"scharf_flaps_rubber_{uid}",
+              "scharf_fogs": f"scharf_fogs_yellow_{uid}", "skin_interior": f"scharf_interior_blue_cloth_{uid}",
+              "Camso_wheels_front": f"Camso_wheels_front_steel_{uid}", "Camso_wheels_rear": f"Camso_wheels_rear_steel_{uid}"}, "Elfenbein")):
+        put(f"info_{uid}_{key}.json", dump(dict(base, **{"Configuration": name, "Description": text, "Value": value, "defaultPaintName1": colour})))
+        pc = json.loads((car / f"{uid}.pc").read_text())
+        pc["parts"].update(parts)
+        pc["paints"] = [info["paints"][colour]] * 3
+        put(f"{uid}_{key}.pc", dump(pc))
+        put(f"{uid}_{key}.png", (Path(__file__).parent / f"menu_{key}.png").read_bytes())
 
     with zipfile.ZipFile(dst, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as z:
         for p in sorted(src.rglob("*")):

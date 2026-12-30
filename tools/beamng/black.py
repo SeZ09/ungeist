@@ -10,8 +10,9 @@ from PIL import Image, ImageDraw
 
 import finish
 import panels
-from selector import Shape
-from vectors import cross, dot, unit
+import solid
+from solid import sub
+from vectors import cross, unit
 
 CODE = "G20R6-14N70-A"
 REDLINE = 7000
@@ -27,7 +28,8 @@ LETTER = {"A": [[(0, 0), (.5, 1), (1, 0)], [(.2, .36), (.8, .36)]],
           "D": [[(0, 0), (0, 1), (.65, 1), (1, .72), (1, .28), (.65, 0), (0, 0)]], "E": [[(.95, 1), (0, 1), (0, 0), (.95, 0)], [(0, .52), (.8, .52)]],
           "I": [[(0, 0), (0, 1)]], "K": [[(0, 0), (0, 1)], [(.95, 1), (0, .42)], [(.32, .62), (1, 0)]], "L": [[(0, 1), (0, 0), (.9, 0)]],
           "N": [[(0, 0), (0, 1), (1, 0), (1, 1)]], "O": [[(.25, 0), (0, .25), (0, .75), (.25, 1), (.75, 1), (1, .75), (1, .25), (.75, 0), (.25, 0)]],
-          "T": [[(0, 1), (1, 1)], [(.5, 1), (.5, 0)]]}
+          "T": [[(0, 1), (1, 1)], [(.5, 1), (.5, 0)]], "2": [[(0, .8), (.22, 1), (.78, 1), (1, .8), (1, .6), (0, 0), (1, 0)]],
+          "0": [[(.25, 0), (0, .25), (0, .75), (.25, 1), (.75, 1), (1, .75), (1, .25), (.75, 0), (.25, 0)]]}
 
 
 def between(table, x):
@@ -118,8 +120,15 @@ def smoked(uid, glow):
     return made
 
 
-def badge(material, skin, text="BLACK EDITION", start=35.5, foot=66.6):
-    """Raised letters on the boot lid, across from the model code."""
+def rearward(t):
+    (ax, _, az), (bx, _, bz), (cx, _, cz) = (p for p, _, _ in t)
+    return (bz - az) * (cx - ax) - (bx - ax) * (cz - az) < 0
+
+
+def badge(material, skin, text="BLACK EDITION", start=35.5, foot=66.6, high=HIGH, edge=None):
+    """Raised letters on the boot lid: the model code on the left, the edition on the right."""
+    size = high / HIGH
+    pen = PEN * size
     flat = [[p for p, _, _ in t] for _, t in skin if finish.centre(t)[1] < -228 and 62 < finish.centre(t)[2] < 75]
 
     def surface(x, z):
@@ -136,25 +145,28 @@ def badge(material, skin, text="BLACK EDITION", start=35.5, foot=66.6):
         if best is None:
             raise SystemExit(f"patch failed: no boot lid at {x:.1f}, {z:.1f}")
         return best
-    s, x = Shape(), start
+    out, x = [], start
     for c in text:
         if c == " ":
-            x += 1.1
+            x += 1.1 * size
             continue
-        wide = 0 if c == "I" else 1.25
+        wide = 0 if c == "I" else 1.25 * size
         for path in LETTER[c]:
-            pts = [(x + a * wide, foot + b * HIGH) for a, b in path]
-            for (x0, z0), (x1, z1) in zip(pts, pts[1:]):
-                d = math.dist((x0, z0), (x1, z1))
-                ux, uz = (x1 - x0) / d * PEN / 2, (z1 - z0) / d * PEN / 2
-                ring = [(x0 - ux - uz, z0 - uz + ux), (x0 - ux + uz, z0 - uz - ux), (x1 + ux + uz, z1 + uz - ux), (x1 + ux - uz, z1 + uz + ux)]
-                front = [(a, surface(a, b) - 0.28, b) for a, b in ring]
-                back = [(a, y + 0.5, b) for a, y, b in front]
-                s.quad(material, *front)
-                for i in range(4):
-                    s.quad(material, front[i], back[i], back[(i + 1) % 4], front[(i + 1) % 4])
-        x += wide + 0.62
-    return s.tris, x
+            pts = [(x + a * wide, foot + b * high) for a, b in path]
+            steps = []                                      # short enough to follow the lid's curve
+            for a, b in zip(pts, pts[1:]):
+                n = math.ceil(math.dist(a, b) / 0.7)
+                steps += [tuple(p + (q - p) * i / n for p, q in zip(a, b)) for i in range(n)]
+            steps.append(pts[-1])
+            for mat, grow, off in ((edge, 1.6, 0.16), (material, 1, 0.34)) if edge else ((material, 1, 0.28),):     # a dark foot sets chrome off from silver paint
+                stroke = solid.pen(mat, steps, pen * grow, lambda x, z: (x, surface(x, z) - off, z), (0, -1, 0))
+                stroke = [(m, t if rearward(t) else [t[0], t[2], t[1]]) for m, t in stroke]
+                out += solid.raised(mat, stroke, (0, -1, 0), 0.5)
+        x += wide + 0.62 * size
+    # One normal for all the faces, so that the letters shine as one piece although the lid is curved.
+    faces = [t for _, t in out if all(n == (0, -1, 0) for _, n, _ in t)]
+    lean = unit(tuple(map(sum, zip(*(cross(sub(t[1][0], t[0][0]), sub(t[2][0], t[0][0])) for t in faces)))))
+    return [(m, [(p, lean if n == (0, -1, 0) else n, uv) for p, n, uv in t]) for m, t in out], x
 
 
 def exhaust(looks):
@@ -204,7 +216,7 @@ def wheels(uid, body, texts, glow, looks):
     return parts, mesh
 
 
-def packages(uid, look, looks, place, skins, glow):
+def packages(uid, look, looks, place, skins, tip, glow):
     """The two trim packages: chrome, or black with smoked lamps, badge and twin pipes."""
     glass, dial = smoked(uid, glow), f"scharf_cluster_dial_{uid}"
     letters, end = badge(looks.chrome, skins["boot"])
@@ -226,7 +238,8 @@ def packages(uid, look, looks, place, skins, glow):
         for kind, prefix in (("standard", "look"), ("black", "black")):
             rows[kind].append(f'\t\t\t["{uid}_{prefix}_{host}", ["{group}"], [], {place}],')
     mesh[f"{uid}_black_badge"] = letters
-    mesh[f"{uid}_black_exhaust"] = exhaust(looks)
+    mesh[f"{uid}_black_exhaust"], mesh[f"{uid}_look_exhaust"] = exhaust(looks), tip
+    rows["standard"].append(f'\t\t\t["{uid}_look_exhaust", ["exhaust"], [], {place}],')
     rows["black"] += [f'\t\t\t["{uid}_black_badge", ["scharf_boot"], [], {place}],',
                       f'\t\t\t["{uid}_black_exhaust", ["exhaust"], [], {place}],']
     text = ",\n".join(
