@@ -1,5 +1,6 @@
 -- Moves what BeamNG has no ready-made value for: gear stick, key, stalks,
--- wiper, clock and temperature needle.
+-- wiper, clock, temperature needle, switches and knobs. Also works the warning
+-- lamps, the radio and the heater display.
 local M = {}
 M.type = "auxiliary"
 
@@ -12,6 +13,17 @@ local plane, throw, lastGear, kick = 0, 0, 0, 0
 local turn, wiperStalk, key, temp = 0, 0, 0, 50
 local wiperMode, wiperPhase = 0, 0
 local sequential, engine
+
+local LAMPS = {"high", "low", "bulb", "temp", "oil", "stop", "brake", "battery", "left", "right"}
+local BULB_CHECK = 3                     -- seconds
+local switches = {ac = 0, rear = 0, seat = 0, rear_wiper = 0, front_wiper = 0,
+                  window_fl = 0, window_fr = 0, window_rl = 0, window_rr = 0}
+local WINDOW = {window_fl = true, window_fr = true, window_rl = true, window_rr = true}
+local windowWay = {}
+local KNOB_STEP = {temperature = {0, 40, 80, -80, -40}, fan = {0, 45, 90, -90, -45}, volume = {0, -60}}
+local knobStep = {temperature = 1, fan = 1, volume = 1}
+local moving = {}                        -- where every switch and knob stands right now
+local checkTime, radio, climate = 0, 0, 0
 
 local function approach(value, target, step)
   if value < target then return math.min(value + step, target) end
@@ -59,6 +71,40 @@ local function moveClock(e)
   e.scharf_clock_h = (now.hour % 12) * 30 + now.min * 0.5
 end
 
+local function moveSwitches(dt, e, on)
+  switches.front_wiper = wiperMode > 0 and 1 or 0
+  for name, target in pairs(switches) do
+    moving[name] = approach(moving[name] or 0, target, dt * 12)
+    e["scharf_sw_" .. name] = moving[name]
+    if not WINDOW[name] then e["scharf_on_" .. name] = on and target or 0 end
+  end
+  e.scharf_on_hazard = 0
+  for name, step in pairs(knobStep) do
+    moving[name] = approach(moving[name] or 0, KNOB_STEP[name][step], dt * 300)
+    e["scharf_knob_" .. name] = moving[name]
+  end
+end
+
+local function warnings(dt, e, level, coolant)
+  local on = level >= 2
+  if on then checkTime = math.max(checkTime - dt, 0) else checkTime = BULB_CHECK end
+  local check = on and checkTime > 0
+  local stalled = on and (e.rpm or 0) < 350
+  local hot = coolant or 0
+  local lit = {
+    high = (e.highbeam or 0) > 0, low = (e.lowbeam or 0) > 0, bulb = check,
+    temp = check or on and hot > 115,
+    oil = stalled, battery = stalled,
+    stop = check or on and hot > 122,
+    brake = check or on and (e.parkingbrake or 0) > 0.02,
+    left = (e.signal_L or 0) > 0, right = (e.signal_R or 0) > 0,
+  }
+  for _, name in ipairs(LAMPS) do e["scharf_lamp_" .. name] = lit[name] and 1 or 0 end
+  radio = approach(radio, level >= 1 and knobStep.volume == 1 and 1 or 0, dt * 4)
+  climate = approach(climate, level >= 1 and 1 or 0, dt * 4)
+  e.scharf_radio, e.scharf_climate = radio, climate
+end
+
 local function updateGFX(dt)
   local e = electrics.values
   moveStick(dt, e)
@@ -71,7 +117,10 @@ local function updateGFX(dt)
   e.scharf_key = key
 
   local coolant = e.watertemp or (engine and engine.thermals and engine.thermals.coolantTemperature)
-  if (e.ignitionLevel or 0) < 1 then coolant = 50 end
+  local level = e.ignitionLevel or 0
+  warnings(dt, e, level, coolant)
+  moveSwitches(dt, e, level >= 2)
+  if level < 1 then coolant = 50 end
   temp = approach(temp, math.max(50, math.min(130, coolant or 50)), dt * 40)
   e.scharf_temp = temp
 
@@ -89,9 +138,27 @@ local function cycleWipers()
   if guihooks then guihooks.message("Wiper: " .. WIPER_NAME[wiperMode], 2, "scharf.wiper") end
 end
 
+local function press(name)
+  if switches[name] then switches[name] = 1 - switches[name] end
+end
+
+-- Pressed at the front and at the back in turn, and springs back.
+local function window(name, down)
+  if not WINDOW[name] then return end
+  if down then windowWay[name] = -(windowWay[name] or -1) end
+  switches[name] = down and windowWay[name] or 0
+end
+
+local function turnKnob(name)
+  if knobStep[name] then knobStep[name] = knobStep[name] % #KNOB_STEP[name] + 1 end
+end
+
 local function reset()
   plane, throw, lastGear, kick, turn = 0, 0, 0, 0, 0
   wiperMode, wiperPhase, wiperStalk, key, temp = 0, 0, 0, 0, 50
+  for name in pairs(switches) do switches[name] = 0 end
+  for name in pairs(knobStep) do knobStep[name] = 1 end
+  moving, checkTime, radio, climate = {}, BULB_CHECK, 0, 0
   updateGFX(0)
 end
 
@@ -106,5 +173,8 @@ M.init = init
 M.reset = reset
 M.updateGFX = updateGFX
 M.cycleWipers = cycleWipers
+M.press = press
+M.window = window
+M.turnKnob = turnKnob
 
 return M

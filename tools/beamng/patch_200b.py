@@ -14,6 +14,9 @@ import zipfile
 from pathlib import Path
 
 import cabin
+import extras
+import lighting
+import plate
 import selector
 
 HALOGEN = (255, 205, 135)          # light on the road
@@ -133,8 +136,8 @@ def patch_materials(text, log):
         if re.search(r"fixturebulb_light_001|fixtureglass_headlight_002", name):
             stage["emissiveFactor"] = HALOGEN_GLOW
             n += 1
-        elif re.search(r"fixtureglass_brakelight_009_\d+_on$", name):
-            stage["emissiveFactor"] = [0.28, 0.0047, 0.0023]   # dimmer than the brake light
+        elif re.search(r"fixtureglass_headlight_006_\d+_on$", name):
+            stage["emissiveFactor"] = [0.05, 0.016, 0.003]     # clock glass, a hint of the dash lighting
             n += 1
     need(n == 5, f"lamp materials {n}")
     log.append(f"materials: {n}")
@@ -195,8 +198,16 @@ def main(src, dst):
         return json.dumps(obj, indent=2, ensure_ascii=False) + "\n"
 
     main_file, place = patch_main((car / uid / f"{uid}_main.jbeam").read_text(), log)
+    main_file, lamps, beams = lighting.fade(main_file, uid)
+    need(lamps == 16 and beams == main_file.count('"SPOTLIGHT"'), f"fading lamps {lamps}, beams {beams}")
+    old_materials = (car / f"{uid}.materials.json").read_text()
+    materials = json.loads(patch_materials(old_materials, log))
+    glow = lighting.Glow(uid, materials)
     body, meshes, props, manual, auto, main_file, count = cabin.build(
-        uid, (car / uid / f"{uid}_bodymesh.dae").read_text(), main_file)
+        uid, (car / uid / f"{uid}_bodymesh.dae").read_text(), main_file, glow)
+    at = main_file.index("\n", main_file.index('"glowMap"')) + 1
+    main_file = (main_file[:at] + "".join(f"\t\t\t{json.dumps(k)}:{json.dumps(v)},\n" for k, v in glow.rows.items())
+                 + main_file[at:])
     log.append(f"moving parts: {count}")
     main_file, n = re.subn(r'(\["cefaero"\])', r'\1,\n\t        ["scharfCabin"]', main_file)
     need(n == 1, "controller list")
@@ -206,15 +217,19 @@ def main(src, dst):
     put("input_actions_scharf.json", dump({"scharf_wipers": {
         "order": 1, "title": "Windscreen wiper", "desc": "Off, slow, fast",
         "onDown": "controller.getControllerSafe('scharfCabin').cycleWipers()"}}))
+    put("scharf.interaction.json", dump(cabin.interactions()))
     put("inputmaps/keyboard_scharf.json", dump({"bindings": [{"control": "k", "action": "scharf_wipers"}]}))
 
-    materials = (car / f"{uid}.materials.json").read_text()
-    put(f"{uid}.materials.json", patch_materials(materials, log))
+    put(f"{uid}.materials.json", json.dumps(materials | glow.new, indent=1))
+    for name, data in zip(("camso_germanypl.dds", "camso_germanyplnormal.dds"), plate.textures()):
+        need((car / name).stat().st_size == len(data), f"{name} has another size")
+        put(name, data)
     names = {}
     for short in (selector.SUEDE, selector.PLASTIC, selector.BLACK, selector.WHITE, selector.CHROME):
-        found = sorted(m for m in json.loads(materials) if re.fullmatch(rf"material_\d+_{short}_{uid}", m))
+        found = sorted(m for m in materials if re.fullmatch(rf"material_\d+_{short}_{uid}", m))
         need(found, f"material {short}")
         names[short] = found[0]
+    names[selector.WHITE] = lighting.name(uid, f"lit_{selector.WHITE}")     # glows with the dashboard
     put(f"{uid}/scharf_cabin_{uid}.dae", selector.write_dae(meshes, names))
 
     # Clutch pedal and gear stick come with the manual gearboxes, the selector with the automatic.
@@ -229,9 +244,13 @@ def main(src, dst):
         need(n == parts, rel)
         put(rel, text)
 
+    options = [extras.springs(uid, axle, (car / uid / f"camso_suspension_{axle}_{uid}.jbeam").read_text()) for axle in "FR"]
+    options.append(dump(extras.driveline(uid)).strip()[1:-1])
+    put(f"{uid}/scharf_options_{uid}.jbeam", "{\n" + ",\n".join(options) + "\n}\n")
+
     paints = info["paints"]
     info.update({"Name": "Scharf", "Brand": "Ungeist", "Type": "Car", "Body Style": "Sedan",
-                 "Country": "Germany", "Author": "SeZ09, exported from Automation (Camshaft Software LTD)",
+                 "Country": "Hetvesia", "Author": "SeZ09, exported from Automation (Camshaft Software LTD)",
                  "Description": "Safe like a Mercedes, fun like a BMW.",
                  "Years": {"min": 1982, "max": 1985}})
     info["paints"] = {"Rauchsilber": paints.pop("Default1"),

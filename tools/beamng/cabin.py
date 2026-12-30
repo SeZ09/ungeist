@@ -9,7 +9,9 @@ import json
 import math
 import re
 
+import lighting
 import selector
+from vectors import cross, dot, turned, unit
 
 RIGHTWARD, REARWARD, FORWARD, UP = (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1)
 FACE = (0, 0.934, 0.357)            # out of the dashboard, towards the driver
@@ -24,11 +26,35 @@ PARTS = {
     "turn":      ((-55.5, 53.7, 64.8), (-42.3, 56.6, 67.5), None),
     "wash":      ((-22.4, 54.5, 67.2), (-9.8, 57.4, 70.3), None),
     "key":       ((-26.8, 51.7, 60.0), (-14.8, 56.2, 62.6), None),
-    "hazard":    ((-1.4, 29.0, 41.6), (1.4, 33.8, 45.3), None),
     "temp":      ((-45.8, 67.6, 73.1), (-42.4, 68.6, 74.5), "0red2"),
     "fuel":      ((-41.3, 67.4, 72.4), (-38.0, 68.4, 74.1), "0red2"),
     "stick":     (*selector.LEVER_BOX, None),
 }
+# Rocker switches: housing centre, and whether the exported switch stands in its "on" position.
+# The two top faces are 45 degrees apart, so that is how far they tip.
+ROCKERS = {
+    "hazard":     ((-0.02, 31.40), False),
+    "ac":         ((-3.51, 36.95), True),
+    "rear":       ((0.11, 37.03), True),        # rear window heater
+    "seat":       ((3.62, 37.04), False),
+    "front_wiper": ((3.46, 31.65), False),
+    "rear_wiper": ((-2.98, 31.57), True),
+}
+ROCKER_TIP, ROCKER_Z = 45, 43.55
+WINDOWS = {"window_fl": (2.21, 19.35), "window_fr": (4.29, 19.35), "window_rl": (2.21, 22.92), "window_rr": (4.29, 22.92)}
+KNOBS = {"temperature": (-6.03, 56.886, 53.122), "fan": (7.733, 56.886, 53.122), "volume": (-6.356, 60.413, 61.914)}
+KNOB_FACE = (0, 0.888, 0.460)
+
+# Parts that come off in a crash: boxes around whole pieces.
+TRIM = {
+    "bumper_strip":   ((-80.5, 197.0, 21.5), (80.5, 230.0, 38.0)),
+    "bumper_strip_r": ((71.0, 183.5, 21.5), (86.5, 212.2, 38.0)),
+    "bumper_strip_l": ((-86.5, 183.5, 21.5), (-71.0, 212.2, 38.0)),
+    "spoiler":        ((-62.8, 208.3, 8.8), (62.8, 223.6, 19.2)),
+    "side_r":         ((82.8, -107.0, 30.0), (88.2, 117.0, 35.5)),
+    "side_l":         ((-88.2, -107.0, 30.0), (-82.8, 117.0, 35.5)),
+}
+
 CLOCK_BOX = ((-0.2, 63.6, 64.9), (3.0, 64.7, 66.9))
 
 # name: (pivot, axis the part turns around, across)
@@ -38,7 +64,6 @@ FRAMES = {
     "turn":      ((-42.6, 55.2, 66.2), FACE, RIGHTWARD),
     "wash":      ((-22.0, 56.2, 67.7), FACE, RIGHTWARD),
     "key":       ((-25.9, 55.65, 61.2), (1, 0, 0), UP),
-    "hazard":    ((0.0, 31.4, 43.4), (-1, 0, 0), REARWARD),
     "temp":      ((-45.13, 68.02, 73.56), FACE, RIGHTWARD),
     "fuel":      ((-38.64, 68.03, 73.58), FACE, RIGHTWARD),
     "clock":     ((1.174, 64.211, 66.013), CLOCK_FACE, RIGHTWARD),
@@ -53,25 +78,6 @@ WIPER_AXIS = (0.0006, -0.6257, 0.7801)
 WIPER_LIFT, WIPER_PITCH, WIPER_SWEEP = 0.0047, -0.37, 145
 
 GATE_STEP = 0.5     # degrees sideways for every full turn of the stick's own axis
-
-
-def dot(a, b):
-    return sum(p * q for p, q in zip(a, b))
-
-
-def cross(a, b):
-    return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
-
-
-def unit(v):
-    n = math.sqrt(dot(v, v))
-    return tuple(c / n for c in v)
-
-
-def turned(v, axis, degrees):
-    a = math.radians(degrees)
-    c, s, k, d = math.cos(a), math.sin(a), cross(axis, v), dot(axis, v)
-    return tuple(v[i] * c + k[i] * s + axis[i] * d * (1 - c) for i in range(3))
 
 
 class Body:
@@ -89,7 +95,7 @@ class Body:
             idx = m[4].split()
             self.rows += [(b, m[2], idx[i:i + 12]) for i in range(0, len(idx), 12)]
         self.corners = [(int(r[0]), int(r[4]), int(r[8])) for _, _, r in self.rows]
-        self.gone = set()
+        self.gone, self.tags = set(), {}
         self.pieces = self._join(range(len(self.rows)), 2)
 
     def _floats(self, name, stride):
@@ -124,10 +130,28 @@ class Body:
     def inside(self, rows, lo, hi):
         return all(a <= c <= b for r in rows for v in self.corners[r] for a, c, b in zip(lo, self.pos[v], hi))
 
+    def select(self, lo, hi, material):
+        """Single triangles of one material inside the box."""
+        return [r for r in range(len(self.rows)) if material in self.rows[r][1] and self.inside([r], lo, hi)]
+
+    def tag(self, rows, material):
+        self.tags.update(dict.fromkeys(rows, material))
+
+    def rocker(self, x, y):
+        """The tipping part of a switch with its icon, without the housing and the black gap around it."""
+        lo, hi = (x - 1.35, y - 2.4, 41.5), (x + 1.35, y + 2.4, 45.4)
+        rows = [r for p in self.pieces if self.inside(p, lo, hi) for r in p if "blackhole" not in self.rows[r][1]]
+        parts = self._join(rows, 3)
+        housing = max((p for p in parts if len(p) > 250), key=lambda p: -min(self.pos[v][2] for r in p for v in self.corners[r]))
+        return [r for p in parts if p is not housing for r in p]
+
+    def copy(self, rows):
+        return [(self.tags.get(r, self.rows[r][1]), [(self.pos[int(i[k])], self.nor[int(i[k + 1])], self.uv[int(i[k + 2])])
+                                                     for k in (0, 4, 8)]) for r in rows for i in (self.rows[r][2],)]
+
     def take(self, rows):
         self.gone.update(rows)
-        return [(self.rows[r][1], [(self.pos[int(i[k])], self.nor[int(i[k + 1])], self.uv[int(i[k + 2])])
-                                   for k in (0, 4, 8)]) for r in rows for i in (self.rows[r][2],)]
+        return self.copy(rows)
 
     def part(self, lo, hi, material=None):
         """Whole pieces inside the box."""
@@ -146,20 +170,64 @@ class Body:
         hour, minute, second = sorted(found, key=length)
         return {"clock_h": self.take(hour), "clock_m": self.take(minute), "clock_s": self.take(second)}
 
-    def write(self):
-        blocks = {}
+    def write(self, rename, fresh):
+        """rename: old material name -> new; fresh: further material names used by the body"""
+        blocks, tagged = {}, {}
         for i, (b, _, idx) in enumerate(self.rows):
-            if i not in self.gone:
+            if i in self.gone:
+                continue
+            if i in self.tags:
+                tagged.setdefault(self.tags[i], []).append(" ".join(idx))
+            else:
                 blocks.setdefault(b, []).append(" ".join(idx))
         n = iter(range(10 ** 6))
+        inputs = self.pattern.search(self.geo)[3]
+        row = lambda mat, keep, what: (f'<triangles count="{len(keep)}" material="{mat}">{what}<p>\n{" ".join(keep)}\n</p></triangles>\n'
+                                       if keep else "")
 
         def block(m):
             keep = blocks.get(next(n), [])
-            if len(keep) == int(m[1]):
-                return m[0]
-            return f'<triangles count="{len(keep)}" material="{m[2]}">{m[3]}<p>\n{" ".join(keep)}\n</p></triangles>\n' if keep else ""
+            return m[0] if len(keep) == int(m[1]) else row(m[2], keep, m[3])
         geo = self.pattern.sub(block, self.geo)
-        return self.dae[:self.start] + geo + self.dae[self.end:]
+        end = geo.rindex("</triangles>") + len("</triangles>")
+        geo = geo[:end] + "\n" + "".join(row(m, keep, inputs) for m, keep in tagged.items()) + geo[end:]
+        dae = self.dae[:self.start] + geo + self.dae[self.end:]
+        for old, new in rename.items():
+            dae = dae.replace(f'{old}"', f'{new}"').replace(f"{old}-fx", f"{new}-fx")
+        used = [m for m in fresh if m in tagged]
+        for before, line in (
+                ("</library_materials>", '<material id="{0}" name="{0}"><instance_effect url="#{0}-fx"/></material>'),
+                ("</library_effects>", '<effect id="{0}-fx" name="{0}"><profile_COMMON><technique sid="standard"></technique></profile_COMMON></effect>')):
+            dae = dae.replace(before, "\n".join(line.format(m) for m in used) + "\n" + before, 1)
+        at = dae.index("<instance_material", dae.index("_body0-lib", dae.index("<library_visual_scenes>")))
+        return dae[:at] + "".join(f'<instance_material symbol="{m}" target="#{m}" />\n' for m in used) + dae[at:]
+
+
+def top_face(t):
+    """The two faces that carry the icons, as opposed to the ends and sides."""
+    a, b, c = (p for p, _, _ in t)
+    n = cross(tuple(q - p for p, q in zip(a, b)), tuple(q - p for p, q in zip(a, c)))
+    size = math.sqrt(dot(n, n))
+    return size < 1e-9 or abs(n[0]) < 0.25 * size and abs(n[2]) > 0.70 * size
+
+
+def rockers(body):
+    """The tipping parts. Each was exported without the side that is hidden in its position, so
+    every switch borrows that side from one standing the other way."""
+    rows = {n: body.rocker(*xy) for n, (xy, _) in ROCKERS.items()}
+
+    def moved(tris, start, end, degrees):
+        spin = lambda v: turned(v, (1, 0, 0), degrees)
+        place = lambda p: tuple(e + c for e, c in zip((*end, ROCKER_Z), spin(tuple(a - b for a, b in zip(p, (*start, ROCKER_Z))))))
+        return [(m, [(place(p), spin(n), uv) for p, n, uv in t]) for m, t in tris]
+    out = {}
+    for n, (xy, on) in ROCKERS.items():
+        donor = "seat" if on else "ac"
+        hidden = [t for t in body.copy(rows[donor]) if "mi_plastic_matte" in t[0] and not top_face(t[1])]
+        out[n] = body.copy(rows[n]) + moved(hidden, ROCKERS[donor][0], xy, ROCKER_TIP if on else -ROCKER_TIP)
+    for r in rows.values():
+        body.take(r)
+    return out
 
 
 class Frame:
@@ -222,18 +290,39 @@ def wiper_mesh(dae, main):
     return row, tuple(pos), tris
 
 
-def build(uid, dae, main):
+def build(uid, dae, main, glow):
     """Cut everything out. Returns the new body, the part meshes, the props and the new main file."""
     body = Body(dae)
+    rename, lamps = lighting.dashboard(body, glow)
+    for switch, ((x, y), _) in ROCKERS.items():         # the icon of a switch that is on glows brighter
+        icon = body.select((x - 1.3, y - 2.4, 43.6), (x + 1.3, y + 2.4, 45.4), "m_castalloy_custompaint")
+        if icon:
+            body.tag(icon, glow.add(f"icon_{switch}", "m_castalloy_custompaint",
+                                    {"taillight_filament": 0.4, f"scharf_on_{switch}": 1}, lighting.ORANGE))
     dy, dz = map(float, re.search(r'_body0", \["CarBody"\], \[\], \{"pos":\{"x":-?[\d.]+, "y":(-?[\d.]+), "z":(-?[\d.]+)\}', main).groups())
     world = lambda p, direction=False: ((-p[0], -p[1], p[2]) if direction
                                         else (-p[0] / 100, -p[1] / 100 + dy, p[2] / 100 + dz))
     frames = {n: Frame(uid, n, world(o), axis, across) for n, (o, axis, across) in FRAMES.items()}
+    for n, ((x, y), _) in ROCKERS.items():
+        frames[n] = Frame(uid, n, world((x, y, ROCKER_Z)), (-1, 0, 0), REARWARD)
+    for n, (x, y) in WINDOWS.items():
+        frames[n] = Frame(uid, n, world((x, y, 43.2)), (-1, 0, 0), REARWARD)
+    for n, c in KNOBS.items():
+        frames[n] = Frame(uid, n, world(c), KNOB_FACE, RIGHTWARD)
     tris = {name: body.part(*box) for name, box in PARTS.items()} | body.clock_hands()
-    count = {n: len(t) for n, t in tris.items()}
+    tris |= rockers(body)
+    tris |= {n: body.part((x - 0.95, y - 1.85, 43.0), (x + 0.95, y + 1.85, 44.0)) for n, (x, y) in WINDOWS.items()}
+    for n, at in KNOBS.items():                         # not the lettering and the plate around them
+        lo, hi = (tuple(c + s * d for c, d in zip(at, (1.95, 1.55, 1.68))) for s in (-1, 1))
+        tris[n] = body.take([r for p in body.pieces if len(p) > 100 and body.inside(p, lo, hi)
+                             for r in p if "black_smooth" not in body.rows[r][1]])
+    trim = {n: body.part(*box) for n, box in TRIM.items()}
+    count = {n: len(t) for n, t in (tris | trim).items()}
     expected = {"clutch": 1764, "brake": 1952, "throttle": 2072, "handbrake": 644, "turn": 1148, "wash": 535,
-                "key": 3848, "hazard": 782, "temp": 46, "fuel": 46, "stick": 1434,
-                "clock_h": 552, "clock_m": 564, "clock_s": 564}
+                "key": 3848, "temp": 46, "fuel": 46, "stick": 1434,
+                "clock_h": 552, "clock_m": 564, "clock_s": 564, "temperature": 240, "fan": 240, "volume": 229,
+                "hazard": 510, "ac": 946, "rear": 834, "seat": 1158, "front_wiper": 814, "rear_wiper": 860, **dict.fromkeys(WINDOWS, 1430),
+                "bumper_strip": 1880, "bumper_strip_l": 1880, "bumper_strip_r": 1880, "spoiler": 3550, "side_r": 1880, "side_l": 1880}
     for n, want in expected.items():
         if not want * 0.7 < count[n] < want * 1.3:
             raise SystemExit(f"patch failed: {n} has {count[n]} triangles, expected about {want}")
@@ -258,7 +347,6 @@ def build(uid, dae, main):
         add("stalk_turn", "turn", "scharf_turn", -7, -1, 1, tris["turn"]),
         add("stalk_wash", "wash", "scharf_wiper_stalk", -10, 0, 1, tris["wash"]),
         add("key", "key", "scharf_key", 1, 0, 90, tris["key"]),
-        add("hazard", "hazard", "hazard_enabled", 14, 0, 1, tris["hazard"]),
         # Rest is at the pin; the exported needles sit 16 degrees up and on empty.
         add("needle_temp", "temp", "scharf_temp", 0.875, 50, 130, tris["temp"], -36 - 16 - 0.875 * 50),
         add("needle_fuel", "fuel", "fuel", -44, 0, 1, tris["fuel"]),
@@ -266,6 +354,11 @@ def build(uid, dae, main):
     for hand in ("h", "m", "s"):
         t = tris[f"clock_{hand}"]
         props.append(add(f"clock_{hand}", "clock", f"scharf_clock_{hand}", -1, 0, 360, t, clock_angle(t)))
+    for n, (_, on) in ROCKERS.items():
+        func = "hazard_enabled" if n == "hazard" else f"scharf_sw_{n}"
+        props.append(add(f"switch_{n}", n, func, ROCKER_TIP, 0, 1, tris[n], -ROCKER_TIP if on else 0))
+    props += [add(f"switch_{n}", n, f"scharf_sw_{n}", 6, -1, 1, tris[n]) for n in WINDOWS]
+    props += [add(f"knob_{n}", n, f"scharf_knob_{n}", -1, -180, 180, tris[n]) for n in KNOBS]
     # One value drives both of the stick's axes: whole turns are invisible fore
     # and aft but add GATE_STEP sideways.
     manual = [pedal("clutch", "clutch"),
@@ -285,7 +378,72 @@ def build(uid, dae, main):
     mesh[f"{uid}_wiper"] = frames["wiper"].local(blade, lambda v, direction=False: v)
     props.append(frames["wiper"].row("scharf_wiper", f"{uid}_wiper", -WIPER_SWEEP, 0, 1))
     main = main.replace(row[0], "", 1)
-    return body.write(), mesh, props, manual, auto, hang(main, frames.values(), props), count
+    flex = {f"{uid}_cabin_glow": lighting.displays(glow) + lighting.rear_heater(body, glow)}
+    main = hang(main, frames.values(), props)
+    main = clickable(uid, main, frames)
+    main = breakaway(uid, main, trim, world)
+    mesh |= flex | {f"{uid}_trim_{n}": t for n, t in trim.items()}
+    row = re.search(r'^(\s*)\["\w*_body0", \["CarBody"\], \[\], (\{"pos".*?\}\})\],$', main, re.M)
+    rows = [f'["{n}", ["CarBody"], [], {row[2]}],' for n in flex]
+    rows += [f'["{uid}_trim_{n}", ["scharf_trim_{n}"], [], {row[2]}],' for n in trim]
+    main = main[:row.end()] + "".join(f"{row[1]}{r}" for r in rows) + main[row.end():]
+    fresh = [m for m in glow.names() if m not in rename.values()]
+    mesh = {n: [(rename.get(m, m), t) for m, t in g] for n, g in mesh.items()}
+    count["lamps"] = lamps
+    return body.write(rename, fresh), mesh, props, manual, auto, main, count
+
+
+def clickable(uid, main, frames):
+    """Switches that can be clicked. Balls around the pivots, so nothing depends on how a box is measured."""
+    zero = {"x": 0, "y": 0, "z": 0}
+    head = ["id", "idRef:", "idX:", "idY:", "type", "size", "baseRotation", "rotation", "translation", "baseTranslation"]
+    size = {**dict.fromkeys(ROCKERS, 0.017), **dict.fromkeys(WINDOWS, 0.012), **dict.fromkeys(KNOBS, 0.016), "handbrake": 0.03}
+    mesh = {**{n: f"{uid}_switch_{n}" for n in (*ROCKERS, *WINDOWS)}, **{n: f"{uid}_knob_{n}" for n in KNOBS},
+            "handbrake": f"{uid}_handbrake"}
+    rows = [[f"scharf_{n}", *frames[n].nodes(), "sphere", r, zero, zero, zero, zero, {"mesh": mesh[n]}] for n, r in size.items()]
+    links = [[f"scharf_{n}", "action0", f"scharf_{n}"] for n in size]
+    out = ""
+    for section, top, body in (("triggers2", head, rows), ("triggerEventLinks2", ["triggerId:triggers2", "triggerInput", "inputAction"], links)):
+        out += f'"{section}": [\n' + "".join(f"\t\t\t{json.dumps(r)},\n" for r in [top, *body]) + "\t\t],\n\n\t\t"
+    return main.replace('"electrics"', out + '"electrics"', 1)
+
+
+def interactions():
+    """What the clicks do, in the form of BeamNG's interaction maps."""
+    call = lambda f, *a: f"controller.getControllerSafe('scharfCabin').{f}({', '.join(a)})"
+    acts = {"hazard": ("Hazard lights", "electrics.toggle_warn_signal()"),
+            "handbrake": ("Handbrake", "input.toggleEvent('parkingbrake')"),
+            "front_wiper": ("Windscreen wiper", call("cycleWipers"))}
+    acts |= {n: (t, call("press", f"'{n}'")) for n, t in (("ac", "Air conditioning"), ("rear", "Rear window heater"),
+                                                          ("seat", "Seat heating"), ("rear_wiper", "Spare switch"))}
+    acts |= {n: (t, call("turnKnob", f"'{n}'")) for n, t in (("temperature", "Heater temperature"), ("fan", "Heater fan"),
+                                                             ("volume", "Radio"))}
+    out = {f"scharf_{n}": {"order": 10 + i, "title": t, "desc": t, "onDown": do} for i, (n, (t, do)) in enumerate(acts.items())}
+    for i, n in enumerate(WINDOWS):
+        title = f"Window switch {n[-2:].upper()}"
+        out[f"scharf_{n}"] = {"order": 30 + i, "title": title, "desc": title,
+                              "onDown": call("window", f"'{n}'", "true"), "onUp": call("window", f"'{n}'", "false")}
+    return {"fileversion": 2, "actions": out}
+
+
+def breakaway(uid, main, trim, world):
+    """Eight nodes around each piece, tied to the body with beams that all let go together."""
+    shell = body_nodes(main)
+    nodes, beams = [], []
+    for n, tris in trim.items():
+        points = [world(p) for _, t in tris for p, _, _ in t]
+        lo, hi = ([f(p[i] for p in points) for i in range(3)] for f in (min, max))
+        group = f"scharf_trim_{n}"
+        corner = {f"{group}_{i}": tuple((lo, hi)[i >> k & 1][k] for k in range(3)) for i in range(8)}
+        nodes += [f'\t\t\t{{"group":"{group}"}},']
+        nodes += [f'\t\t\t["{k}", {", ".join(f"{c:.6f}" for c in p)}, {{  }}],' for k, p in corner.items()]
+        names = list(corner)
+        beams += ['\t\t\t{"beamStrength":"FLT_MAX"}, {"beamDeform":10000}, {"breakGroup":""}, {"breakGroupType":0}, {"beamSpring":20000,"beamDamp":20},']
+        beams += [f'\t\t\t["{a}", "{b}", {{  }}],' for i, a in enumerate(names) for b in names[i + 1:]]
+        beams += [f'\t\t\t{{"beamStrength":4500}}, {{"beamDeform":1000}}, {{"breakGroup":"{group}_bg"}}, {{"beamSpring":60000,"beamDamp":20}},']
+        beams += [f'\t\t\t["{k}", "{s}", {{  }}],' for k, p in corner.items() for s in anchors(p, shell)[:4]]
+    return insert_structure(main, ['\t\t\t{"selfCollision":false}, {"nodeWeight":0.15},', *nodes, '\t\t\t{"group":""},'],
+                            [*beams, '\t\t\t{"breakGroup":""},'])
 
 
 def anchors(p, shell):
@@ -300,28 +458,30 @@ def anchors(p, shell):
     return chosen
 
 
+def body_nodes(main):
+    return {m[1]: tuple(map(float, m.group(2, 3, 4))) for m in re.finditer(
+        r'^\s*\["((?:body|a)\d+)", (-?[\d.]+), (-?[\d.]+), (-?[\d.]+)', main, re.M)}
+
+
+def insert_structure(main, nodes, beams):
+    """Nodes and beams go last in their sections, where the exported fixtures are."""
+    for rows, last, end in ((beams, '{"beamStrength":false}', len(main)), (nodes, '{"group":""}', main.index('"beams": ['))):
+        at = main.rindex("\n", 0, main.rindex(last, 0, end)) + 1
+        main = main[:at] + "\n".join(rows) + "\n" + main[at:]
+    return main
+
+
 def hang(main, frames, props):
     """Add the pivot nodes, tie them to the nearest body nodes, and add the props."""
-    shell = {m[1]: tuple(map(float, m.group(2, 3, 4))) for m in re.finditer(
-        r'^\s*\["((?:body|a)\d+)", (-?[\d.]+), (-?[\d.]+), (-?[\d.]+)', main, re.M)}
-    nodes, beams = [], []
+    shell, nodes, beams = body_nodes(main), [], []
     for f in frames:
         points = f.nodes()
         names = list(points)
         nodes += [f'\t\t\t["{n}", {", ".join(f"{c:.6f}" for c in p)}, {{ "collision":false }}],' for n, p in points.items()]
         beams += [f'\t\t\t["{a}", "{b}", {{  }}],' for a, b in ((names[0], names[1]), (names[0], names[2]), (names[1], names[2]))]
-        for n, p in points.items():
-            near = anchors(p, shell)
-            beams += [f'\t\t\t["{n}", "{s}", {{  }}],' for s in near]
-
-    def insert(text, at, rows):
-        return text[:at] + "\n".join(rows) + "\n" + text[at:]
-
-    # Nodes and beams go last in their sections, where the exported fixtures are.
-    at = main.rindex("\n", 0, main.rindex('{"beamStrength":false}')) + 1
-    main = insert(main, at, ['\t\t\t{"beamStrength":"FLT_MAX"}, {"beamDeform":10000}, {"breakGroup":""}, '
+        beams += [f'\t\t\t["{n}", "{s}", {{  }}],' for n, p in points.items() for s in anchors(p, shell)]
+    main = insert_structure(main, ['\t\t\t{"group":""}, {"selfCollision":false}, {"nodeWeight":0.05},', *nodes],
+                            ['\t\t\t{"beamStrength":"FLT_MAX"}, {"beamDeform":10000}, {"breakGroup":""}, '
                              '{"breakGroupType":0}, {"beamSpring":10000,"beamDamp":15},', *beams])
-    at = main.rindex("\n", 0, main.rindex('{"group":""}', 0, main.index('"beams": ['))) + 1
-    main = insert(main, at, ['\t\t\t{"group":""}, {"selfCollision":false}, {"nodeWeight":0.05},', *nodes])
     at = main.index("\n", main.index('["func"', main.index('"props": ['))) + 1
-    return insert(main, at, ["\t\t\t" + json.dumps(p) + "," for p in props])
+    return main[:at] + "".join(f"\t\t\t{json.dumps(p)},\n" for p in props) + main[at:]
