@@ -10,18 +10,20 @@ import math
 import re
 
 import cluster
+import dash
 import finish
 import lighting
+import mirrors
 import panels
 import selector
 import solid
 import surfaces
+import trim as inside
 import wheel
 from vectors import cross, dot, turned, unit
 
 RIGHTWARD, REARWARD, FORWARD, UP = (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1)
 FACE = (0, 0.934, 0.357)            # out of the dashboard, towards the driver
-CLOCK_FACE = (0, 0.890, 0.456)
 
 # name: (box low, box high, material or None)
 PARTS = {
@@ -29,8 +31,6 @@ PARTS = {
     "brake":     ((-39.9, 72.3, 12.0), (-34.1, 81.1, 37.1), None),
     "throttle":  ((-30.0, 72.4, 11.9), (-24.2, 80.3, 34.0), None),
     "handbrake": ((-3.1, 8.5, 32.0), (-1.1, 26.6, 48.7), None),
-    "turn":      ((-55.5, 53.7, 64.8), (-42.3, 56.6, 67.5), None),
-    "wash":      ((-22.4, 54.5, 67.2), (-9.8, 57.4, 70.3), None),
     "key":       ((-26.8, 51.7, 60.0), (-14.8, 56.2, 62.6), None),
     "stick":     (*selector.LEVER_BOX, None),
     "visor_l":   ((-56.2, 5.5, 115.0), (-11.0, 25.9, 120.3), None),
@@ -48,8 +48,6 @@ ROCKERS = {
 }
 ROCKER_TIP, ROCKER_Z = 45, 43.55
 WINDOWS = {"window_fl": (2.21, 19.35), "window_fr": (4.29, 19.35), "window_rl": (2.21, 22.92), "window_rr": (4.29, 22.92)}
-KNOBS = {"temperature": (-6.03, 56.886, 53.122), "fan": (7.733, 56.886, 53.122), "volume": (-6.356, 60.413, 61.914)}
-KNOB_FACE = (0, 0.888, 0.460)
 
 # Parts that come off in a crash: boxes around whole pieces.
 TRIM = {
@@ -59,16 +57,11 @@ TRIM = {
     "spoiler":        ((-62.8, 208.3, 8.8), (62.8, 223.6, 19.2)),
 }
 
-CLOCK_BOX = ((-0.2, 63.6, 64.9), (3.0, 64.7, 66.9))
-
 # name: (pivot, axis the part turns around, across)
 FRAMES = {
     "pedals":    ((-38.0, 74.0, 12.2), (1, 0, 0), REARWARD),
     "handbrake": ((-2.1, 9.5, 33.0), (-1, 0, 0), REARWARD),
-    "turn":      ((-42.6, 55.2, 66.2), FACE, RIGHTWARD),
-    "wash":      ((-22.0, 56.2, 67.7), FACE, RIGHTWARD),
     "key":       ((-25.9, 55.65, 61.2), (1, 0, 0), UP),
-    "clock":     ((1.174, 64.211, 66.013), CLOCK_FACE, RIGHTWARD),
     "stick":     ((0.0, 45.9, 43.5), (-1, 0, 0), FORWARD),
     "visor_l":   ((-33.6, 24.4, 116.8), (-1, 0, 0), REARWARD),
     "visor_r":   ((33.6, 24.4, 116.8), (-1, 0, 0), REARWARD),
@@ -81,6 +74,8 @@ FRAMES = {
 WIPER = "eft_trim_misc15"
 WIPER_AXIS = (0.0006, -0.6257, 0.7801)
 WIPER_LIFT, WIPER_PITCH, WIPER_SWEEP = 0.0047, -0.37, 145
+
+KNOBS = ("temperature", "fan", "flow", "volume", "tuner", "lights")
 
 GATE_STEP = 0.5     # degrees sideways for every full turn of the stick's own axis
 
@@ -163,18 +158,6 @@ class Body:
         """Whole pieces inside the box."""
         return self.take([r for piece in self.pieces if self.inside(piece, lo, hi)
                           and (material is None or all(material in self.rows[r][1] for r in piece)) for r in piece])
-
-    def clock_hands(self):
-        """The hands touch each other, so split them by exact corners."""
-        lo, hi = CLOCK_BOX
-        found = []
-        for material in ("m_carpaint", "master_whitemat"):
-            rows = [r for piece in self.pieces for r in piece
-                    if material in self.rows[r][1] and self.inside([r], lo, hi)]
-            found += [p for p in self._join(rows, 4) if len(p) > 300]
-        length = lambda p: max(math.dist(self.pos[v], FRAMES["clock"][0]) for r in p for v in self.corners[r])
-        hour, minute, second = sorted(found, key=length)
-        return {"clock_h": self.take(hour), "clock_m": self.take(minute), "clock_s": self.take(second)}
 
     def write(self, rename, fresh):
         """rename: old material name -> new; fresh: further material names used by the body"""
@@ -274,13 +257,6 @@ class Frame:
                 {"baseTranslation": zero}]
 
 
-def clock_angle(tris):
-    """Where a clock hand points, clockwise from twelve."""
-    c, up = FRAMES["clock"][0], unit((0, 0.456, 0.890))
-    v = max((tuple(a - b for a, b in zip(p, c)) for _, t in tris for p, _, _ in t), key=lambda d: dot(d, d))
-    return math.degrees(math.atan2(v[0], dot(v, up))) % 360
-
-
 def wiper_mesh(dae, main):
     """The wiper in vehicle coordinates, scaled and turned as its flexbody row says."""
     start = dae.index("<geometry", dae.rindex("</geometry>", 0, dae.index(WIPER)))
@@ -310,8 +286,9 @@ def wiper_mesh(dae, main):
 def build(uid, dae, main, glow):
     """Cut everything out. Returns the new body, the part meshes, the props and the new main file."""
     paint, black, bottle = panel_materials(uid, glow)
+    dae, outlines = mirrors.strip(dae, uid)
     body = Body(surfaces.paint_bay(surfaces.stretch(surfaces.mend(dae), uid), uid, paint))
-    plate_size, carrier = cluster.clear(body)
+    plate_size, _ = cluster.clear(body)
     rename = lighting.dashboard(body, glow)
     for switch, ((x, y), _) in ROCKERS.items():         # the icon of a switch that is on glows brighter
         icon = body.select((x - 1.3, y - 2.4, 43.6), (x + 1.3, y + 2.4, 45.4), "m_castalloy_custompaint")
@@ -331,17 +308,31 @@ def build(uid, dae, main, glow):
         frames[n] = Frame(uid, n, world((x, y, ROCKER_Z)), (-1, 0, 0), REARWARD)
     for n, (x, y) in WINDOWS.items():
         frames[n] = Frame(uid, n, world((x, y, 43.2)), (-1, 0, 0), REARWARD)
-    for n, c in KNOBS.items():
-        frames[n] = Frame(uid, n, world(c), KNOB_FACE, RIGHTWARD)
-    tris = {name: body.part(*box) for name, box in PARTS.items()} | body.clock_hands()
+    pivot, axis = wheel_pivot(main, dy, dz)
+    dials = cluster.Looks(glow, looks.vinyl)
+    tris = {name: body.part(*box) for name, box in PARTS.items()}
+    fixtures = inside.restraints(body, looks) + inside.backs(body, looks) + inside.tunnel(looks)
+    head, inner_glass, *inner_view = mirrors.inner(body, looks, world)
+    frames["mirror"] = Frame(uid, "mirror", inner_view[0], inner_view[1], RIGHTWARD)
+    main, side_mirrors = mirrors.outside(main, outlines, looks, dy, dz)
+    for n in ("clutch", "brake", "throttle"):
+        tris[n] = inside.pedals(tris[n], looks)
+    old = dash.clear(body)
+    moulding, turned_knobs, levers, where, hands, lid = dash.build(dash.Looks(glow, looks, dials), pivot, axis)
+    for n, (c, out, knob) in turned_knobs.items():
+        frames[n] = Frame(uid, n, world(c), world(out, True), RIGHTWARD)
+        tris[n] = knob
+    for n, lever in levers.items():
+        frames[n] = Frame(uid, n, world(where[n]), FACE, RIGHTWARD)
+        tris[n] = lever
+    clock = dash.stack("vents")
+    frames["clock"] = Frame(uid, "clock", world(clock.o), world(clock.n, True), RIGHTWARD)
+    frames["glovebox"] = Frame(uid, "glovebox", world((40, *dash.HINGE[1:])), (-1, 0, 0), REARWARD)
     tris |= rockers(body)
     tris["rear_fog"] += symbol
     tris |= {n: body.part((x - 0.95, y - 1.85, 43.0), (x + 0.95, y + 1.85, 44.0)) for n, (x, y) in WINDOWS.items()}
-    for n, at in KNOBS.items():                         # not the lettering and the plate around them
-        lo, hi = (tuple(c + s * d for c, d in zip(at, (1.95, 1.55, 1.68))) for s in (-1, 1))
-        tris[n] = body.take([r for p in body.pieces if len(p) > 100 and body.inside(p, lo, hi)
-                             for r in p if "black_smooth" not in body.rows[r][1]])
     trim = {n: body.part(*box) for n, box in TRIM.items()}
+    inside.old_pulls(body)
     opening, fixed, side, skins = panels.cut(body, paint, black, bottle, looks)
     trim |= side
     shell = max(body.pieces, key=len)
@@ -355,11 +346,10 @@ def build(uid, dae, main, glow):
     for d in panels.DOORS:
         panes[d], opening[f"door_{d}"] = finish.split(opening[f"door_{d}"], lambda t: finish.GLASS in t[0])
         panes[d] = [(looks.glass["door"], [(p, n, uv[:2]) for p, n, uv in t]) for _, t in panes[d]]
-        opening[f"door_{d}"] += finish.edging(skins[f"door_{d}"], looks.chrome)
+        opening[f"door_{d}"] += finish.edging(skins[f"door_{d}"], looks.chrome) + inside.door(looks, d)
     count = {n: len(t) for n, t in (tris | trim | opening).items()}
-    expected = {"clutch": 1764, "brake": 1952, "throttle": 2072, "handbrake": 644, "turn": 1148, "wash": 535,
+    expected = {"clutch": 1764, "brake": 1952, "throttle": 2072, "handbrake": 644,
                 "key": 3848, "stick": 1434,
-                "clock_h": 552, "clock_m": 564, "clock_s": 564, "temperature": 240, "fan": 240, "volume": 229,
                 "hazard": 510, "ac": 946, "rear": 834, "seat": 1158, "front_wiper": 814, "rear_fog": 600, "visor_l": 338, "visor_r": 338, **dict.fromkeys(WINDOWS, 1430),
                 "bumper_strip": 1880, "bumper_strip_l": 1880, "bumper_strip_r": 1880, "spoiler": 3550,
                 "bumper_f": 900, "bumper_r": 900}
@@ -372,7 +362,7 @@ def build(uid, dae, main, glow):
     top = lambda t: max(p[2] for p, _, _ in t[1])
     plate = [t for t in whole if selector.BLACK not in t[0] and selector.SUEDE not in t[0] and top(t) < 45]
     gaiter = [t for t in whole if selector.BLACK in t[0]]
-    stick = [t for t in whole if t not in plate and t not in gaiter]
+    stick = inside.knob([t for t in whole if t not in plate and t not in gaiter], looks, inside.SHIFT)
 
     mesh, props = {}, []
 
@@ -388,11 +378,11 @@ def build(uid, dae, main, glow):
         add("stalk_wash", "wash", "scharf_wiper_stalk", -10, 0, 1, tris["wash"]),
         add("key", "key", "scharf_key", 1, 0, 90, tris["key"]),
     ]
-    props += instruments(uid, looks, world, frames, add, dials := cluster.build(cluster.Looks(glow, looks.vinyl)))
+    props += instruments(uid, looks, world, frames, add, dials := cluster.build(dials))
     main = steering(uid, main, mesh, looks)
     for hand in ("h", "m", "s"):
-        t = tris[f"clock_{hand}"]
-        props.append(add(f"clock_{hand}", "clock", f"scharf_clock_{hand}", -1, 0, 360, t, clock_angle(t)))
+        props.append(add(f"clock_{hand}", "clock", f"scharf_clock_{hand}", -1, 0, 360, hands[hand]))
+    props.append(add("glovebox", "glovebox", "scharf_sw_glovebox", dash.OPENS, 0, 1, lid))
     for n, (_, on) in ROCKERS.items():
         func = "hazard_enabled" if n == "hazard" else f"scharf_sw_{n}"
         props.append(add(f"switch_{n}", n, func, ROCKER_TIP, 0, 1, tris[n], -ROCKER_TIP if on else 0))
@@ -419,7 +409,7 @@ def build(uid, dae, main, glow):
     mesh[f"{uid}_wiper"] = frames["wiper"].local(blade, lambda v, direction=False: v)
     props.append(frames["wiper"].row("scharf_wiper", f"{uid}_wiper", -WIPER_SWEEP, 0, 1))
     main = main.replace(row[0], "", 1)
-    flex = {f"{uid}_cabin_glow": lighting.displays(glow)}
+    flex = {f"{uid}_dashboard": moulding, f"{uid}_inside": fixtures + head, f"{uid}_mirror_int": inner_glass}
     main = hang(main, frames.values(), props)
     main = clickable(uid, main, frames)
     main, hinged, lua = panels.structure(uid, main, opening, world, insert_structure, anchors, body_nodes, finish.STRUTS)
@@ -436,8 +426,11 @@ def build(uid, dae, main, glow):
     main = fittings(uid, main, world, hinged, panes, looks, mesh)
     main, glazing, screen_mesh = windows(uid, main, world, hinged, panes, screens, lighting.rear_heater(body, glow), looks)
     main = handles(uid, main, hinged)
+    corners = {s: mirrors.corner(main, s) for s in side_mirrors}
+    main = mirrors.section(main, uid, [(f"{uid}_mirror_{s}", corners[s], *side_mirrors[s][2:], icon) for s, icon in (("L", "mirrorLeftDefault"), ("R", "mirrorRightDefault"))]
+                           + [(f"{uid}_mirror_int", tuple(frames["mirror"].nodes()), *inner_view, "mirrorInteriorMiddle")])
     flex[f"{uid}_openings"] = fixed
-    flex[f"{uid}_cluster"] = dials[0] + carrier
+    flex[f"{uid}_cluster"] = dials[0]
     main, look = split_looks(uid, main, body, looks, dials[1], opening, trim)
     mesh |= screen_mesh
     mesh |= flex | {f"{uid}_{n}": t for n, t in opening.items()} | {f"{uid}_trim_{n}": t for n, t in trim.items()}
@@ -445,12 +438,26 @@ def build(uid, dae, main, glow):
     rows = [f'["{n}", ["CarBody"], [], {row[2]}],' for n in flex]
     rows += [f'["{uid}_{n}", ["scharf_{n}"], [], {row[2]}],' for n in opening]
     rows += [f'["{uid}_trim_{n}", ["scharf_trim_{n}"], [], {row[2]}],' for n in trim]
+    for s, (glass, bezel, *_) in side_mirrors.items():
+        for n, g in ((f"{uid}_mirror_{s}", glass), (f"{uid}_mirror_frame_{s}", bezel)):
+            mesh[n] = g
+            rows.append(f'["{n}", ["{uid}_EFixtureType::{mirrors.FIXTURE[s]}"], [], {row[2]}],')
     rows += [finish.breaking_row(*g, row[2]) for g in glazing]
     main = main[:row.end()] + "".join(f"{row[1]}{r}" for r in rows) + main[row.end():]
     fresh = [m for m in glow.names() if m not in rename.values()]
     mesh = {n: looks.wrap([(rename.get(m, m), t) for m, t in g]) for n, g in mesh.items()}
-    count |= {"old plate": plate_size, "trim": added}
+    count |= {"old plate": plate_size, "old dashboard": old, "trim": added}
     return body.write(rename, fresh), mesh, props, manual, auto, main, count, lua, (look, looks, row[2], skins)
+
+
+def wheel_pivot(main, dy, dz):
+    """The exported steering wheel's pivot and the way it faces, in the body mesh's coordinates."""
+    p = []
+    for i in range(3):
+        x, y, z = (float(c) for c in re.search(rf'\["\w+::EFT_INTERIOR_PROP_39_{i}", ([^,]+), ([^,]+), ([^,]+),', main).groups())
+        p.append((-100 * x, -100 * (y - dy), 100 * (z - dz)))
+    axis = unit(cross(tuple(a - b for a, b in zip(p[1], p[0])), tuple(a - b for a, b in zip(p[2], p[0]))))
+    return p[0], axis if axis[1] < 0 else tuple(-c for c in axis)
 
 
 def instruments(uid, looks, world, frames, add, dials):
@@ -567,9 +574,9 @@ def clickable(uid, main, frames):
     """Switches that can be clicked. Balls around the pivots, so nothing depends on how a box is measured."""
     zero = {"x": 0, "y": 0, "z": 0}
     head = ["id", "idRef:", "idX:", "idY:", "type", "size", "baseRotation", "rotation", "translation", "baseTranslation"]
-    size = {**dict.fromkeys(ROCKERS, 0.017), **dict.fromkeys(WINDOWS, 0.012), **dict.fromkeys(KNOBS, 0.016), "handbrake": 0.03, "trip_reset": 0.012, "visor_l": 0.06, "visor_r": 0.06}
+    size = {**dict.fromkeys(ROCKERS, 0.017), **dict.fromkeys(WINDOWS, 0.012), **dict.fromkeys(KNOBS, 0.016), "handbrake": 0.03, "trip_reset": 0.012, "visor_l": 0.06, "visor_r": 0.06, "glovebox": 0.07}
     mesh = {**{n: f"{uid}_switch_{n}" for n in (*ROCKERS, *WINDOWS)}, **{n: f"{uid}_knob_{n}" for n in KNOBS},
-            "handbrake": f"{uid}_handbrake", "trip_reset": f"{uid}_trip_reset", "visor_l": f"{uid}_visor_l", "visor_r": f"{uid}_visor_r"}
+            "handbrake": f"{uid}_handbrake", "trip_reset": f"{uid}_trip_reset", "visor_l": f"{uid}_visor_l", "visor_r": f"{uid}_visor_r", "glovebox": f"{uid}_glovebox"}
     rows = [[f"scharf_{n}", *frames[n].nodes(), "sphere", r, zero, zero, zero, zero, {"mesh": mesh[n]}] for n, r in size.items()]
     links = [[f"scharf_{n}", "action0", f"scharf_{n}"] for n in size]
     out = ""
@@ -626,9 +633,11 @@ def interactions():
             "front_wiper": ("Windscreen wiper", call("cycleWipers")), "trip_reset": ("Reset trip counter", call("resetTrip"))}
     acts |= {n: (t, call("press", f"'{n}'")) for n, t in (("ac", "Air conditioning"), ("rear", "Rear window heater"),
                                                           ("seat", "Seat heating"), ("rear_fog", "Rear fog lamps"),
-                                                          ("visor_l", "Sun visor, driver"), ("visor_r", "Sun visor, passenger"))}
+                                                          ("visor_l", "Sun visor, driver"), ("visor_r", "Sun visor, passenger"),
+                                                          ("glovebox", "Glovebox"))}
     acts |= {n: (t, call("turnKnob", f"'{n}'")) for n, t in (("temperature", "Heater temperature"), ("fan", "Heater fan"),
-                                                             ("volume", "Radio"))}
+                                                             ("volume", "Radio"), ("flow", "Air distribution"), ("tuner", "Radio tuning"))}
+    acts["lights"] = ("Light switch", "electrics.toggle_lights()")
     out = {f"scharf_{n}": {"order": 10 + i, "title": t, "desc": t, "onDown": do} for i, (n, (t, do)) in enumerate(acts.items())}
     for i, n in enumerate(WINDOWS):
         title = f"Window switch {n[-2:].upper()}"

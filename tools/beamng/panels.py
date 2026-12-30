@@ -284,7 +284,7 @@ def cut(body, paint, black, clear, looks):
             if min(x0 * side, x1 * side) > 58 and z0 > 70 and mine(y0, y1):
                 rows += p
         for p in body.pieces:
-            if p is shell:
+            if p is shell or p[0] in body.gone:
                 continue
             (x0, x1), (y0, y1), (z0, z1) = (span(p, k) for k in range(3))
             if min(x0 * side, x1 * side) > 73.8 and y0 > -131 and y1 < 85 and z0 > 13 and z1 < 85 and mine(y0, y1):

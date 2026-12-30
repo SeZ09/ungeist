@@ -22,10 +22,6 @@ BEAMS = {"lowbeam": "lowbeam", "highbeam": "highbeam", "lowhighbeam": "taillight
 # Everything that is printed or painted in the cabin and should glow with the lights on.
 LIT = ("0red2", "m_paintedsteel_white", "master_whitemat", "mi_plastic_matte_white", "m_castalloy_custompaint")
 
-SEGMENTS = {"0": "abcdef", "1": "bc", "2": "abged", "4": "fgbc", "8": "abcdefg", "9": "abcdfg", "F": "aefg", "C": "adef"}
-SEGMENT = {"a": ((0, 1), (0.5, 1)), "b": ((0.5, 1), (0.5, 0.5)), "c": ((0.5, 0.5), (0.5, 0)), "d": ((0, 0), (0.5, 0)),
-           "e": ((0, 0), (0, 0.5)), "f": ((0, 0.5), (0, 1)), "g": ((0, 0.5), (0.5, 0.5))}
-
 
 def name(uid, what):
     return f"scharf_{what}_{uid}"
@@ -101,47 +97,7 @@ class Glow:
 
 def dashboard(body, glow):
     """Let the lettering light up. Returns the renamed materials."""
-    rows = body.select((-10, 50, 50), (12, 65, 65), "old_screen")
-    body.tag(rows, glow.plain("screen", roughnessFactor=0.1, diffuseColor=[0.03, 0.03, 0.032, 1]))
-    if len(rows) < 10:
-        raise SystemExit(f"patch failed: screens {len(rows)}")
     return {glow.full[short]: glow.add(f"lit_{short}", short, {"taillight_filament": 1}, ORANGE) for short in LIT}
-
-
-def displays(glow):
-    """Digits on the radio and heater screens; they come on with the ignition."""
-    tris = []
-    for what, text, corner, up, height, left in (
-            ("radio", "F 98.4", (-0.292, 60.535, 60.784), (0, 0.512, 0.999), 0.62, 1.3),
-            ("climate", "21*C", (-1.608, 57.306, 53.693), (0, 0.446, 0.870), 0.55, 1.6)):
-        size = unit(up)
-        normal = unit(cross((1, 0, 0), size))
-        lift = 0.03
-        margin = (dot(up, size) - height) / 2
-        at = lambda u, v: tuple(c + u * (i == 0) + v * s + lift * n
-                                for i, (c, s, n) in enumerate(zip(corner, size, normal)))
-        mat = glow.add(what, None, {f"scharf_{what}": 1}, [0.95, 0.36, 0.05], diffuseColor=[0.04, 0.036, 0.034, 1])
-        s, x, pen = Shape(), left, 0.075
-
-        def bar(u0, v0, u1, v1):
-            s.quad(mat, at(u0, v0), at(u1, v0), at(u1, v1), at(u0, v1), [normal] * 4)
-        for c in text:
-            if c == ".":
-                bar(x, margin, x + pen * 1.4, margin + pen * 1.4)
-                x += 0.22
-            elif c == "*":
-                bar(x, margin + height - 0.2, x + 0.16, margin + height - 0.04)
-                x += 0.3
-            elif c != " ":
-                for a, b in (SEGMENT[k] for k in SEGMENTS[c]):
-                    u = sorted((x + a[0] * height, x + b[0] * height))
-                    v = sorted((margin + a[1] * (height - pen), margin + b[1] * (height - pen)))
-                    bar(u[0], v[0], u[1] + pen, v[1] + pen)
-                x += height * 0.5 + 0.24
-            else:
-                x += 0.4
-        tris += s.tris
-    return tris
 
 
 def rear_heater(body, glow, lines=13):

@@ -59,6 +59,10 @@ class Looks:
         self.belt = cloth("belt", (0.028, 0.028, 0.029), 0.8)
         # The steering wheel: burgundy leather like the console, sewn with thread in the colour of the seats.
         self.rim = glow.plain("rim_leather", "rb_rk_alcantara_master", diffuseMap="scharf_leather_d.dds", normalMap="scharf_leather_n.dds", roughnessFactor=0.40)
+        # Dashboard and trim: grained hide in the colour of the seats.
+        self.hide = glow.plain("hide", "cs_suede_inst", diffuseMap="scharf_leather_d.dds", normalMap="scharf_leather_n.dds",
+                               diffuseColor=[0.66, 0.385, 0.28, 1], roughnessFactor=0.50)
+        self.suede = glow.plain("suede", "cs_suede_inst", diffuseMap="scharf_velour_d.dds", normalMap="scharf_velour_n.dds", roughnessFactor=0.92)
         self.thread = glow.plain("thread", diffuseColor=[0.50, 0.32, 0.23, 1], roughnessFactor=0.85)
         self.fan = glow.plain("fan", diffuseColor=[0.52, 0.49, 0.38, 1], roughnessFactor=0.5)
         self.print = glow.plain("print", diffuseColor=[0.34, 0.34, 0.34, 1], roughnessFactor=0.6)
@@ -73,6 +77,9 @@ class Looks:
         self.glass = {n: glow.plain(f"glass_{n}", GLASS) for n in ("windscreen", "rear", "door")}
         self.cracked = glow.plain("glass_cracked", GLASS, opacityMap="scharf_cracks_o.dds", opacityFactor=1,
                                   diffuseColor=[0.72, 0.78, 0.76, 1], roughnessFactor=0.35)
+        for m in (self.hide, self.suede, self.rim):         # the export's own shine and shadows do not fit these
+            for k in ("roughnessMap", "ambientOcclusionMap"):
+                glow.new[m]["Stages"][0].pop(k, None)
         self.gone = glow.plain("glass_gone", GLASS, opacityFactor=0, diffuseColor=[0, 0, 0, 0])
         for m in (*self.glass.values(), self.cracked, self.gone):
             stage = glow.new[m]["Stages"][0]
@@ -81,7 +88,7 @@ class Looks:
                 stage.pop("opacityMap", None)
         glow.new[self.chrome].update({"doubleSided": True, "invertBackFaceNormals": True})
         # Repeat of the textures, in centimetres.
-        self.repeat = {self.headliner: 14, self.carpet: 12, self.vinyl: 12, self.belt: 12, self.quilt: 40, self.fins: 16}
+        self.repeat = {self.hide: 18, self.suede: 18, self.headliner: 14, self.carpet: 12, self.vinyl: 12, self.belt: 12, self.quilt: 40, self.fins: 16}
 
     def wrap(self, tris):
         """Texture coordinates for the drawn textures, projected along the main direction."""
@@ -147,7 +154,7 @@ def headliner(body, shell, looks):
             continue
         _, t = body.copy([r])[0]
         c = centre(t)
-        if c[2] < 77 or not -190 < c[1] < 100 or c[1] > 75 - (c[2] - 77) * 0.9:
+        if c[2] < 72 or not -190 < c[1] < 100 or c[1] > 87 - (c[2] - 77) * 0.9:
             continue
         away = unit((c[0], 0, c[2] - 88))
         if any(dot(n, away) < 0.25 and n[2] < 0.5 for _, n, _ in t):

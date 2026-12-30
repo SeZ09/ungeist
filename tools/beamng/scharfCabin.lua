@@ -20,21 +20,22 @@ local TANK, RESERVE = 60, 0.12           -- litres, share of the tank
 local ECON_TOP, ECON_STEP = 20, 0.4      -- litres per 100 km at the end of the scale, seconds per reading
 local BULB_CHECK = 3                     -- seconds
 local switches = {ac = 0, rear = 0, seat = 0, rear_fog = 0, front_wiper = 0,
-                  window_fl = 0, window_fr = 0, window_rl = 0, window_rr = 0, visor_l = 0, visor_r = 0}
-local SWITCH_SPEED = {visor_l = 2.2, visor_r = 2.2}
+                  window_fl = 0, window_fr = 0, window_rl = 0, window_rr = 0, visor_l = 0, visor_r = 0, glovebox = 0}
+local SWITCH_SPEED = {visor_l = 2.2, visor_r = 2.2, glovebox = 2.5}
 local WINDOW = {window_fl = true, window_fr = true, window_rl = true, window_rr = true}
 local GLASS_TIME = {fl = 3.5, fr = 3.5, rl = 2.2, rr = 2.2}   -- seconds from shut to open
 local glass, glassWay = {fl = 0, fr = 0, rl = 0, rr = 0}, {}  -- 0 shut, 1 open; and which way it is moving
 local lastWay = {}
 local dome, bootLight = 0, 0
-local KNOB_STEP = {temperature = {0, 40, 80, -80, -40}, fan = {0, 45, 90, -90, -45}, volume = {0, -60}}
-local knobStep = {temperature = 1, fan = 1, volume = 1}
+local KNOB_STEP = {temperature = {0, 40, 80, -80, -40}, fan = {0, 45, 90, -90, -45}, volume = {0, -60},
+                   flow = {0, 45, 90, -90, -45}, tuner = {0, 30, 60, -60, -30}}
+local knobStep = {temperature = 1, fan = 1, volume = 1, flow = 1, tuner = 1}
 local moving = {}                        -- where every switch and knob stands right now
 local checkTime, radio, climate = 0, 0, 0
 local beltTime, revs, fuel = 0, 0, 0
 local driven, tripStart = 0, nil         -- metres, in case the game does not count; reading at the last reset
 local tripPeg = 0
-local rearFog, fan = 0, 0
+local rearFog, fan, lightSwitch = 0, 0, 0
 local econ, econWant, econTime, econFuel, econWay = 0, 0, 0, nil, 0
 
 local function approach(value, target, step)
@@ -97,6 +98,10 @@ local function moveSwitches(dt, e, on)
   e.rearfog_filament = rearFog
   fan = (fan + math.min(e.rpm or 0, 2600) * 6 * dt) % 360
   e.scharf_fan = fan
+  local lamps = ((e.lowbeam or 0) > 0 or (e.highbeam or 0) > 0) and 90 or (e.lights or 0) > 0 and 45 or 0
+  lightSwitch = approach(lightSwitch, lamps, dt * 500)
+  e.scharf_knob_lights = lightSwitch
+  e.scharf_glove_lamp = moving.glovebox or 0
   for name, step in pairs(knobStep) do
     moving[name] = approach(moving[name] or 0, KNOB_STEP[name][step], dt * 300)
     e["scharf_knob_" .. name] = moving[name]
