@@ -13,6 +13,7 @@ def number(value):
 
 KINDS = {"sport": ("Sport Springs and Dampers", STIFFER, LOWER, DAMPING, 0),
          "rally": ("Rally Springs and Dampers, Raised", {"F": 1.45, "R": 1.40}, {"F": -0.045, "R": -0.045}, 1.7, 0.05),
+         "tight": ("Handling Test Springs and Dampers", {"F": 1.12, "R": 1.10}, {"F": 0.010, "R": 0.008}, 1.18, 0),
          "comfort": ("Self-Levelling Heavy-Duty Springs", {"F": 1.08, "R": 1.22}, {"F": -0.004, "R": -0.008}, 1.12, 0)}
 
 
@@ -39,6 +40,11 @@ def springs(uid, axle, text, which="sport"):
         if n != 2:
             raise SystemExit(f"patch failed: travel {axle} {n}")
     return part.replace(f'"{kind}_{uid}"', f'"{kind}_{which}_{uid}"', 1).replace('"value":200', '"value":450', 1)
+
+
+# The tight set-up's anti-roll bars and steering, as values of the export's adjustable parts. The rear bar gains more than
+# the front one, so the car turns in with less push; 390 degrees each way instead of 450 is 13% quicker.
+TIGHT = {"$swayBarStiffness_F": 1700, "$swayBarStiffness_R": 1100, "$steeringWheelLock": 390}
 
 
 def driveline(uid):

@@ -389,6 +389,8 @@ def main(src, dst):
              part("scharf_rack", "luggage") | part("scharf_tow", "ball") | part("scharf_flaps", "rubber") | part("scharf_fogs", "yellow") | seats("blue_cloth") | feet("steel"), "Elfenbein", {}),
             ("sport", "200B Sport", "Lower, stiffer springs, limited-slip differential, short final drive, fog lamps, black interior.", 14900,
              legs("sport") | locked | part("scharf_fogs", "white") | seats("black_cloth"), "Rauchsilber", {"0-100 km/h": 9.6, "Top Speed": 55.6}),
+            ("handling", "200B Handling Test", "Looks like any 200B. Slightly stiffer springs, firmer dampers, stronger anti-roll bars, quicker steering, 10 mm lower.", 13400,
+             legs("tight") | {f"Camso_swaybar_{s}": f"Camso_swaybar_{s}_race_{uid}" for s in ("F_strut", "R_doublewishbone")}, "Rauchsilber", {"vars": extras.TIGHT}),
             ("sunroof", "200B Sunroof", "Pop-up glass sunroof and beige velour. Click the latch, or give the sunroof a key.", 13500,
              part("scharf_roof", "popup") | seats("beige_cloth"), "Tannengrün", {}),
             ("taxi", "200B Taxi", "Automatic, black leather, taximeter and roof sign. The meter runs with the key for it.", 14600,
@@ -406,6 +408,7 @@ def main(src, dst):
              part("scharf_dirt", "aged") | feet("steel"), "Elfenbein matt", {}),
             ("winter", "200B Winter", "Winter tyres on steel wheels, skis on the roof, yellow fog lamps, mud flaps.", 13600,
              part("scharf_rack", "skis") | part("scharf_flaps", "rubber") | part("scharf_fogs", "yellow") | part("scharf_dirt", "road") | feet("winter"), "Rauchsilber", {})):
+        values = more.pop("vars", {})
         row = dict(base, **{"Configuration": name, "Description": text, "Value": value, "defaultPaintName1": colour}, **more)
         row["Weight/Power"] = round(row["Weight"] / row["Power"], 4)
         put(f"info_{uid}_{key}.json", dump(row))
@@ -414,6 +417,8 @@ def main(src, dst):
         pc["paints"] = [info["paints"][colour]] * 3
         if "Camso_finaldrive_rear" in parts:
             pc.pop("vars", None)
+        if values:
+            pc["vars"] = pc.get("vars", {}) | values
         put(f"{uid}_{key}.pc", dump(pc))
         put(f"{uid}_{key}.png", picture(key))
 

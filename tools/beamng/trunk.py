@@ -53,6 +53,8 @@ def seal(looks, top):
 def sill(looks, paint):
     """The painted panel behind the number plate, which used to be a hole, and a ribbed cover on the edge."""
     out = face(paint, (-35, -239.1, 34.0), (35, -239.1, 34.0), (35, -239.1, SILL), (-35, -239.1, SILL))
+    for a, b in ((-40, -33), (33, 40)):                     # the corners under the lamp boxes were open
+        out += face(paint, (a, -238.8, SILL - 4), (b, -238.8, SILL - 4), (b, -238.8, SILL + 0.3), (a, -238.8, SILL + 0.3))
     line = [(-224.3, FLOOR + 0.5), (-224.3, SILL - 0.5), (-224.6, SILL + 0.3), (-225.2, SILL + 0.5)]
     for i in range(6):
         y = -227.6 - 1.45 * i

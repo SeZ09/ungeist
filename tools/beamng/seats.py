@@ -298,14 +298,21 @@ def rear_table(start, end, recess=None):
     return table
 
 
+def nearest_s(spine, axis, value):
+    """Where along the spine its middle is at this height (1) or this far forward (0)."""
+    if not hasattr(spine, "table"):
+        s = np.linspace(0, spine.length, 400)
+        spine.table = s, np.array([spine(x)[0] for x in s])
+    s, middle = spine.table
+    return float(s[int(np.argmin(np.abs(middle[:, axis] - value)))])
+
+
 def height_to_s(spine, z):
-    s = np.linspace(0, spine.length, 400)
-    return float(s[int(np.argmin([abs(spine(x)[0][1] - z) for x in s]))])
+    return nearest_s(spine, 1, z)
 
 
 def forward_to_s(spine, y):
-    s = np.linspace(0, spine.length, 400)
-    return float(s[int(np.argmin([abs(spine(x)[0][0] - y) for x in s]))])
+    return nearest_s(spine, 0, y)
 
 
 OLD = [((-57.6, -33.6, 20.5), (-11.2, 43, 84)), ((11.2, -33.6, 20.5), (57.6, 43, 84)), ((-63, -119, 21.5), (63, -45.5, 86.5))]

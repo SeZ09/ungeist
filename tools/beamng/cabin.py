@@ -37,6 +37,7 @@ import solid
 import sunroof
 import surfaces
 import trim as inside
+import underside
 import wheel
 from vectors import cross, dot, turned, unit
 
@@ -347,7 +348,7 @@ def build(uid, dae, main, glow):
     screens = finish.screens(body, shell, looks)
     ends, rest = finish.bumpers(body, shell)
     ends_of = dict(ends)
-    fixed += rest + behind + safety.worn(looks, looks.belts, chairs, buckle)
+    fixed += rest + behind + underside.build(glow, looks) + safety.worn(looks, looks.belts, chairs, buckle)
     trim |= ends
     opening["boot"] += finish.plate_lights(looks) + black_edition.badge(outer.badge, skins["boot"], "200B", -58, high=3.3, edge=outer.black)[0]
     bright = []
