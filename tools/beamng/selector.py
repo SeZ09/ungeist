@@ -125,20 +125,25 @@ def write_dae(meshes, materials):
         by_mat = {}
         for m, t in tris:
             by_mat.setdefault(full(m), []).extend(t)
-        verts = [v for vs in by_mat.values() for v in vs]
+        # Corners that agree in everything are written once: a small file, and fewer points for the game to move when the car bends.
+        number, shared, faces = {}, [], {}
+        text = lambda cs: " ".join(f"{c:.5g}" for c in cs)
+        for m, vs in by_mat.items():
+            for v in vs:
+                k = text(v[0]), text(v[1]), text(v[2][:2]), text(v[2][2:] or (0, 0))
+                if k not in number:
+                    number[k] = len(shared)
+                    shared.append(k)
+                faces.setdefault(m, []).append(number[k])
         out.append(f'<geometry id="{name}-lib" name="{name}Mesh"><mesh>')
         for src, k, axes in (("POSITION", 0, "XYZ"), ("Normal0", 1, "XYZ"), ("UV0", 2, "ST"), ("UV1", 3, "ST")):
-            pick = (lambda v: v[k]) if k < 2 else (lambda v: v[2][:2]) if k == 2 else (lambda v: v[2][2:] or (0, 0))
-            vals = " ".join(f"{c:.5g}" for v in verts for c in pick(v))
             params = "".join(f'<param name="{a}" type="float"/>' for a in axes)
-            out.append(f'<source id="{name}-{src}"><float_array id="{name}-{src}-array" count="{len(verts) * len(axes)}">'
-                       f'{vals}</float_array><technique_common><accessor source="#{name}-{src}-array" count="{len(verts)}" '
+            out.append(f'<source id="{name}-{src}"><float_array id="{name}-{src}-array" count="{len(shared) * len(axes)}">'
+                       f'{" ".join(v[k] for v in shared)}</float_array><technique_common><accessor source="#{name}-{src}-array" count="{len(shared)}" '
                        f'stride="{len(axes)}">{params}</accessor></technique_common></source>')
         out.append(f'<vertices id="{name}-VERTEX"><input semantic="POSITION" source="#{name}-POSITION"/></vertices>')
-        i = 0
-        for m, vs in by_mat.items():
-            p = " ".join(f"{k} {k} {k} {k}" for k in range(i, i + len(vs)))
-            i += len(vs)
+        for m, vs in faces.items():
+            p = " ".join(f"{k} {k} {k} {k}" for k in vs)
             out.append(f'<triangles count="{len(vs) // 3}" material="{m}">'
                        f'<input semantic="VERTEX" offset="0" source="#{name}-VERTEX"/>'
                        f'<input semantic="NORMAL" offset="1" source="#{name}-Normal0"/>'

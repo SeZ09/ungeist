@@ -190,7 +190,7 @@ def fog_props(uid, world, tint):
 
 SLOTS = (("scharf_front", "scharf_front_standard_{uid}", "Front End", True), ("scharf_seats", "scharf_seats_standard_{uid}", "Seats", True), ("scharf_roof", "scharf_roof_standard_{uid}", "Sunroof", True), ("scharf_fogs", "", "Front Fog Lamps", False),
          ("scharf_rack", "", "Roof Rack", False), ("scharf_tow", "", "Tow Bar", False), ("scharf_flaps", "", "Mud Flaps", False),
-         ("scharf_sign", "", "Roof Sign or Beacon", False), ("scharf_guard", "", "Underbody Guard", False), ("scharf_equipment", "", "Cabin Equipment", False), ("scharf_livery", "", "Lettering and Foils", False),
+         ("scharf_sign", "", "Roof Sign or Beacon", False), ("scharf_guard", "", "Underbody Guard", False), ("scharf_equipment", "", "Cabin Equipment", False), ("scharf_livery", "", "Lettering and Foils", False), ("scharf_dirt", "", "Dirt", False),
          ("skin_interior", "", "Interior Colour", False))
 
 

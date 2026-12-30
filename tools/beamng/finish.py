@@ -90,6 +90,7 @@ class Looks:
         self.glass = {n: glow.plain(f"glass_{n}", GLASS) for n in ("windscreen", "rear", "door")}
         self.cracked = glow.plain("glass_cracked", GLASS, opacityMap="scharf_cracks_o.dds", opacityFactor=1,
                                   diffuseColor=[0.72, 0.78, 0.76, 1], roughnessFactor=0.35)
+        self.film = lambda name, over, tint, thick, colour=None: glow.plain(name, GLASS, **({"diffuseMap": colour} if colour else {}), opacityMap=over, opacityFactor=thick, diffuseColor=[*tint, 1], roughnessFactor=0.95, metallicFactor=0)
         for m in (self.hide, self.suede, self.check, self.rim, self.nappa, self.boot):         # the export's own shine and shadows do not fit these
             for k in ("roughnessMap", "ambientOcclusionMap"):
                 glow.new[m]["Stages"][0].pop(k, None)

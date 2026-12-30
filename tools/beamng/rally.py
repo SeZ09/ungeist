@@ -30,6 +30,7 @@ class Looks:
         plain = glow.plain
         self.black, self.chrome, self.rubber, self.satin, self.zinc, self.belt = extra.black, looks.chrome, looks.vinyl, looks.satin, looks.zinc, looks.belt
         self.white = white
+        plain("rally_wheel", diffuseColor=[0.70, 0.655, 0.585, 1], roughnessFactor=0.6)
         self.tube = plain("cage", diffuseColor=[0.66, 0.66, 0.65, 1], roughnessFactor=0.35)
         self.foam = plain("cage_foam", diffuseColor=[0.030, 0.030, 0.031, 1], roughnessFactor=0.95)
         self.shell = plain("bucket_shell", diffuseColor=[0.016, 0.016, 0.017, 1], roughnessFactor=0.22)

@@ -192,6 +192,13 @@ DRAWN = {f.__name__: f for f in (grain, leather, nappa, velour, pepita, carpet, 
 def made(name):
     if name == "cracks":
         return {"scharf_cracks_o.dds": plate.dds(cracks().convert("RGB"), "DXT1", b"DXT1", 11)}
+    if name == "dirt":
+        import dirt
+        return {"scharf_dirt_o.dds": plate.dds(dirt.drawing(), "DXT1", b"DXT1", 12)}
+    if name == "rust":
+        import dirt
+        colour, cover = dirt.rust()
+        return {"scharf_rust_d.dds": plate.dds(colour, "DXT1", b"DXT1", 11), "scharf_rust_o.dds": plate.dds(cover, "DXT1", b"DXT1", 12)}
     colour, normal = DRAWN[name]()
     out = {f"scharf_{name}_n.dds": plate.dds(normal, "BC5", b"ATI2", int(math.log2(normal.width)) + 1)}
     if colour:
@@ -202,5 +209,5 @@ def made(name):
 def files():
     """{file name: data}"""
     with ProcessPoolExecutor() as pool:
-        return {k: v for part in pool.map(made, [*DRAWN, "cracks"]) for k, v in part.items()}
+        return {k: v for part in pool.map(made, ["dirt", "rust", *DRAWN, "cracks"]) for k, v in part.items()}
 

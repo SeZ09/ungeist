@@ -72,17 +72,20 @@ def build(body, skin, paint, looks, scuttle):
     back = [e for e in edges if e not in top]
     out = panels.soften(rim(paint, top, lambda p: p, lambda p: add(p, (0, 0, -4))))
     behind = lambda p: (p[0], max(p[1], -239.2), p[2]) if abs(p[0]) < 34 else p      # behind the number plate
-    out += rim(paint, back, behind, lambda p: (p[0], REAR, p[2]))
+    flush = lambda p: (math.copysign(36.5, p[0]), *p[1:]) if 28 < abs(p[0]) < 36.5 and p[2] > 59 else p      # else the lids of the lamp boxes stand out
+    out += rim(paint, back, lambda p: flush(behind(p)), lambda p: flush((p[0], REAR, p[2])))
     # The export's liner fills the boot; keep its front edge and put a flat parcel shelf behind it.
     rows = [r for p in body.pieces if len(p) < 400 and body.inside(p, (-72, -214, 51), (72, -110, 77)) for r in p
             if "mi_plastic_matte" in body.rows[r][1]]
     shelf, _ = clip(body.take(rows), lambda p: p[1] - SHELF_CUT)
     if not shelf:
         raise SystemExit("patch failed: no parcel shelf")
-    out += shelf
     for i in range(10):
         x0, x1 = -71 + 14.2 * i, -56.8 + 14.2 * i
-        out += face(shelf[0][0], (x0, SHELF_CUT, 75.6), (x1, SHELF_CUT, 75.6), (x1, scuttle(x1) + 0.4, 79), (x0, scuttle(x0) + 0.4, 79))
+        shelf += face(shelf[0][0], (x0, SHELF_CUT, 75.6), (x1, SHELF_CUT, 75.6), (x1, scuttle(x1) + 0.4, 79), (x0, scuttle(x0) + 0.4, 79))
+    for s in (-1, 1):                                       # its front corners would come through the trim beside the seat
+        shelf, _ = clip(shelf, lambda p: 44.0 + 1.5 * (-110.9 - p[1]) - s * p[0])
+    out += shelf
     cloth = looks.trunk
     out += tub(cloth) + face(cloth, (-SIDE, FRONT, FLOOR), (SIDE, FRONT, FLOOR), (SIDE, FRONT, 74), (-SIDE, FRONT, 74))
     for s in (-1, 1):

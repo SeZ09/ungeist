@@ -241,7 +241,7 @@ def main(src, dst):
     for axle, text in steel.items():
         put(f"{uid}/scharf_wheels_steel_{axle}_{uid}.jbeam", text)
     for axle, text in zip("FR", wheels):                    # the rally car's wheels are painted white all over
-        white = lighting.name(uid, "rally_white")
+        white = lighting.name(uid, "rally_wheel")
         name = f"{uid}_wheel_white_{axle}"
         meshes[name] = [(white if m in (looks.dark, looks.chrome) else m, t) for m, t in meshes[f"{uid}_wheel_black_{axle}"]]
         put(f"{uid}/scharf_wheels_gravel_{axle}_{uid}.jbeam", extras.tyres(uid, axle, text.replace(f'"{uid}_wheel_black_{axle}"', f'"{name}"'), "gravel"))
@@ -332,7 +332,7 @@ def main(src, dst):
                       "Tannengrün": paint((0.012, 0.075, 0.035), 0.35, 0.35),
                       "Elfenbein": paint((0.80, 0.73, 0.55), 0.0, 0.4),
                       "Nachtschwarz": paint((0.006, 0.006, 0.008), 0.2, 0.12),
-                      "Polarweiß": paint((0.80, 0.80, 0.78), 0.0, 0.35), **paints}
+                      "Elfenbein matt": paint((0.55, 0.51, 0.40), 0.0, 0.62), "Polarweiß": paint((0.80, 0.80, 0.78), 0.0, 0.35), **paints}
     put("info.json", dump(info))
 
     cfg = json.loads((car / f"info_{uid}.json").read_text())
@@ -396,10 +396,12 @@ def main(src, dst):
              part("scharf_sign", "school") | part("scharf_equipment", "pedals") | part("scharf_livery", "school") | seats("black_cloth") | feet("steel"), "Rauchsilber", {}),
             ("rally", "200B Rally", "Black Edition engine, roll cage, buckets, driving lamps, sump guard, raised suspension and gravel tyres.", 31500,
              part("scharf_seats", "bucket") | part("scharf_equipment", "cage") | part("scharf_fogs", "rally") | part("scharf_guard", "plate") | part("scharf_flaps", "rubber")
-             | part("scharf_livery", "rally") | seats("black_cloth") | feet("gravel") | legs("rally") | locked | {"Camso_Engine": f"Camso_Engine_black_{uid}"}, "Polarweiß",
+             | part("scharf_livery", "rally") | part("scharf_dirt", "gravel") | seats("black_cloth") | feet("gravel") | legs("rally") | locked | {"Camso_Engine": f"Camso_Engine_black_{uid}"}, "Polarweiß",
              quick | {"0-100 km/h": 8.6, "Top Speed": 55.6, "Weight": base["Weight"] - 15}),
+            ("aged", "200B, Fourteen Years Later", "Seen in 1996: dull paint, rust at the arches and sills, steel wheels, brown cloth. Runs like on the first day.", 1400,
+             part("scharf_dirt", "aged") | feet("steel"), "Elfenbein matt", {}),
             ("winter", "200B Winter", "Winter tyres on steel wheels, skis on the roof, yellow fog lamps, mud flaps.", 13600,
-             part("scharf_rack", "skis") | part("scharf_flaps", "rubber") | part("scharf_fogs", "yellow") | feet("winter"), "Rauchsilber", {})):
+             part("scharf_rack", "skis") | part("scharf_flaps", "rubber") | part("scharf_fogs", "yellow") | part("scharf_dirt", "road") | feet("winter"), "Rauchsilber", {})):
         row = dict(base, **{"Configuration": name, "Description": text, "Value": value, "defaultPaintName1": colour}, **more)
         row["Weight/Power"] = round(row["Weight"] / row["Power"], 4)
         put(f"info_{uid}_{key}.json", dump(row))

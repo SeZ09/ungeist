@@ -17,6 +17,7 @@ import cluster
 import controls
 import crumple
 import dash
+import dirt
 import doors
 import duty
 import exterior
@@ -340,6 +341,7 @@ def build(uid, dae, main, glow):
     fixed += finish.headliner(body, shell, looks) + finish.crossmembers(paint)
     screens = finish.screens(body, shell, looks)
     ends, rest = finish.bumpers(body, shell)
+    ends_of = dict(ends)
     fixed += rest + behind
     trim |= ends
     opening["boot"] += finish.plate_lights(looks) + black_edition.badge(outer.badge, skins["boot"], "200B", -58, high=3.3, edge=outer.black)[0]
@@ -479,7 +481,7 @@ def build(uid, dae, main, glow):
     grille = re.search(rf'^\s*(\["{uid}_efixturetype__eft_grill4\w*", .*\]),?\s*$\n', main, re.M)
     main = main.replace(grille[0], "", 1)
     fronts = old_front, front.build(glow, looks, paint, lamp_glass)
-    kit = SimpleNamespace(uid=uid, glow=glow, looks=looks, world=world, Frame=Frame, props=accessories.prop_rows, sheets=livery.Sheets(outside | {"rear": screens["rear"]}),
+    kit = SimpleNamespace(uid=uid, glow=glow, looks=looks, world=world, Frame=Frame, props=accessories.prop_rows, sheets=livery.Sheets(outside | {"rear": screens["rear"]} | {f"scharf_trim_{n}": t for n, t in ends_of.items()}),
                           pedals=tris, chairs=chairs, pads=controls.PADS, hung=controls.HUNG, organ=controls.ORGAN, paint=paint)
 
     def at_work(extra, structure):
@@ -497,7 +499,7 @@ def build(uid, dae, main, glow):
         kit.stiffen = lambda: accessories.braces(shell, [world(p) for p in rally.JOINTS], rally.TIES)
         kit.skid = lambda: accessories.skid(uid, [world(p) for p in rally.CORNERS], shell, anchors)
         return rally.parts(kit, rally.Looks(glow, looks, extra, glow.plain("rally_white", diffuseColor=[0.82, 0.82, 0.80, 1], roughnessFactor=0.38)))
-    options, more, extra = accessories.parts(uid, glow, looks, paint, row[2], world, body_nodes(main), anchors, fronts, grille[1], [at_work, on_gravel, overhead])
+    options, more, extra = accessories.parts(uid, glow, looks, paint, row[2], world, body_nodes(main), anchors, fronts, grille[1], [at_work, on_gravel, overhead, lambda extra, structure: dirt.parts(kit)])
     mesh |= more
     main, k = re.subn(r'(\["scharf_look", [^\n]*\n)', lambda m: m[1] + accessories.slots(uid), main, count=1)
     if k != 1:

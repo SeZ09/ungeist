@@ -477,11 +477,13 @@ def quarter(looks, line, s):
 
     def seat(z):
         c, n, (high, _, thick), _ = back(height_to_s(back, min(max(z, 33), 80.5)))
-        return s * (REAR_HALF - 1.5 + 6 * min(1, max(0, (z - 66) / 6))), c[0] - (thick * 0.72) * n[0], z
+        return s * (REAR_HALF - 1.5 - 2.5 * min(1, max(0, (z - 66) / 8))), c[0] - (thick * 0.72) * n[0], z
     rings = []
-    for p in line:
-        q = seat(p[2] + 1.5)
-        soft = lambda t: tuple(c + e for c, e in zip(mix(p, q, t), (s * 3.2 * math.sin(math.pi * t), 0, 0)))
+    for p in (p for p in line if p[2] < 83):
+        q = seat(min(p[2], 77) + 1.5)
+        up = min(1, max(0, (p[2] - 76) / 8))                # above the shelf it follows the pillar and runs out
+        q = mix(q, (p[0] - s * 0.6, p[1] - 5.0, p[2] - 2.0), up * up * (3 - 2 * up))
+        soft = lambda t: tuple(c + e for c, e in zip(mix(p, q, t), (s * 3.2 * (1 - up) * math.sin(math.pi * t), 0, 0)))
         rings.append([soft(t) for t in (0, 0.12, 0.3, 0.5, 0.7, 0.88, 1)])
     out = loft(looks.suede, rings, closed=False)
     if sum(t[0][1][0] for _, t in out) * s < 0:
