@@ -11,6 +11,18 @@ local function approach(value, target, step)
   return math.max(value - step, target)
 end
 
+-- A gas strut is a tube that turns on the body and a rod that turns on the panel.
+local atan2 = math.atan2 or math.atan
+local function strut(name, t, swing)
+  local a = math.rad(swing * t[5])
+  local y = t[3] * math.cos(a) - t[4] * math.sin(a)
+  local z = t[3] * math.sin(a) + t[4] * math.cos(a)
+  local turn = math.deg(atan2(z - t[2], y - t[1]) - atan2(t[4] - t[2], t[3] - t[1]))
+  turn = (turn + 180) % 360 - 180
+  electrics.values["scharf_strut_" .. name .. "_tube"] = turn
+  electrics.values["scharf_strut_" .. name .. "_rod"] = turn - swing * t[5]
+end
+
 local function place(name, p)
   local s = state[name]
   local swing = p.angle * s.now * s.now * (3 - 2 * s.now)      -- slow at both ends
@@ -20,6 +32,7 @@ local function place(name, p)
     if s.now == 0 then stretch = 0 end
     electrics.values[h[1]] = stretch >= 0 and stretch / h[5] or stretch / h[6]
   end
+  if p.strut then strut(name, p.strut, swing) end
   electrics.values["scharf_open_" .. name] = s.now
 end
 

@@ -9,6 +9,7 @@ import json
 import math
 import re
 
+import finish
 import lighting
 import panels
 import selector
@@ -299,6 +300,8 @@ def build(uid, dae, main, glow):
         if icon:
             body.tag(icon, glow.add(f"icon_{switch}", "m_castalloy_custompaint",
                                     {"taillight_filament": 0.4, f"scharf_on_{switch}": 1}, lighting.ORANGE))
+    looks = finish.Looks(uid, glow)
+    added = finish.prepare(body, looks)
     dy, dz = map(float, re.search(r'_body0", \["CarBody"\], \[\], \{"pos":\{"x":-?[\d.]+, "y":(-?[\d.]+), "z":(-?[\d.]+)\}', main).groups())
     world = lambda p, direction=False: ((-p[0], -p[1], p[2]) if direction
                                         else (-p[0] / 100, -p[1] / 100 + dy, p[2] / 100 + dz))
@@ -317,14 +320,28 @@ def build(uid, dae, main, glow):
         tris[n] = body.take([r for p in body.pieces if len(p) > 100 and body.inside(p, lo, hi)
                              for r in p if "black_smooth" not in body.rows[r][1]])
     trim = {n: body.part(*box) for n, box in TRIM.items()}
-    opening, fixed, side = panels.cut(body, *panel_materials(uid, glow))
+    paint, black, bottle = panel_materials(uid, glow)
+    opening, fixed, side, skins = panels.cut(body, paint, black, bottle, looks)
     trim |= side
+    shell = max(body.pieces, key=len)
+    fixed += finish.headliner(body, shell, looks) + finish.crossmembers(paint) + finish.boot_kit(looks)
+    screens = finish.screens(body, shell, looks)
+    ends, rest = finish.bumpers(body, shell)
+    fixed += rest
+    trim |= ends
+    opening["boot"] += finish.plate_lights(looks)
+    panes = {}
+    for d in panels.DOORS:
+        panes[d], opening[f"door_{d}"] = finish.split(opening[f"door_{d}"], lambda t: finish.GLASS in t[0])
+        panes[d] = [(looks.glass["door"], [(p, n, uv[:2]) for p, n, uv in t]) for _, t in panes[d]]
+        opening[f"door_{d}"] += finish.edging(skins[f"door_{d}"], looks.chrome)
     count = {n: len(t) for n, t in (tris | trim | opening).items()}
     expected = {"clutch": 1764, "brake": 1952, "throttle": 2072, "handbrake": 644, "turn": 1148, "wash": 535,
                 "key": 3848, "temp": 46, "fuel": 46, "stick": 1434,
                 "clock_h": 552, "clock_m": 564, "clock_s": 564, "temperature": 240, "fan": 240, "volume": 229,
                 "hazard": 510, "ac": 946, "rear": 834, "seat": 1158, "front_wiper": 814, "rear_wiper": 860, **dict.fromkeys(WINDOWS, 1430),
-                "bumper_strip": 1880, "bumper_strip_l": 1880, "bumper_strip_r": 1880, "spoiler": 3550}
+                "bumper_strip": 1880, "bumper_strip_l": 1880, "bumper_strip_r": 1880, "spoiler": 3550,
+                "bumper_f": 900, "bumper_r": 900}
     for n, want in expected.items():
         if not want * 0.7 < count[n] < want * 1.3:
             raise SystemExit(f"patch failed: {n} has {count[n]} triangles, expected about {want}")
@@ -380,25 +397,118 @@ def build(uid, dae, main, glow):
     mesh[f"{uid}_wiper"] = frames["wiper"].local(blade, lambda v, direction=False: v)
     props.append(frames["wiper"].row("scharf_wiper", f"{uid}_wiper", -WIPER_SWEEP, 0, 1))
     main = main.replace(row[0], "", 1)
-    flex = {f"{uid}_cabin_glow": lighting.displays(glow) + lighting.rear_heater(body, glow)}
+    flex = {f"{uid}_cabin_glow": lighting.displays(glow)}
     main = hang(main, frames.values(), props)
     main = clickable(uid, main, frames)
-    main, hinged, lua = panels.structure(uid, main, opening, world, insert_structure, anchors, body_nodes)
+    main, hinged, lua = panels.structure(uid, main, opening, world, insert_structure, anchors, body_nodes, finish.STRUTS)
     for fixture, n in (("EFT_AERIAL0", "bonnet"), ("EFT_MIRROR1", "door_fr"), ("EFT_MIRROR2", "door_fl")):
-        main = panels.rehang(main, fixture, hinged[n])
-    main = breakaway(uid, main, trim, world, {f"side_{d}": hinged[f"door_{d}"].nodes for d in panels.DOORS})
+        main = panels.rehang(main, fixture, hinged[n].nodes)
+    main, ends = breakaway(uid, main, {n: trim[n] for n in ends}, world, {}, BUMPER)
+    main = panels.lighten(main, {n: (c, 8 * BUMPER["weight"]) for n, c in ends.items()}, body_nodes(main))
+    main = panels.rehang(main, "EFT_NUMBER_PLATE5", ends["bumper_f"])
+    for i in range(6, 15):
+        main = panels.rehang(main, f"EFT_BUMPER_BAR{i}", ends["bumper_r"])
+    hosts = {f"side_{d}": hinged[f"door_{d}"].nodes for d in panels.DOORS}
+    hosts |= {n: ends["bumper_f"] for n in TRIM}
+    main, _ = breakaway(uid, main, {n: t for n, t in trim.items() if n not in ends}, world, hosts)
+    main = fittings(uid, main, world, hinged, panes, looks, mesh)
+    main, glazing, screen_mesh = windows(uid, main, world, hinged, panes, screens, lighting.rear_heater(body, glow), looks)
     main = handles(uid, main, hinged)
     flex[f"{uid}_openings"] = fixed
+    main, look = split_looks(uid, main, body, looks, flex, opening, trim)
+    mesh |= screen_mesh
     mesh |= flex | {f"{uid}_{n}": t for n, t in opening.items()} | {f"{uid}_trim_{n}": t for n, t in trim.items()}
     row = re.search(r'^(\s*)\["\w*_body0", \["CarBody"\], \[\], (\{"pos".*?\}\})\],$', main, re.M)
     rows = [f'["{n}", ["CarBody"], [], {row[2]}],' for n in flex]
     rows += [f'["{uid}_{n}", ["scharf_{n}"], [], {row[2]}],' for n in opening]
     rows += [f'["{uid}_trim_{n}", ["scharf_trim_{n}"], [], {row[2]}],' for n in trim]
+    rows += [finish.breaking_row(*g, row[2]) for g in glazing]
     main = main[:row.end()] + "".join(f"{row[1]}{r}" for r in rows) + main[row.end():]
     fresh = [m for m in glow.names() if m not in rename.values()]
-    mesh = {n: [(rename.get(m, m), t) for m, t in g] for n, g in mesh.items()}
-    count["lamps"] = lamps
-    return body.write(rename, fresh), mesh, props, manual, auto, main, count, lua
+    mesh = {n: looks.wrap([(rename.get(m, m), t) for m, t in g]) for n, g in mesh.items()}
+    count |= {"lamps": lamps, "trim": added}
+    return body.write(rename, fresh), mesh, props, manual, auto, main, count, lua, (look, looks, row[2], skins)
+
+
+def fittings(uid, main, world, hinged, panes, looks, mesh):
+    """Door glass, gas struts and small lamps: each on its own pivot, on the panel or the body it belongs to."""
+    frames, hosts, props = [], {}, []
+
+    def frame(name, origin, axis, across, host=None):
+        f = Frame(uid, name, world(origin), axis, across)
+        frames.append(f)
+        hosts[f.name] = host
+        return f
+
+    def add(name, f, func, rate, lo, hi, tris, **options):
+        mesh[f"{uid}_{name}"] = f.local(tris, world)
+        props.append(f.row(func, f"{uid}_{name}", rate, lo, hi))
+        props[-1][-1].update(options)
+    for d, tris in panes.items():
+        origin, side = finish.glass_axis(tris, d[0])
+        f = frame(f"glass_{d}", origin, (0, -side, side * finish.GLASS_LEAN[d[0]]), UP, hinged[f"door_{d}"].nodes)
+        add(f"glass_{d}", f, f"scharf_glass_{d}", finish.GLASS_TRAVEL[d[0]], 0, 1, tris, deformGroup=f"scharf_glass_{d}")
+    for n, (foot, head) in finish.STRUTS.items():
+        for side, (tube, rod) in finish.struts(looks, n).items():
+            s = -1 if side == "l" else 1
+            for what, at, tris, host in (("tube", foot, tube, None), ("rod", head, rod, hinged[n].nodes)):
+                f = frame(f"strut_{n}_{side}_{what}", (s * at[0], *at[1:]), (1, 0, 0), REARWARD, host)
+                add(f"strut_{n}_{side}_{what}", f, f"scharf_strut_{n}_{what}", 1, -180, 180, tris)
+    for name, at in finish.DOME.items():
+        props.append(finish.lamp("scharf_dome", frame(f"dome_{name}", at, UP, REARWARD).nodes(), 2.4, 0.22))
+    props.append(finish.lamp("scharf_boot_light", frame("boot_lamp", (0, -181, 75), UP, REARWARD).nodes(), 1.6, 0.12))
+    for i, s in enumerate((-1, 1)):
+        f = frame(f"plate_lamp_{i}", (s * finish.PLATE_LAMPS, -244.5, 56), UP, REARWARD, hinged["boot"].nodes)
+        props.append(finish.lamp("taillight_filament", f.nodes(), 0.45, 0.03))
+    return hang(main, frames, props, hosts)
+
+
+def windows(uid, main, world, hinged, panes, screens, wires, looks):
+    """Beams that notice a bent window frame, and what the glass turns into."""
+    rows = []
+    for d in panes:
+        g = f"scharf_door_{d}"
+        corner = [f"{g}_{k}" for k in "chef"]
+        rows += finish.fuses([(a, b) for i, a in enumerate(corner) for b in corner[i + 1:]], f"scharf_glass_{d}")
+    shell = body_nodes(main)
+    mesh, glazing = {}, []
+    for n, tris in screens.items():
+        pts = [p for _, t in tris for p, _, _ in t]
+        corners = [world(max(pts, key=lambda p: s * p[0] + 1.4 * u * p[2])) for s in (-1, 1) for u in (-1, 1)]
+        rows += finish.fuses(finish.across(corners, shell), f"scharf_glass_{n}")
+        mesh[f"{uid}_glass_{n}"] = tris
+        glazing.append((f"{uid}_glass_{n}", f"scharf_glass_{n}", looks.glass[n], looks.cracked if n == "windscreen" else looks.gone))
+    mesh[f"{uid}_heater_wires"] = wires
+    glazing.append((f"{uid}_heater_wires", "scharf_glass_rear", wires[0][0], looks.gone))
+    return insert_structure(main, [], rows), glazing, mesh
+
+
+LENSES = ("fixtureglass_brakelight_009", "fixtureglass_indicatorlight_005", "fixtureglass_reversinglight_007")
+
+
+def split_looks(uid, main, body, looks, flex, opening, trim):
+    """Chrome and tail lamp glasses go into their own meshes, so that a trim package can swap them."""
+    left = [r for r, m in body.tags.items() if m == looks.chrome and r not in body.gone]
+    look = {"CarBody": body.take(left)}
+    look["lens"] = body.take([r for r in range(len(body.rows)) if r not in body.gone and any(m in body.rows[r][1] for m in LENSES)
+                              and body.pos[body.corners[r][0]][1] < -200])
+    look["lampframe"] = body.take([r for r in body.select((-90, -245, 28), (90, -200, 64), "_mi_plastic_matte") if r not in body.gone])
+    if len(look["lampframe"]) < 1000:
+        raise SystemExit("patch failed: tail lamp frames")
+    # The three marks before 7,000 rpm: the Black Edition revs that far.
+    look["redline"] = body.take(body.select((-19.3, 68.45, 73.42), (-18.5, 68.8, 73.9), "m_carpaint"))
+    if len(look["redline"]) != 6:
+        raise SystemExit(f"patch failed: red zone {len(look['redline'])}")
+    for prefix, group in (("scharf_", opening), ("scharf_trim_", trim)):
+        for n in group:
+            bright, group[n] = finish.split(group[n], lambda t: t[0] == looks.chrome)
+            if bright:
+                look[f"{prefix}{n}"] = bright
+    main, k = re.subn(r'(\["Camso_FuelTank",[^\n]*\n)', lambda m: f'{m[1]}\t\t\t["scharf_look", "scharf_look_standard_{uid}", "Trim Package", {{"coreSlot":true}}],\n',
+                      main, count=1)
+    if k != 1 or not look["lens"]:
+        raise SystemExit("patch failed: trim package")
+    return main, look
 
 
 def clickable(uid, main, frames):
@@ -432,12 +542,11 @@ def handles(uid, main, hinged):
 
 
 def panel_materials(uid, glow):
-    """Plain body paint, black plastic, boot carpet and the washer bottle."""
+    """Plain body paint, black plastic and the washer bottle."""
     def body(short, wanted):
         return next(m for m, v in sorted(glow.old.items()) if re.fullmatch(rf"material_\d+_{short}_{uid}", m)
                     and "opacityMap" not in v["Stages"][0] and wanted in v["Stages"][0])
     return (body("m_carpaint", "instanceDiffuse"), body("mp_plastic_inst", "diffuseColor"),
-            glow.plain("carpet", diffuseColor=[0.035, 0.034, 0.033, 1], roughnessFactor=0.95),
             glow.plain("bottle", diffuseColor=[0.62, 0.62, 0.55, 1], roughnessFactor=0.5))
 
 
@@ -445,10 +554,15 @@ PANEL_TITLES = {"door_fl": "Door, front left", "door_fr": "Door, front right", "
                 "door_rr": "Door, rear right", "bonnet": "Bonnet", "boot": "Boot"}
 
 
+BUMPER = {"weight": 0.45, "spring": 60000, "deform": 3000, "strength": 9000}
+STRIP = {"weight": 0.15, "spring": 60000, "deform": 1000, "strength": 4500}
+
+
 def panel_actions():
     call = lambda f, a="": f"controller.getControllerSafe('scharfPanels').{f}({a})"
     acts = {f"scharf_{n}": (t, call("toggle", f"'{n}'")) for n, t in PANEL_TITLES.items()}
     acts["scharf_all_panels"] = ("Doors, bonnet and boot together", call("toggleAll"))
+    acts["scharf_all_windows"] = ("All windows", "controller.getControllerSafe('scharfCabin').allWindows()")
     return {n: {"order": 50 + i, "title": t, "desc": "Open or close", "onDown": do} for i, (n, (t, do)) in enumerate(acts.items())}
 
 
@@ -465,15 +579,15 @@ def interactions():
     out = {f"scharf_{n}": {"order": 10 + i, "title": t, "desc": t, "onDown": do} for i, (n, (t, do)) in enumerate(acts.items())}
     for i, n in enumerate(WINDOWS):
         title = f"Window switch {n[-2:].upper()}"
-        out[f"scharf_{n}"] = {"order": 30 + i, "title": title, "desc": title,
+        out[f"scharf_{n}"] = {"order": 30 + i, "title": title, "desc": "One press runs the window, the next one stops it",
                               "onDown": call("window", f"'{n}'", "true"), "onUp": call("window", f"'{n}'", "false")}
     return {"fileversion": 2, "actions": out | panel_actions()}
 
 
-def breakaway(uid, main, trim, world, hosts):
+def breakaway(uid, main, trim, world, hosts, hold=STRIP):
     """Eight nodes around each piece, tied to the body or a door with beams that all let go together."""
     shell = body_nodes(main)
-    nodes, beams = [], []
+    nodes, beams, made = [], [], {}
     for n, tris in trim.items():
         points = [world(p) for _, t in tris for p, _, _ in t]
         lo, hi = ([f(p[i] for p in points) for i in range(3)] for f in (min, max))
@@ -481,13 +595,14 @@ def breakaway(uid, main, trim, world, hosts):
         corner = {f"{group}_{i}": tuple((lo, hi)[i >> k & 1][k] for k in range(3)) for i in range(8)}
         nodes += [f'\t\t\t{{"group":"{group}"}},']
         nodes += [f'\t\t\t["{k}", {", ".join(f"{c:.6f}" for c in p)}, {{  }}],' for k, p in corner.items()]
+        made[n] = corner
         names = list(corner)
         beams += ['\t\t\t{"beamStrength":"FLT_MAX"}, {"beamDeform":10000}, {"breakGroup":""}, {"breakGroupType":0}, {"beamSpring":20000,"beamDamp":20},']
         beams += [f'\t\t\t["{a}", "{b}", {{  }}],' for i, a in enumerate(names) for b in names[i + 1:]]
-        beams += [f'\t\t\t{{"beamStrength":4500}}, {{"beamDeform":1000}}, {{"breakGroup":"{group}_bg"}}, {{"beamSpring":60000,"beamDamp":20}},']
+        beams += [f'\t\t\t{{"beamStrength":{hold["strength"]}}}, {{"beamDeform":{hold["deform"]}}}, {{"breakGroup":"{group}_bg"}}, {{"beamSpring":{hold["spring"]},"beamDamp":20}},']
         beams += [f'\t\t\t["{k}", "{s}", {{  }}],' for k, p in corner.items() for s in anchors(p, hosts.get(n, shell))[:4]]
-    return insert_structure(main, ['\t\t\t{"selfCollision":false}, {"nodeWeight":0.15},', *nodes, '\t\t\t{"group":""},'],
-                            [*beams, '\t\t\t{"breakGroup":""},'])
+    return insert_structure(main, [f'\t\t\t{{"selfCollision":false}}, {{"nodeWeight":{hold["weight"]}}},', *nodes, '\t\t\t{"group":""},'],
+                            [*beams, '\t\t\t{"breakGroup":""},']), made
 
 
 def anchors(p, shell):
@@ -515,15 +630,15 @@ def insert_structure(main, nodes, beams):
     return main
 
 
-def hang(main, frames, props):
-    """Add the pivot nodes, tie them to the nearest body nodes, and add the props."""
+def hang(main, frames, props, hosts={}):
+    """Add the pivot nodes, tie them to the nearest nodes of their host or the body, and add the props."""
     shell, nodes, beams = body_nodes(main), [], []
     for f in frames:
         points = f.nodes()
         names = list(points)
         nodes += [f'\t\t\t["{n}", {", ".join(f"{c:.6f}" for c in p)}, {{ "collision":false }}],' for n, p in points.items()]
         beams += [f'\t\t\t["{a}", "{b}", {{  }}],' for a, b in ((names[0], names[1]), (names[0], names[2]), (names[1], names[2]))]
-        beams += [f'\t\t\t["{n}", "{s}", {{  }}],' for n, p in points.items() for s in anchors(p, shell)]
+        beams += [f'\t\t\t["{n}", "{s}", {{  }}],' for n, p in points.items() for s in anchors(p, hosts.get(f.name) or shell)]
     main = insert_structure(main, ['\t\t\t{"group":""}, {"selfCollision":false}, {"nodeWeight":0.05},', *nodes],
                             ['\t\t\t{"beamStrength":"FLT_MAX"}, {"beamDeform":10000}, {"breakGroup":""}, '
                              '{"breakGroupType":0}, {"beamSpring":10000,"beamDamp":15},', *beams])

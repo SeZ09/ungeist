@@ -13,11 +13,13 @@ import sys
 import zipfile
 from pathlib import Path
 
+import black
 import cabin
 import extras
 import lighting
 import plate
 import selector
+import textures
 
 HALOGEN = (255, 205, 135)          # light on the road
 HALOGEN_GLOW = [1, 0.6, 0.25]     # lit bulb and lens
@@ -203,8 +205,23 @@ def main(src, dst):
     old_materials = (car / f"{uid}.materials.json").read_text()
     materials = json.loads(patch_materials(old_materials, log))
     glow = lighting.Glow(uid, materials)
-    body, meshes, props, manual, auto, main_file, count, panel_table = cabin.build(
+    body, meshes, props, manual, auto, main_file, count, panel_table, trim = cabin.build(
         uid, (car / uid / f"{uid}_bodymesh.dae").read_text(), main_file, glow)
+    packages, more = black.packages(uid, *trim, glow)
+    meshes |= more
+    put(f"{uid}/scharf_look_{uid}.jbeam", packages)
+    looks = trim[1]
+    wheels, more = black.wheels(uid, (car / uid / f"{uid}_bodymesh.dae").read_text(),
+                                {a: (car / uid / f"camso_wheels_{a}_{uid}.jbeam").read_text() for a in "FR"}, glow, looks)
+    meshes |= more
+    for axle, text in zip("FR", wheels):
+        put(f"{uid}/scharf_wheels_black_{axle}_{uid}.jbeam", text)
+    source = next(p for p in car.glob("eng_*/camso_engine_*.jbeam"))
+    text, power, torque = black.engine(uid, source.read_text())
+    log.append(f"Black Edition: {power[0]:.1f} hp at {power[1]:.0f}, {torque[0]:.0f} Nm at {torque[1]:.0f}")
+    put(f"{uid}/scharf_engine_black_{uid}.jbeam", text)
+    for name, data in textures.files().items():
+        put(name, data)
     at = main_file.index("\n", main_file.index('"glowMap"')) + 1
     main_file = (main_file[:at] + "".join(f"\t\t\t{json.dumps(k)}:{json.dumps(v)},\n" for k, v in glow.rows.items())
                  + main_file[at:])
@@ -248,6 +265,7 @@ def main(src, dst):
 
     options = [extras.springs(uid, axle, (car / uid / f"camso_suspension_{axle}_{uid}.jbeam").read_text()) for axle in "FR"]
     options.append(dump(extras.driveline(uid)).strip()[1:-1])
+    options.append(dump(black.differential(uid)).strip()[1:-1])
     put(f"{uid}/scharf_options_{uid}.jbeam", "{\n" + ",\n".join(options) + "\n}\n")
 
     paints = info["paints"]
@@ -257,7 +275,8 @@ def main(src, dst):
                  "Years": {"min": 1982, "max": 1985}})
     info["paints"] = {"Rauchsilber": paints.pop("Default1"),
                       "Tannengrün": paint((0.012, 0.075, 0.035), 0.35, 0.35),
-                      "Elfenbein": paint((0.80, 0.73, 0.55), 0.0, 0.4), **paints}
+                      "Elfenbein": paint((0.80, 0.73, 0.55), 0.0, 0.4),
+                      "Nachtschwarz": paint((0.006, 0.006, 0.008), 0.2, 0.12), **paints}
     put("info.json", dump(info))
 
     cfg = json.loads((car / f"info_{uid}.json").read_text())
@@ -265,6 +284,7 @@ def main(src, dst):
                 "Description": "2.0 straight-six, 5-speed manual.", "Years": {"min": 1982, "max": 1985}})
     put(f"info_{uid}.json", dump(cfg))
     # Weight and 0-100 are estimates until measured in game.
+    base = dict(cfg)
     cfg = dict(cfg, **{"Configuration": "200B Automatic", "Transmission": "Automatic", "Value": 13900,
                        "Description": "2.0 straight-six, 4-speed automatic.", "0-100 km/h": 10.5,
                        "Top Speed": 55.6, "Weight": cfg["Weight"] + 15})
@@ -277,6 +297,20 @@ def main(src, dst):
     pc.pop("vars", None)
     put(f"{uid}_automatic.pc", dump(pc))
     put(f"{uid}_automatic.png", (car / f"{uid}.png").read_bytes())
+
+    cfg = dict(base, **{"Configuration": "200B Black Edition", "Value": 16400, "defaultPaintName1": "Nachtschwarz",
+                        "Description": "2.0 straight-six with 143 hp and 7,000 rpm, viscous limited-slip differential, 5-speed manual.",
+                        "Power": round(power[0]), "PowerPeakRPM": round(power[1]), "Torque": round(torque[0]), "TorquePeakRPM": round(torque[1]),
+                        "0-100 km/h": 9.0, "Top Speed": 58.9})
+    cfg["Weight/Power"] = round(cfg["Weight"] / cfg["Power"], 4)
+    put(f"info_{uid}_black.json", dump(cfg))
+    pc = json.loads((car / f"{uid}.pc").read_text())
+    pc["parts"].update({"Camso_Engine": f"Camso_Engine_black_{uid}", "Camso_differential_rear": f"Camso_differential_rear_viscous_{uid}",
+                        "scharf_look": f"scharf_look_black_{uid}", "Camso_wheels_front": f"Camso_wheels_front_black_{uid}",
+                        "Camso_wheels_rear": f"Camso_wheels_rear_black_{uid}"})
+    pc["paints"] = [info["paints"]["Nachtschwarz"]] * 3
+    put(f"{uid}_black.pc", dump(pc))
+    put(f"{uid}_black.png", black.picture(car / f"{uid}.png"))
 
     with zipfile.ZipFile(dst, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as z:
         for p in sorted(src.rglob("*")):

@@ -60,8 +60,8 @@ The `docs/` folder is authoritative. When something here and in `docs/` disagree
 ## Current state
 
 - **First build, 1982 200B:** engine G20R6-12N67-A done (124.4 hp, leaded 92 RON, 10.3:1), suspension, tyres (195/65 R15 95V), brakes (46.5 m, no ABS on base B), weight 1,260 kg, cost $5,362 / price $12,900. Drives very well in BeamNG.
-- **200B to-dos:** test drive of the patched BeamNG version (`tools/beamng/patch_200b.py`: lights, automatic, moving parts, warning lamps, optional parts, opening doors, bonnet and boot). Automation has no period-correct plate; the BeamNG version has a black-on-white one (KB UN 200). Interior settled: orange-brown velour with black-and-white inserts, burgundy wheel and console, no wood, driver airbag (standard on every B).
-- **200B Black Edition:** about 143 hp (`G20R6-14N70-A`, 7,000 rpm), viscous LSD, manual only; needs a Black Edition badge, visibly larger exhaust, smoked tail lights, glossier Nachtschwarz.
+- **200B to-dos:** test drive of the patched BeamNG version (`tools/beamng/patch_200b.py`: lights, automatic, moving parts, warning lamps, optional parts, opening doors, bonnet and boot, windows, headliner, and the Black Edition as its own car). Automation has no period-correct plate; the BeamNG version has a black-on-white one (KB UN 200). Interior settled: orange-brown velour with black-and-white inserts, burgundy wheel and console, no wood, driver airbag (standard on every B).
+- **200B Black Edition:** about 143 hp (`G20R6-14N70-A`, 7,000 rpm), viscous LSD, manual only; badge, twin exhaust, smoked tail lights and Nachtschwarz exist in the BeamNG version with an estimated engine; still to be built in Automation.
 - **Next build, 1982 270B:** G27R6-16N62-A (84 × 81.2 mm, ~165 hp, leaded 98 RON), standard ABS, house alloy wheels on 205/60 R15, gas mono-tube dampers, wood trim. See `builds/270B.md`.
 - Several older drafts exist (450B, Sperber B6 4.5 sedan, 205A Turbo, 205A Turbo Black Edition, a V12 B concept) and will be rebuilt to match the lore.
 

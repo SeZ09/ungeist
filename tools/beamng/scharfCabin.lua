@@ -19,7 +19,10 @@ local BULB_CHECK = 3                     -- seconds
 local switches = {ac = 0, rear = 0, seat = 0, rear_wiper = 0, front_wiper = 0,
                   window_fl = 0, window_fr = 0, window_rl = 0, window_rr = 0}
 local WINDOW = {window_fl = true, window_fr = true, window_rl = true, window_rr = true}
-local windowWay = {}
+local GLASS_TIME = {fl = 3.5, fr = 3.5, rl = 2.2, rr = 2.2}   -- seconds from shut to open
+local glass, glassWay = {fl = 0, fr = 0, rl = 0, rr = 0}, {}  -- 0 shut, 1 open; and which way it is moving
+local lastWay = {}
+local dome, bootLight = 0, 0
 local KNOB_STEP = {temperature = {0, 40, 80, -80, -40}, fan = {0, 45, 90, -90, -45}, volume = {0, -60}}
 local knobStep = {temperature = 1, fan = 1, volume = 1}
 local moving = {}                        -- where every switch and knob stands right now
@@ -85,6 +88,23 @@ local function moveSwitches(dt, e, on)
   end
 end
 
+local function moveGlass(dt, e)
+  for d, way in pairs(glassWay) do
+    glass[d] = math.max(0, math.min(1, glass[d] + way * dt / GLASS_TIME[d]))
+    if glass[d] == 0 or glass[d] == 1 then glassWay[d] = nil end
+  end
+  for d, at in pairs(glass) do e["scharf_glass_" .. d] = at end
+end
+
+-- The courtesy light follows the doors, the boot has its own.
+local function courtesy(dt, e)
+  local open = false
+  for d in pairs(glass) do open = open or (e["scharf_open_door_" .. d] or 0) > 0.03 end
+  dome = approach(dome, open and 1 or 0, dt * (open and 5 or 1.2))
+  bootLight = approach(bootLight, (e.scharf_open_boot or 0) > 0.05 and 1 or 0, dt * 6)
+  e.scharf_dome, e.scharf_boot_light = dome, bootLight
+end
+
 local function warnings(dt, e, level, coolant)
   local on = level >= 2
   if on then checkTime = math.max(checkTime - dt, 0) else checkTime = BULB_CHECK end
@@ -120,6 +140,8 @@ local function updateGFX(dt)
   local level = e.ignitionLevel or 0
   warnings(dt, e, level, coolant)
   moveSwitches(dt, e, level >= 2)
+  moveGlass(dt, e)
+  courtesy(dt, e)
   if level < 1 then coolant = 50 end
   temp = approach(temp, math.max(50, math.min(130, coolant or 50)), dt * 40)
   e.scharf_temp = temp
@@ -142,11 +164,29 @@ local function press(name)
   if switches[name] then switches[name] = 1 - switches[name] end
 end
 
--- Pressed at the front and at the back in turn, and springs back.
+-- One press runs the window all the way, the next one stops it or sends it back. The switch springs back.
 local function window(name, down)
   if not WINDOW[name] then return end
-  if down then windowWay[name] = -(windowWay[name] or -1) end
-  switches[name] = down and windowWay[name] or 0
+  local d = name:sub(-2)
+  if down then
+    if glassWay[d] then
+      glassWay[d] = nil
+    else
+      lastWay[d] = glass[d] == 0 and 1 or glass[d] == 1 and -1 or -(lastWay[d] or -1)
+      glassWay[d] = lastWay[d]
+    end
+  end
+  switches[name] = down and (lastWay[d] or 1) or 0
+end
+
+-- All shut if any is open, otherwise all open.
+local function allWindows()
+  local open = false
+  for d, at in pairs(glass) do open = open or at > 0 and glassWay[d] ~= -1 end
+  for d in pairs(glass) do
+    lastWay[d] = open and -1 or 1
+    glassWay[d] = lastWay[d]
+  end
 end
 
 local function turnKnob(name)
@@ -159,6 +199,7 @@ local function reset()
   for name in pairs(switches) do switches[name] = 0 end
   for name in pairs(knobStep) do knobStep[name] = 1 end
   moving, checkTime, radio, climate = {}, BULB_CHECK, 0, 0
+  glass, glassWay, lastWay, dome, bootLight = {fl = 0, fr = 0, rl = 0, rr = 0}, {}, {}, 0, 0
   updateGFX(0)
 end
 
@@ -175,6 +216,7 @@ M.updateGFX = updateGFX
 M.cycleWipers = cycleWipers
 M.press = press
 M.window = window
+M.allWindows = allWindows
 M.turnKnob = turnKnob
 
 return M
