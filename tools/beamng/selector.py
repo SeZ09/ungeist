@@ -127,8 +127,9 @@ def write_dae(meshes, materials):
             by_mat.setdefault(full(m), []).extend(t)
         verts = [v for vs in by_mat.values() for v in vs]
         out.append(f'<geometry id="{name}-lib" name="{name}Mesh"><mesh>')
-        for src, k, axes in (("POSITION", 0, "XYZ"), ("Normal0", 1, "XYZ"), ("UV0", 2, "ST")):
-            vals = " ".join(f"{c:.5g}" for v in verts for c in v[k])
+        for src, k, axes in (("POSITION", 0, "XYZ"), ("Normal0", 1, "XYZ"), ("UV0", 2, "ST"), ("UV1", 3, "ST")):
+            pick = (lambda v: v[k]) if k < 2 else (lambda v: v[2][:2]) if k == 2 else (lambda v: v[2][2:] or (0, 0))
+            vals = " ".join(f"{c:.5g}" for v in verts for c in pick(v))
             params = "".join(f'<param name="{a}" type="float"/>' for a in axes)
             out.append(f'<source id="{name}-{src}"><float_array id="{name}-{src}-array" count="{len(verts) * len(axes)}">'
                        f'{vals}</float_array><technique_common><accessor source="#{name}-{src}-array" count="{len(verts)}" '
@@ -136,12 +137,13 @@ def write_dae(meshes, materials):
         out.append(f'<vertices id="{name}-VERTEX"><input semantic="POSITION" source="#{name}-POSITION"/></vertices>')
         i = 0
         for m, vs in by_mat.items():
-            p = " ".join(f"{k} {k} {k}" for k in range(i, i + len(vs)))
+            p = " ".join(f"{k} {k} {k} {k}" for k in range(i, i + len(vs)))
             i += len(vs)
             out.append(f'<triangles count="{len(vs) // 3}" material="{m}">'
                        f'<input semantic="VERTEX" offset="0" source="#{name}-VERTEX"/>'
                        f'<input semantic="NORMAL" offset="1" source="#{name}-Normal0"/>'
-                       f'<input semantic="TEXCOORD" offset="2" set="0" source="#{name}-UV0"/><p>{p}</p></triangles>')
+                       f'<input semantic="TEXCOORD" offset="2" set="0" source="#{name}-UV0"/>'
+                       f'<input semantic="TEXCOORD" offset="3" set="0" source="#{name}-UV1"/><p>{p}</p></triangles>')
         out.append("</mesh></geometry>")
         binds = "".join(f'<instance_material symbol="{m}" target="#{m}"/>' for m in by_mat)
         nodes.append(f'<node name="{name}" id="{name}" sid="{name}"><matrix sid="matrix">1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 1</matrix>'

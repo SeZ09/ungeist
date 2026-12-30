@@ -15,7 +15,7 @@
 
 ## In progress
 
-**Scharf 200B**: see the [build log](builds/200B.md). The automatic exists in the patched BeamNG version and awaits its test drive.
+**Scharf 200B**: see the [build log](builds/200B.md). The patched BeamNG version (automatic, moving parts, opening panels) awaits its test drive.
 
 **Scharf 270B**: see the [build log](builds/270B.md).
 

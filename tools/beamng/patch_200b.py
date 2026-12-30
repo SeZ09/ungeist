@@ -203,18 +203,20 @@ def main(src, dst):
     old_materials = (car / f"{uid}.materials.json").read_text()
     materials = json.loads(patch_materials(old_materials, log))
     glow = lighting.Glow(uid, materials)
-    body, meshes, props, manual, auto, main_file, count = cabin.build(
+    body, meshes, props, manual, auto, main_file, count, panel_table = cabin.build(
         uid, (car / uid / f"{uid}_bodymesh.dae").read_text(), main_file, glow)
     at = main_file.index("\n", main_file.index('"glowMap"')) + 1
     main_file = (main_file[:at] + "".join(f"\t\t\t{json.dumps(k)}:{json.dumps(v)},\n" for k, v in glow.rows.items())
                  + main_file[at:])
     log.append(f"moving parts: {count}")
-    main_file, n = re.subn(r'(\["cefaero"\])', r'\1,\n\t        ["scharfCabin"]', main_file)
+    main_file, n = re.subn(r'(\["cefaero"\])', r'\1,\n\t        ["scharfCabin"],\n\t        ["scharfPanels"]', main_file)
     need(n == 1, "controller list")
     put(f"{uid}/{uid}_main.jbeam", main_file)
     put(f"{uid}/{uid}_bodymesh.dae", body)
     put("lua/controller/scharfCabin.lua", (Path(__file__).parent / "scharfCabin.lua").read_text())
-    put("input_actions_scharf.json", dump({"scharf_wipers": {
+    put("lua/controller/scharfPanels.lua",
+        (Path(__file__).parent / "scharfPanels.lua").read_text().replace("--PANELS--\n", panel_table))
+    put("input_actions_scharf.json", dump(cabin.panel_actions() | {"scharf_wipers": {
         "order": 1, "title": "Windscreen wiper", "desc": "Off, slow, fast",
         "onDown": "controller.getControllerSafe('scharfCabin').cycleWipers()"}}))
     put("scharf.interaction.json", dump(cabin.interactions()))

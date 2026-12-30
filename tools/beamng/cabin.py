@@ -10,6 +10,7 @@ import math
 import re
 
 import lighting
+import panels
 import selector
 from vectors import cross, dot, turned, unit
 
@@ -51,8 +52,6 @@ TRIM = {
     "bumper_strip_r": ((71.0, 183.5, 21.5), (86.5, 212.2, 38.0)),
     "bumper_strip_l": ((-86.5, 183.5, 21.5), (-71.0, 212.2, 38.0)),
     "spoiler":        ((-62.8, 208.3, 8.8), (62.8, 223.6, 19.2)),
-    "side_r":         ((82.8, -107.0, 30.0), (88.2, 117.0, 35.5)),
-    "side_l":         ((-88.2, -107.0, 30.0), (-82.8, 117.0, 35.5)),
 }
 
 CLOCK_BOX = ((-0.2, 63.6, 64.9), (3.0, 64.7, 66.9))
@@ -89,6 +88,7 @@ class Body:
         self.end = dae.index("</geometry>", self.start)
         self.geo = dae[self.start:self.end]
         self.pos, self.nor, self.uv = (self._floats(*a) for a in (("POSITION", 3), ("Normal0", 3), ("UV0", 2)))
+        self.uv1 = self._floats("UV1", 2)
         self.rows = []                                      # (block, material, indices as text)
         self.pattern = re.compile(r'<triangles count="(\d+)" material="([^"]+)">(.*?)<p>([^<]*)</p>\s*</triangles>\s*', re.S)
         for b, m in enumerate(self.pattern.finditer(self.geo)):
@@ -146,7 +146,7 @@ class Body:
         return [r for p in parts if p is not housing for r in p]
 
     def copy(self, rows):
-        return [(self.tags.get(r, self.rows[r][1]), [(self.pos[int(i[k])], self.nor[int(i[k + 1])], self.uv[int(i[k + 2])])
+        return [(self.tags.get(r, self.rows[r][1]), [(self.pos[int(i[k])], self.nor[int(i[k + 1])], self.uv[int(i[k + 2])] + self.uv1[int(i[k + 3])])
                                                      for k in (0, 4, 8)]) for r in rows for i in (self.rows[r][2],)]
 
     def take(self, rows):
@@ -317,12 +317,14 @@ def build(uid, dae, main, glow):
         tris[n] = body.take([r for p in body.pieces if len(p) > 100 and body.inside(p, lo, hi)
                              for r in p if "black_smooth" not in body.rows[r][1]])
     trim = {n: body.part(*box) for n, box in TRIM.items()}
-    count = {n: len(t) for n, t in (tris | trim).items()}
+    opening, fixed, side = panels.cut(body, *panel_materials(uid, glow))
+    trim |= side
+    count = {n: len(t) for n, t in (tris | trim | opening).items()}
     expected = {"clutch": 1764, "brake": 1952, "throttle": 2072, "handbrake": 644, "turn": 1148, "wash": 535,
                 "key": 3848, "temp": 46, "fuel": 46, "stick": 1434,
                 "clock_h": 552, "clock_m": 564, "clock_s": 564, "temperature": 240, "fan": 240, "volume": 229,
                 "hazard": 510, "ac": 946, "rear": 834, "seat": 1158, "front_wiper": 814, "rear_wiper": 860, **dict.fromkeys(WINDOWS, 1430),
-                "bumper_strip": 1880, "bumper_strip_l": 1880, "bumper_strip_r": 1880, "spoiler": 3550, "side_r": 1880, "side_l": 1880}
+                "bumper_strip": 1880, "bumper_strip_l": 1880, "bumper_strip_r": 1880, "spoiler": 3550}
     for n, want in expected.items():
         if not want * 0.7 < count[n] < want * 1.3:
             raise SystemExit(f"patch failed: {n} has {count[n]} triangles, expected about {want}")
@@ -381,16 +383,22 @@ def build(uid, dae, main, glow):
     flex = {f"{uid}_cabin_glow": lighting.displays(glow) + lighting.rear_heater(body, glow)}
     main = hang(main, frames.values(), props)
     main = clickable(uid, main, frames)
-    main = breakaway(uid, main, trim, world)
-    mesh |= flex | {f"{uid}_trim_{n}": t for n, t in trim.items()}
+    main, hinged, lua = panels.structure(uid, main, opening, world, insert_structure, anchors, body_nodes)
+    for fixture, n in (("EFT_AERIAL0", "bonnet"), ("EFT_MIRROR1", "door_fr"), ("EFT_MIRROR2", "door_fl")):
+        main = panels.rehang(main, fixture, hinged[n])
+    main = breakaway(uid, main, trim, world, {f"side_{d}": hinged[f"door_{d}"].nodes for d in panels.DOORS})
+    main = handles(uid, main, hinged)
+    flex[f"{uid}_openings"] = fixed
+    mesh |= flex | {f"{uid}_{n}": t for n, t in opening.items()} | {f"{uid}_trim_{n}": t for n, t in trim.items()}
     row = re.search(r'^(\s*)\["\w*_body0", \["CarBody"\], \[\], (\{"pos".*?\}\})\],$', main, re.M)
     rows = [f'["{n}", ["CarBody"], [], {row[2]}],' for n in flex]
+    rows += [f'["{uid}_{n}", ["scharf_{n}"], [], {row[2]}],' for n in opening]
     rows += [f'["{uid}_trim_{n}", ["scharf_trim_{n}"], [], {row[2]}],' for n in trim]
     main = main[:row.end()] + "".join(f"{row[1]}{r}" for r in rows) + main[row.end():]
     fresh = [m for m in glow.names() if m not in rename.values()]
     mesh = {n: [(rename.get(m, m), t) for m, t in g] for n, g in mesh.items()}
     count["lamps"] = lamps
-    return body.write(rename, fresh), mesh, props, manual, auto, main, count
+    return body.write(rename, fresh), mesh, props, manual, auto, main, count, lua
 
 
 def clickable(uid, main, frames):
@@ -408,6 +416,42 @@ def clickable(uid, main, frames):
     return main.replace('"electrics"', out + '"electrics"', 1)
 
 
+def handles(uid, main, hinged):
+    """Doors, bonnet and boot open where their handle, badge or lock is; the doors from inside too."""
+    zero = {"x": 0, "y": 0, "z": 0}
+    rows, links = [], []
+    for n, h in hinged.items():
+        others = h.hinges
+        for i, node in enumerate([h.handle] + ([h.handle + "i"] if n.startswith("door") else [])):
+            rows.append([f"scharf_{n}_{i}", node, *others, "sphere", 0.05 if i else 0.07, zero, zero, zero, zero, {"mesh": f"{uid}_{n}"}])
+            links.append([f"scharf_{n}_{i}", "action0", f"scharf_{n}"])
+    for section, new in (("triggers2", rows), ("triggerEventLinks2", links)):
+        at = main.index("\n", main.index("[", main.index(f'"{section}": [') + len(section) + 5)) + 1
+        main = main[:at] + "".join(f"\t\t\t{json.dumps(r)},\n" for r in new) + main[at:]
+    return main
+
+
+def panel_materials(uid, glow):
+    """Plain body paint, black plastic, boot carpet and the washer bottle."""
+    def body(short, wanted):
+        return next(m for m, v in sorted(glow.old.items()) if re.fullmatch(rf"material_\d+_{short}_{uid}", m)
+                    and "opacityMap" not in v["Stages"][0] and wanted in v["Stages"][0])
+    return (body("m_carpaint", "instanceDiffuse"), body("mp_plastic_inst", "diffuseColor"),
+            glow.plain("carpet", diffuseColor=[0.035, 0.034, 0.033, 1], roughnessFactor=0.95),
+            glow.plain("bottle", diffuseColor=[0.62, 0.62, 0.55, 1], roughnessFactor=0.5))
+
+
+PANEL_TITLES = {"door_fl": "Door, front left", "door_fr": "Door, front right", "door_rl": "Door, rear left",
+                "door_rr": "Door, rear right", "bonnet": "Bonnet", "boot": "Boot"}
+
+
+def panel_actions():
+    call = lambda f, a="": f"controller.getControllerSafe('scharfPanels').{f}({a})"
+    acts = {f"scharf_{n}": (t, call("toggle", f"'{n}'")) for n, t in PANEL_TITLES.items()}
+    acts["scharf_all_panels"] = ("Doors, bonnet and boot together", call("toggleAll"))
+    return {n: {"order": 50 + i, "title": t, "desc": "Open or close", "onDown": do} for i, (n, (t, do)) in enumerate(acts.items())}
+
+
 def interactions():
     """What the clicks do, in the form of BeamNG's interaction maps."""
     call = lambda f, *a: f"controller.getControllerSafe('scharfCabin').{f}({', '.join(a)})"
@@ -423,11 +467,11 @@ def interactions():
         title = f"Window switch {n[-2:].upper()}"
         out[f"scharf_{n}"] = {"order": 30 + i, "title": title, "desc": title,
                               "onDown": call("window", f"'{n}'", "true"), "onUp": call("window", f"'{n}'", "false")}
-    return {"fileversion": 2, "actions": out}
+    return {"fileversion": 2, "actions": out | panel_actions()}
 
 
-def breakaway(uid, main, trim, world):
-    """Eight nodes around each piece, tied to the body with beams that all let go together."""
+def breakaway(uid, main, trim, world, hosts):
+    """Eight nodes around each piece, tied to the body or a door with beams that all let go together."""
     shell = body_nodes(main)
     nodes, beams = [], []
     for n, tris in trim.items():
@@ -441,7 +485,7 @@ def breakaway(uid, main, trim, world):
         beams += ['\t\t\t{"beamStrength":"FLT_MAX"}, {"beamDeform":10000}, {"breakGroup":""}, {"breakGroupType":0}, {"beamSpring":20000,"beamDamp":20},']
         beams += [f'\t\t\t["{a}", "{b}", {{  }}],' for i, a in enumerate(names) for b in names[i + 1:]]
         beams += [f'\t\t\t{{"beamStrength":4500}}, {{"beamDeform":1000}}, {{"breakGroup":"{group}_bg"}}, {{"beamSpring":60000,"beamDamp":20}},']
-        beams += [f'\t\t\t["{k}", "{s}", {{  }}],' for k, p in corner.items() for s in anchors(p, shell)[:4]]
+        beams += [f'\t\t\t["{k}", "{s}", {{  }}],' for k, p in corner.items() for s in anchors(p, hosts.get(n, shell))[:4]]
     return insert_structure(main, ['\t\t\t{"selfCollision":false}, {"nodeWeight":0.15},', *nodes, '\t\t\t{"group":""},'],
                             [*beams, '\t\t\t{"breakGroup":""},'])
 
