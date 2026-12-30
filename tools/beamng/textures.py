@@ -1,68 +1,164 @@
-"""Small drawn textures: carpet, bonnet quilt, radiator, headliner and a cracked windscreen. Needs numpy and Pillow."""
+"""Every drawn surface: grained plastic, leather, velour, seat cloth, carpet, belts, headliner, insulation, radiator,
+headlamp glass and a cracked windscreen. Needs numpy and Pillow. All of them repeat without a seam.
+"""
 import math
 import random
+from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 import plate
 
-N = 512
-
 
 def relief(height, strength):
-    """Normal map of a height map that repeats at its edges."""
-    gx, gy = (np.roll(height, -1, a) - np.roll(height, 1, a) for a in (1, 0))
+    """Normal map of a height map that repeats at its edges. strength: rise per texel for a height of one"""
+    gx, gy = ((np.roll(height, -1, a) - np.roll(height, 1, a)) / 2 for a in (1, 0))
     n = np.dstack([-gx * strength, -gy * strength, np.ones_like(gx)])
     n /= np.linalg.norm(n, axis=2, keepdims=True)
     return Image.fromarray(((n + 1) * 127.5).astype(np.uint8))
 
 
-def noise(seed, blur):
-    """Repeating noise between 0 and 1."""
-    a = np.random.default_rng(seed).random((N, N))
-    f = np.fft.rfft2(a) * np.exp(-(np.fft.fftfreq(N)[:, None] ** 2 + np.fft.rfftfreq(N)[None] ** 2) * (2 * math.pi * blur) ** 2 / 2)
+def noise(size, seed, blur, across=None):
+    """Repeating noise between 0 and 1; blur in texels, `across` if it differs sideways."""
+    a = np.random.default_rng(seed).random((size, size)).astype(np.float32)
+    fy, fx = np.fft.fftfreq(size)[:, None], np.fft.rfftfreq(size)[None]
+    f = np.fft.rfft2(a) * np.exp(-((fy * blur) ** 2 + (fx * (across or blur)) ** 2) * (2 * math.pi) ** 2 / 2)
     f[0, 0] = 0
-    a = np.fft.irfft2(f, (N, N))
+    a = np.fft.irfft2(f, (size, size))
     return np.clip(0.5 + a / a.std() / 6, 0, 1)
+
+
+def cells(size, count, seed, loose=0.85):
+    """Pebbles as in leather grain: 0 in the creases, up to 1 in the middle of a cell. count: cells along one edge"""
+    rng = np.random.default_rng(seed)
+    px, py = (rng.random((count, count)) * loose + (1 - loose) / 2 for _ in range(2))
+    y, x = (np.mgrid[0:size, 0:size].astype(np.float32) + 0.5) * count / size
+    ix, iy = x.astype(int), y.astype(int)
+    first, second = np.full((size, size), 9, np.float32), np.full((size, size), 9, np.float32)
+    for dy in (-1, 0, 1):
+        for dx in (-1, 0, 1):
+            cx, cy = (ix + dx) % count, (iy + dy) % count
+            d = np.hypot(ix + dx + px[cy, cx] - x, iy + dy + py[cy, cx] - y).astype(np.float32)
+            second = np.where(d < first, first, np.minimum(second, d))
+            first = np.minimum(first, d)
+    t = np.clip((second - first) / 0.42, 0, 1)
+    return t * t * (3 - 2 * t)
 
 
 def grey(a):
     return Image.fromarray(np.repeat((np.clip(a, 0, 1) * 255).astype(np.uint8)[..., None], 3, 2))
 
 
+def toned(a, mean):
+    """Same average brightness as the export's own map, so the colours stay as they were."""
+    return a * (mean / (a ** 2.2).mean()) ** (1 / 2.2)
+
+
+def grain():
+    """Moulded plastic: small, flat pebbles. 12 cm."""
+    n = 2048
+    h = 0.75 * cells(n, 92, 11) + 0.25 * cells(n, 41, 12) + 0.10 * noise(n, 13, 1.2)
+    return None, relief(h, 2.6)
+
+
+def leather():
+    """Uneven pebbles, stretch marks and pores. 24 cm."""
+    n = 2048
+    h = 0.62 * cells(n, 150, 21, 0.95) + 0.38 * cells(n, 70, 22, 0.95)
+    h = h * (0.55 + 0.45 * noise(n, 23, 60)) + 0.12 * noise(n, 24, 1.5)
+    tone = 0.70 + 0.16 * h + 0.14 * noise(n, 25, 90)
+    return grey(toned(tone, 0.150)), relief(h, 3.2)
+
+
+def velour():
+    """A short pile that lies differently from place to place. 25 cm."""
+    n = 2048
+    pile = 0.55 * noise(n, 31, 2.6, 0.9) + 0.45 * noise(n, 32, 1.0)
+    brushed = 0.6 * noise(n, 33, 70, 110) + 0.4 * noise(n, 34, 24, 34)
+    weave = 0.5 + 0.5 * np.sin(np.mgrid[0:n, 0:n][1] * 2 * math.pi * 160 / n)
+    h = 0.85 * pile + 0.15 * weave
+    return grey(toned(0.60 + 0.28 * h + 0.12 * brushed, 0.62)), relief(h + 0.8 * noise(n, 33, 70, 110), 2.4)
+
+
+def pepita():
+    """Black and white houndstooth, woven thread by thread as a 2/2 twill of four dark and four light. 25 cm."""
+    n, threads = 2048, 256
+    s = n // threads
+    y, x = np.mgrid[0:n, 0:n]
+    tx, ty = x // s, y // s
+    over = (tx + ty) % 4 < 2                                 # the warp lies on top
+    light = np.where(over, (tx // 4) % 2, (ty // 4) % 2).astype(np.float32)
+    along, side = np.where(over, y, x), np.where(over, x, y)
+    round_ = np.sin(math.pi * ((side % s) + 0.5) / s) ** 0.6
+    # Every float is two threads long and dips under at its ends.
+    start = np.where(over, (ty + tx) % 4, (tx + ty + 2) % 4)
+    arch = np.sin(math.pi * np.clip((start * s + along % s + 0.5) / (2 * s), 0, 1)) ** 0.5
+    h = round_ * (0.45 + 0.55 * arch)
+    fibre = noise(n, 41, 0.8)
+    tone = (0.05 + 0.66 * light) * (0.55 + 0.45 * h) * (0.86 + 0.28 * fibre) * (0.94 + 0.12 * noise(n, 42, 90))
+    return grey(tone), relief(h + 0.25 * fibre, 2.0)
+
+
 def carpet():
-    h = 0.6 * noise(1, 1.2) + 0.4 * noise(2, 12)
-    return grey(0.45 + 0.55 * h), relief(h, 5)
+    """Loop pile. 12 cm."""
+    n = 1024
+    h = 0.75 * cells(n, 78, 51, 0.7) + 0.35 * noise(n, 52, 1.2)
+    return grey(0.40 + 0.42 * h + 0.18 * noise(n, 53, 50)), relief(h, 4.5)
+
+
+def belt():
+    """Webbing: narrow ribs with a fine cross weave. 12 cm."""
+    n = 1024
+    y, x = np.mgrid[0:n, 0:n] / n
+    rib, thread = (x * 60) % 1, (y * 120 + ((x * 60).astype(int) % 2) * 0.5) % 1
+    h = np.sin(math.pi * rib) ** 0.5 * (0.6 + 0.4 * np.sin(math.pi * thread) ** 0.7)
+    return grey(0.55 + 0.45 * h), relief(h, 3.0)
 
 
 def headliner():
-    y, x = np.mgrid[0:N, 0:N] * 2 * math.pi / N
-    h = 0.35 * (0.5 + 0.5 * np.sin(48 * x) * np.sin(48 * y)) + 0.65 * noise(3, 1.5)
-    return grey(0.86 + 0.14 * h), relief(h, 1.6)
+    """Knitted lining. 14 cm."""
+    n = 1024
+    y, x = np.mgrid[0:n, 0:n] * 2 * math.pi / n
+    knit = 0.5 + 0.5 * np.sin(70 * x + 1.1 * np.sin(140 * y)) * np.sin(70 * y)
+    h = 0.6 * knit + 0.4 * noise(n, 3, 1.5)
+    return grey(0.82 + 0.12 * h + 0.06 * noise(n, 4, 60)), relief(h, 1.8)
 
 
 def quilt():
     """Insulation mat with stitched squares."""
-    y, x = np.mgrid[0:N, 0:N] / N * 4
-    h = (np.abs(np.sin(math.pi * x)) * np.abs(np.sin(math.pi * y))) ** 0.35 + 0.05 * noise(4, 1.5)
-    return grey(0.55 + 0.45 * h), relief(h, 9)
+    n = 1024
+    y, x = np.mgrid[0:n, 0:n] / n * 4
+    h = (np.abs(np.sin(math.pi * x)) * np.abs(np.sin(math.pi * y))) ** 0.35
+    return grey(0.5 + 0.4 * h + 0.1 * noise(n, 5, 1)), relief(60 * h + 2.2 * noise(n, 4, 1.5), 0.6)
 
 
 def fins():
     """Radiator core: tubes with fins between them."""
-    y, x = np.mgrid[0:N, 0:N] / N
+    n = 1024
+    y, x = np.mgrid[0:n, 0:n] / n
     tube = np.abs((x * 16) % 1 - 0.5) < 0.14
     h = np.where(tube, 1.0, 0.45 + 0.35 * np.abs(((y * 64 + (x * 16) % 1) % 1) - 0.5))
-    return grey(h * 0.9), relief(h, 3)
+    return grey(h * 0.9), relief(h, 6)
+
+
+def flutes():
+    """Headlamp glass: upright ribs that spread the beam, in two rows of different width. 2.1 cm."""
+    n = 512
+    y, x = np.mgrid[0:n, 0:n] / n
+    row = np.where(y < 0.5, (x * 3) % 1, (x * 3 + 0.5) % 1)
+    h = np.sqrt(np.clip(1 - (2 * row - 1) ** 2, 0, 1)) * 40
+    edge = np.minimum(np.abs(y - 0.5), np.minimum(y, 1 - y)) * n
+    return None, relief(h * np.clip(edge / 9, 0, 1) ** 0.5, 0.55)
 
 
 def cracks():
     """How opaque a cracked, still standing windscreen is."""
-    rng, im = random.Random(7), Image.new("L", (N * 2, N * 2), 26)
+    n = 1024
+    rng, im = random.Random(7), Image.new("L", (n * 2, n * 2), 26)
     d = ImageDraw.Draw(im)
-    for cx, cy, size in ((620, 560, 1.0), (260, 330, 0.55)):
-        rays = sorted(rng.uniform(0, 2 * math.pi) for _ in range(int(26 * size) + 6))
+    for cx, cy, size in ((1240, 1120, 2.0), (520, 660, 1.1)):
+        rays = sorted(rng.uniform(0, 2 * math.pi) for _ in range(int(13 * size) + 6))
         rings = [r * size for r in (26, 60, 105, 170, 260, 390, 560)]
         path = {}
         for k, a in enumerate(rays):
@@ -70,23 +166,32 @@ def cracks():
             for r in rings + [900 * size]:
                 a += rng.uniform(-0.05, 0.05)
                 q = (cx + r * math.cos(a), cy + r * math.sin(a))
-                d.line([p, q], fill=rng.randint(150, 235), width=3 if r < 200 else 2)
+                d.line([p, q], fill=rng.randint(150, 235), width=5 if r < 400 else 3)
                 path[k].append(q)
                 p = q
         for i in range(len(rings)):
             for k in range(len(rays)):
                 if rng.random() < 0.85 - i * 0.1:
-                    d.line([path[k][i], path[(k + 1) % len(rays)][i]], fill=rng.randint(110, 200), width=2)
+                    d.line([path[k][i], path[(k + 1) % len(rays)][i]], fill=rng.randint(110, 200), width=3)
         d.ellipse([cx - 20 * size, cy - 20 * size, cx + 20 * size, cy + 20 * size], fill=240)
-    return im.filter(ImageFilter.GaussianBlur(0.8)).resize((N, N), Image.LANCZOS)
+    return im.filter(ImageFilter.GaussianBlur(0.8)).resize((n, n), Image.LANCZOS)
+
+
+DRAWN = {f.__name__: f for f in (grain, leather, velour, pepita, carpet, belt, headliner, quilt, fins, flutes)}
+
+
+def made(name):
+    if name == "cracks":
+        return {"scharf_cracks_o.dds": plate.dds(cracks().convert("RGB"), "DXT1", b"DXT1", 11)}
+    colour, normal = DRAWN[name]()
+    out = {f"scharf_{name}_n.dds": plate.dds(normal, "BC5", b"ATI2", int(math.log2(normal.width)) + 1)}
+    if colour:
+        out[f"scharf_{name}_d.dds"] = plate.dds(colour, "DXT1", b"DXT1", int(math.log2(colour.width)) + 1)
+    return out
 
 
 def files():
     """{file name: data}"""
-    out = {}
-    for name, draw in (("carpet", carpet), ("headliner", headliner), ("quilt", quilt), ("fins", fins)):
-        colour, normal = draw()
-        out[f"scharf_{name}_d.dds"] = plate.dds(colour, "DXT1", b"DXT1")
-        out[f"scharf_{name}_n.dds"] = plate.dds(normal, "BC5", b"ATI2")
-    out["scharf_cracks_o.dds"] = plate.dds(cracks().convert("RGB"), "DXT1", b"DXT1")
-    return out
+    with ProcessPoolExecutor() as pool:
+        return {k: v for part in pool.map(made, [*DRAWN, "cracks"]) for k, v in part.items()}
+

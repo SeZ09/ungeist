@@ -17,25 +17,10 @@ FILAMENTS = [("lowbeam_filament", "lowbeam", 10), ("highbeam_filament", "highbea
              ("reverselight_filament", "reverse", 10), ("signal_L_filament", "signal_L", 15),
              ("signal_R_filament", "signal_R", 15), ("hazard_filament", "hazard", 15)]
 BEAMS = {"lowbeam": "lowbeam", "highbeam": "highbeam", "lowhighbeam": "taillight", "brake": "brakelight",
-         "reverse": "reverselight", "signal_L": "signal_L", "signal_R": "signal_R"}
+         "reverse": "reverselight", "rearfog": "rearfog", "signal_L": "signal_L", "signal_R": "signal_R"}
 
 # Everything that is printed or painted in the cabin and should glow with the lights on.
 LIT = ("0red2", "m_paintedsteel_white", "master_whitemat", "mi_plastic_matte_white", "m_castalloy_custompaint")
-
-# name: (box low, box high, colour)
-WARNINGS = {
-    "high":    ((-48.9, 68.6, 74.0), (-46.4, 69.6, 75.6), BLUE),
-    "low":     ((-48.9, 67.7, 72.2), (-46.4, 68.6, 73.8), GREEN),
-    "bulb":    ((-48.9, 66.7, 70.0), (-46.2, 67.6, 71.9), AMBER),
-    "temp":    ((-16.6, 69.5, 75.8), (-14.6, 70.2, 77.0), RED),
-    "oil":     ((-16.6, 68.8, 74.3), (-14.6, 69.4, 75.2), RED),
-    "stop":    ((-16.6, 67.9, 72.5), (-14.6, 68.4, 73.4), RED),
-    "brake":   ((-16.6, 67.0, 70.7), (-14.6, 67.5, 71.6), RED),
-    "battery": ((-16.6, 66.2, 69.2), (-14.6, 66.7, 70.1), RED),
-    "left":    ((-40.2, 70.0, 76.6), (-37.0, 70.9, 78.1), GREEN),
-    "right":   ((-26.1, 70.0, 76.6), (-22.9, 70.9, 78.1), GREEN),
-}
-STRIPS = (((-49.5, 65.5, 67.0), (-46.0, 71.5, 79.0)), ((-17.2, 65.5, 67.0), (-13.0, 71.5, 79.0)))
 
 SEGMENTS = {"0": "abcdef", "1": "bc", "2": "abged", "4": "fgbc", "8": "abcdefg", "9": "abcdfg", "F": "aefg", "C": "adef"}
 SEGMENT = {"a": ((0, 1), (0.5, 1)), "b": ((0.5, 1), (0.5, 0.5)), "c": ((0.5, 0.5), (0.5, 0)), "d": ((0, 0), (0.5, 0)),
@@ -58,7 +43,7 @@ def fade(text, uid):
         elif old == {"lowbeam", "highbeam"}:
             fn = {"lowbeam": 1, "highbeam": 1}
         elif old == {"lowhighbeam", "brake"}:
-            fn, on = {"taillight": 0.28, "brakelight": 1}, intense
+            fn, on = {"taillight": 0.28, "brakelight": 1, "rearfog": 0.9}, intense
         else:
             fn = {BEAMS.get(o, o): 1 for o in old}
         fn = ",".join(f'"{f}_filament":{v}' for f, v in fn.items())
@@ -115,23 +100,12 @@ class Glow:
 
 
 def dashboard(body, glow):
-    """Give every warning lamp its own material, and let the lettering light up. Returns the renamed materials."""
-    dark = {"diffuseColor": [0.03, 0.03, 0.032, 1]}
-    count = {}
-    for lamp, (lo, hi, colour) in WARNINGS.items():
-        turn = lamp in ("left", "right")
-        rows = body.select(lo, hi, "m_carpaint" if turn else "m_paintedsteel_white")
-        count[lamp] = len(rows)
-        look = {"diffuseColor": [0.02, 0.05, 0.025, 1]} if turn else {"diffuseColor": [0.10, 0.10, 0.10, 1]}
-        body.tag(rows, glow.add(f"lamp_{lamp}", None, {f"scharf_lamp_{lamp}": 1}, colour, **look))
-    lens = glow.plain("lens", roughnessFactor=0.15, **dark)
-    strips = [r for box in STRIPS for r in body.select(*box, "m_carpaint")]
-    body.tag(strips, lens)
-    body.tag(body.select((-10, 50, 50), (12, 65, 65), "old_screen"), glow.plain("screen", roughnessFactor=0.1, **dark))
-    count["strips"] = len(strips)
-    if min(count.values()) < 2:
-        raise SystemExit(f"patch failed: warning lamps {count}")
-    return {glow.full[short]: glow.add(f"lit_{short}", short, {"taillight_filament": 1}, ORANGE) for short in LIT}, count
+    """Let the lettering light up. Returns the renamed materials."""
+    rows = body.select((-10, 50, 50), (12, 65, 65), "old_screen")
+    body.tag(rows, glow.plain("screen", roughnessFactor=0.1, diffuseColor=[0.03, 0.03, 0.032, 1]))
+    if len(rows) < 10:
+        raise SystemExit(f"patch failed: screens {len(rows)}")
+    return {glow.full[short]: glow.add(f"lit_{short}", short, {"taillight_filament": 1}, ORANGE) for short in LIT}
 
 
 def displays(glow):

@@ -14,10 +14,14 @@ local turn, wiperStalk, key, temp = 0, 0, 0, 50
 local wiperMode, wiperPhase = 0, 0
 local sequential, engine
 
-local LAMPS = {"high", "low", "bulb", "temp", "oil", "stop", "brake", "battery", "left", "right"}
+local LAMPS = {"low", "fog", "bulb", "reserve", "door", "belt", "oil", "battery", "brake", "temp", "stop", "washer", "left", "high", "right"}
+local BELT_REMINDER = 6                  -- seconds after switching on
+local TANK, RESERVE = 60, 0.12           -- litres, share of the tank
+local ECON_TOP, ECON_STEP = 20, 0.4      -- litres per 100 km at the end of the scale, seconds per reading
 local BULB_CHECK = 3                     -- seconds
-local switches = {ac = 0, rear = 0, seat = 0, rear_wiper = 0, front_wiper = 0,
-                  window_fl = 0, window_fr = 0, window_rl = 0, window_rr = 0}
+local switches = {ac = 0, rear = 0, seat = 0, rear_fog = 0, front_wiper = 0,
+                  window_fl = 0, window_fr = 0, window_rl = 0, window_rr = 0, visor_l = 0, visor_r = 0}
+local SWITCH_SPEED = {visor_l = 2.2, visor_r = 2.2}
 local WINDOW = {window_fl = true, window_fr = true, window_rl = true, window_rr = true}
 local GLASS_TIME = {fl = 3.5, fr = 3.5, rl = 2.2, rr = 2.2}   -- seconds from shut to open
 local glass, glassWay = {fl = 0, fr = 0, rl = 0, rr = 0}, {}  -- 0 shut, 1 open; and which way it is moving
@@ -27,6 +31,11 @@ local KNOB_STEP = {temperature = {0, 40, 80, -80, -40}, fan = {0, 45, 90, -90, -
 local knobStep = {temperature = 1, fan = 1, volume = 1}
 local moving = {}                        -- where every switch and knob stands right now
 local checkTime, radio, climate = 0, 0, 0
+local beltTime, revs, fuel = 0, 0, 0
+local driven, tripStart = 0, nil         -- metres, in case the game does not count; reading at the last reset
+local tripPeg = 0
+local rearFog, fan = 0, 0
+local econ, econWant, econTime, econFuel, econWay = 0, 0, 0, nil, 0
 
 local function approach(value, target, step)
   if value < target then return math.min(value + step, target) end
@@ -77,11 +86,17 @@ end
 local function moveSwitches(dt, e, on)
   switches.front_wiper = wiperMode > 0 and 1 or 0
   for name, target in pairs(switches) do
-    moving[name] = approach(moving[name] or 0, target, dt * 12)
+    moving[name] = approach(moving[name] or 0, target, dt * (SWITCH_SPEED[name] or 12))
     e["scharf_sw_" .. name] = moving[name]
     if not WINDOW[name] then e["scharf_on_" .. name] = on and target or 0 end
   end
   e.scharf_on_hazard = 0
+  -- Rear fog lamps only work with the headlamps on. The game's own fog light key does the same.
+  local fogOn = on and (switches.rear_fog > 0 or (e.fog or 0) > 0) and ((e.lowbeam or 0) > 0 or (e.highbeam or 0) > 0)
+  rearFog = approach(rearFog, fogOn and 1 or 0, dt * 9)
+  e.rearfog_filament = rearFog
+  fan = (fan + math.min(e.rpm or 0, 2600) * 6 * dt) % 360
+  e.scharf_fan = fan
   for name, step in pairs(knobStep) do
     moving[name] = approach(moving[name] or 0, KNOB_STEP[name][step], dt * 300)
     e["scharf_knob_" .. name] = moving[name]
@@ -105,15 +120,66 @@ local function courtesy(dt, e)
   e.scharf_dome, e.scharf_boot_light = dome, bootLight
 end
 
+-- The wheels of a counter: the last one turns steadily, the others move along while the one before goes from 9 to 0.
+local function count(e, name, places, value)
+  local at
+  for i = places - 1, 0, -1 do
+    if at then
+      at = math.floor(value) % 10 + math.max(0, at - 9)
+    else
+      at = value % 10
+    end
+    e[name .. i] = at
+    value = value / 10
+  end
+end
+
+local function counters(dt, e)
+  driven = driven + math.abs(e.wheelspeed or 0) * dt
+  local odometer = e.odometer or driven
+  if not tripStart or tripStart > odometer then tripStart = odometer end
+  count(e, "scharf_odo_", 6, odometer / 1000)
+  count(e, "scharf_trip_", 4, (odometer - tripStart) / 100)
+  tripPeg = approach(tripPeg, 0, dt * 4)
+  e.scharf_sw_trip = tripPeg
+end
+
+local function resetTrip()
+  tripStart, tripPeg = nil, 1
+end
+
+-- Consumption from what leaves the tank; it rests while standing still.
+local function gauges(dt, e, level)
+  revs = revs + ((e.rpm or 0) - revs) * math.min(1, dt * 18)
+  e.scharf_revs = level >= 1 and revs or 0
+  fuel = approach(fuel, level >= 2 and (e.fuel or 0) or 0, dt * 0.6)
+  e.scharf_fuel = fuel
+  local litres = (e.fuel or 0) * TANK
+  econFuel = econFuel or litres
+  econTime, econWay = econTime + dt, econWay + math.abs(e.wheelspeed or 0) * dt
+  if econTime >= ECON_STEP then
+    local used = math.max(0, econFuel - litres)
+    econWant = econWay / econTime > 4 and math.min(ECON_TOP, used / econWay * 100000) or 0
+    econTime, econWay, econFuel = 0, 0, litres
+  end
+  econ = econ + (econWant - econ) * math.min(1, dt * 3)
+  e.scharf_econ = econ
+end
+
 local function warnings(dt, e, level, coolant)
   local on = level >= 2
   if on then checkTime = math.max(checkTime - dt, 0) else checkTime = BULB_CHECK end
+  if on then beltTime = math.max(beltTime - dt, 0) else beltTime = BELT_REMINDER end
+  local ajar = false
+  for d in pairs(glass) do ajar = ajar or (e["scharf_open_door_" .. d] or 0) > 0.01 end
   local check = on and checkTime > 0
   local stalled = on and (e.rpm or 0) < 350
   local hot = coolant or 0
   local lit = {
     high = (e.highbeam or 0) > 0, low = (e.lowbeam or 0) > 0, bulb = check,
     temp = check or on and hot > 115,
+    fog = rearFog > 0.5, belt = on and beltTime > 0, washer = check,
+    reserve = check or on and (e.fuel or 1) < RESERVE, door = check or on and ajar,
     oil = stalled, battery = stalled,
     stop = check or on and hot > 122,
     brake = check or on and (e.parkingbrake or 0) > 0.02,
@@ -139,6 +205,8 @@ local function updateGFX(dt)
   local coolant = e.watertemp or (engine and engine.thermals and engine.thermals.coolantTemperature)
   local level = e.ignitionLevel or 0
   warnings(dt, e, level, coolant)
+  gauges(dt, e, level)
+  counters(dt, e)
   moveSwitches(dt, e, level >= 2)
   moveGlass(dt, e)
   courtesy(dt, e)
@@ -199,6 +267,8 @@ local function reset()
   for name in pairs(switches) do switches[name] = 0 end
   for name in pairs(knobStep) do knobStep[name] = 1 end
   moving, checkTime, radio, climate = {}, BULB_CHECK, 0, 0
+  beltTime, revs, fuel, tripPeg, rearFog = BELT_REMINDER, 0, 0, 0, 0
+  econ, econWant, econTime, econFuel, econWay = 0, 0, 0, nil, 0
   glass, glassWay, lastWay, dome, bootLight = {fl = 0, fr = 0, rl = 0, rr = 0}, {}, {}, 0, 0
   updateGFX(0)
 end
@@ -218,5 +288,6 @@ M.press = press
 M.window = window
 M.allWindows = allWindows
 M.turnKnob = turnKnob
+M.resetTrip = resetTrip
 
 return M

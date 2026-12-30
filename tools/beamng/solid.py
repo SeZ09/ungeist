@@ -1,0 +1,212 @@
+"""Shapes for modelled parts: lofts, rings, holes, and lettering drawn as real geometry so that it stays sharp.
+
+Triangles are (material, [(point, normal, uv)] * 3), anticlockwise seen from outside.
+"""
+import math
+
+from vectors import cross, dot, unit
+
+sub = lambda a, b: tuple(p - q for p, q in zip(a, b))
+mix = lambda a, b, t: tuple(p + (q - p) * t for p, q in zip(a, b))
+
+
+def loft(mat, rings, closed=True, smooth=True):
+    """Skin over rings of equal length. Rings run anticlockwise seen from the side the loft moves towards.
+    A ring may be (points, material) to change the material from there on; None starts a sharp edge."""
+    out, run, last = [], [], None
+
+    def flush():
+        if len(run) < 2:
+            return
+        count = len(run[0][0])
+        wrap = count if closed else count - 1
+        faces = {}
+        for i in range(len(run) - 1):
+            for k in range(wrap):
+                j = (k + 1) % count
+                a, b, c, d = run[i][0][k], run[i][0][j], run[i + 1][0][j], run[i + 1][0][k]
+                n = cross(sub(c, a), sub(d, b))
+                faces[i, k] = n if dot(n, n) > 1e-16 else None
+        def normal(i, k):
+            near = [(i - di, (k - dk) % count if closed else k - dk) for di in (0, 1) for dk in (0, 1)]
+            got = [unit(faces[f]) for f in near if faces.get(f)]
+            total = tuple(sum(c) for c in zip(*got)) if got else (0, 0, 1)
+            return unit(total) if dot(total, total) > 1e-12 else got[0]
+        for (i, k), n in faces.items():
+            if not n:
+                continue
+            j = (k + 1) % count
+            q = [(run[r][0][s], normal(r, s) if smooth else unit(n), (0, 0)) for r, s in ((i, k), (i, j), (i + 1, j), (i + 1, k))]
+            for t in ([q[0], q[1], q[2]], [q[0], q[2], q[3]]):
+                e = cross(sub(t[1][0], t[0][0]), sub(t[2][0], t[0][0]))
+                if dot(e, e) > 1e-14:
+                    out.append((run[i][1], t))
+    for r in rings:
+        if r is None:
+            flush()
+            run = run[-1:]
+            continue
+        if isinstance(r, tuple):
+            r, mat = r
+        run.append((r, mat))
+    flush()
+    return out
+
+
+def disc(mat, ring, point=None):
+    """A flat or slightly domed cap."""
+    c = point or tuple(sum(v) / len(ring) for v in zip(*ring))
+    return loft(mat, [ring, [c] * len(ring)])
+
+
+def flat(mat, points, n):
+    return [(mat, [(points[0], n, (0, 0)), (points[i], n, (0, 0)), (points[i + 1], n, (0, 0))]) for i in range(1, len(points) - 1)]
+
+
+def sheet(outline, holes=()):
+    """Triangles of a flat outline with holes, all given anticlockwise in the plane."""
+    turn = lambda a, b, c: (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+    loop = list(outline)
+    for hole in sorted(holes, key=lambda h: -max(p[0] for p in h)):
+        k = max(range(len(hole)), key=lambda i: hole[i][0])
+        inner = [hole[(k - i) % len(hole)] for i in range(len(hole))]       # clockwise, from its rightmost point
+        m = inner[0]
+
+        def crosses(p):
+            for a, b in zip(loop, loop[1:] + loop[:1]):
+                if a != p and b != p and turn(m, p, a) * turn(m, p, b) < 0 and turn(a, b, m) * turn(a, b, p) < 0:
+                    return True
+            return False
+        i = min((i for i, p in enumerate(loop) if p[0] >= m[0] and not crosses(p)), key=lambda i: math.dist(loop[i], m))
+        loop = loop[:i + 1] + inner + [m] + loop[i:]
+    out = []
+    while len(loop) > 3:
+        best = None
+        for i in range(len(loop)):
+            a, b, c = loop[i - 1], loop[i], loop[(i + 1) % len(loop)]
+            if turn(a, b, c) <= 1e-9:
+                continue
+            if any(p not in (a, b, c) and turn(a, b, p) >= -1e-9 and turn(b, c, p) >= -1e-9 and turn(c, a, p) >= -1e-9 for p in loop):
+                continue
+            sides = [math.dist(a, b), math.dist(b, c), math.dist(c, a)]
+            fat = turn(a, b, c) / max(sides) ** 2                          # avoid slivers
+            if best is None or fat > best[0]:
+                best = fat, i
+            if fat > 0.35:
+                break
+        if best is None:                                                   # only straight corners left
+            i = next((i for i in range(len(loop)) if abs(turn(loop[i - 1], loop[i], loop[(i + 1) % len(loop)])) <= 1e-9), None)
+            if i is None:
+                raise SystemExit("patch failed: triangulation")
+            loop.pop(i)
+            continue
+        i = best[1]
+        out.append((loop[i - 1], loop[i], loop[(i + 1) % len(loop)]))
+        loop.pop(i)
+    return out + ([tuple(loop)] if turn(*loop) > 1e-9 else [])
+
+
+def circle(cx, cy, r, sides=72, start=90):
+    return [(cx + r * math.cos(math.radians(start) + 2 * math.pi * i / sides), cy + r * math.sin(math.radians(start) + 2 * math.pi * i / sides))
+            for i in range(sides)]
+
+
+def rounded(x0, y0, x1, y1, r, steps=8):
+    """Rounded rectangle, anticlockwise."""
+    out = []
+    for cx, cy, a in ((x1 - r, y1 - r, 0), (x0 + r, y1 - r, 90), (x0 + r, y0 + r, 180), (x1 - r, y0 + r, 270)):
+        out += [(cx + r * math.cos(math.radians(a + 90 * i / steps)), cy + r * math.sin(math.radians(a + 90 * i / steps))) for i in range(steps + 1)]
+    return out
+
+
+# ---------------------------------------------------------------- lettering
+
+def A(cx, cy, rx, ry, a, b, steps=None):
+    steps = steps or max(3, int(abs(b - a) / 18))
+    return [(cx + rx * math.cos(math.radians(a + (b - a) * i / steps)), cy + ry * math.sin(math.radians(a + (b - a) * i / steps)))
+            for i in range(steps + 1)]
+
+
+ROUND = lambda cx, cy, rx, ry: A(cx, cy, rx, ry, 0, 360)
+# Centre lines of an even pen, one unit high: (width, strokes). A stroke that ends where it began is closed.
+GLYPHS = {
+    "0": (.58, [[(.58, .71), *A(.29, .71, .29, .29, 0, 180), *A(.29, .29, .29, .29, 180, 360), (.58, .71)]]),
+    "1": (.32, [[(0, .74), (.25, 1), (.25, 0)]]),
+    "2": (.58, [[*A(.29, .71, .28, .29, 165, -38), (.01, 0), (.58, 0)]]),
+    "3": (.57, [[*A(.28, .75, .25, .25, 155, -90), (.2, .5)], [(.2, .52), *A(.28, .26, .29, .26, 90, -155)]]),
+    "4": (.62, [[(.45, 0), (.45, 1), (0, .28), (.62, .28)]]),
+    "5": (.57, [[(.53, 1), (.09, 1), (.04, .5), *A(.27, .32, .30, .32, 128, -150)]]),
+    "6": (.58, [[(.44, 1), (.05, .44), *A(.29, .3, .29, .3, 155, 515)]]),
+    "7": (.56, [[(0, 1), (.56, 1), (.19, 0)]]),
+    "8": (.58, [ROUND(.29, .755, .245, .245), ROUND(.29, .26, .29, .26)]),
+    "9": (.58, [[(.14, 0), (.53, .56), *A(.29, .7, .29, .3, -25, 335)]]),
+    "A": (.7, [[(0, 0), (.35, 1), (.7, 0)], [(.12, .33), (.58, .33)]]),
+    "B": (.58, [[(0, .52), (0, 1), (.3, 1), *A(.3, .76, .25, .24, 80, -80), (.3, .52), (0, .52)], [(.3, .52), *A(.3, .26, .28, .26, 80, -80), (.3, 0), (0, 0), (0, .52)]]),
+    "C": (.62, [[*A(.32, .68, .32, .32, 25, 180), *A(.32, .32, .32, .32, 180, 335)]]),
+    "E": (.5, [[(.5, 1), (0, 1), (0, 0), (.5, 0)], [(0, .52), (.44, .52)]]),
+    "G": (.66, [[*A(.33, .67, .33, .33, 30, 180), *A(.33, .33, .33, .33, 180, 350), (.66, .47), (.38, .47)]]),
+    "H": (.6, [[(0, 0), (0, 1)], [(.6, 0), (.6, 1)], [(0, .52), (.6, .52)]]),
+    "I": (.0, [[(0, 0), (0, 1)]]),
+    "N": (.6, [[(0, 0), (0, 1), (.6, 0), (.6, 1)]]),
+    "O": (.68, [ROUND(.34, .5, .34, .5)]),
+    "P": (.56, [[(0, 0), (0, 1), (.3, 1), *A(.3, .74, .26, .26, 80, -80), (.3, .48), (0, .48)]]),
+    "R": (.6, [[(0, 0), (0, 1), (.3, 1), *A(.3, .75, .26, .25, 80, -80), (.3, .5), (0, .5)], [(.3, .5), (.6, 0)]]),
+    "S": (.58, [[*A(.29, .75, .26, .25, 25, 270), *A(.29, .25, .29, .25, 90, -155)]]),
+    "T": (.6, [[(0, 1), (.6, 1)], [(.3, 1), (.3, 0)]]),
+    "U": (.6, [[(0, 1), *A(.3, .3, .3, .3, 180, 360), (.6, 1)]]),
+    "h": (.42, [[(0, 0), (0, 1)], [(0, .42), *A(.21, .42, .21, .25, 170, 0), (.42, 0)]]),
+    "i": (.0, [[(0, 0), (0, .67)], [(0, .88), (0, .98)]]),
+    "k": (.44, [[(0, 0), (0, 1)], [(.42, .67), (0, .26)], [(.15, .40), (.44, 0)]]),
+    "l": (.0, [[(0, 0), (0, 1)]]),
+    "m": (.74, [[(0, 0), (0, .67)], [(0, .45), *A(.185, .45, .185, .22, 170, 0), (.37, 0)], [(.37, .45), *A(.555, .45, .185, .22, 170, 0), (.74, 0)]]),
+    "n": (.42, [[(0, 0), (0, .67)], [(0, .42), *A(.21, .42, .21, .25, 170, 0), (.42, 0)]]),
+    "x": (.4, [[(0, 0), (.4, .6)], [(0, .6), (.4, 0)]]),
+    "/": (.34, [[(0, -.05), (.34, 1.05)]]),
+    "°": (.24, [ROUND(.12, .86, .12, .12)]),
+    " ": (.2, []),
+}
+
+
+def pen(mat, path, wide, at, normal, caps=True):
+    """One stroke with mitred corners. at(x, y) -> point"""
+    path = [p for i, p in enumerate(path) if i == 0 or math.dist(p, path[i - 1]) > 1e-6]
+    closed = len(path) > 3 and math.dist(path[0], path[-1]) < 1e-6
+    if closed:
+        path = path[:-1]
+    n = len(path)
+    ways = [unit((path[(i + 1) % n][0] - path[i][0], path[(i + 1) % n][1] - path[i][1])) for i in range(n if closed else n - 1)]
+    left, right = [], []
+    for i, (x, y) in enumerate(path):
+        before = ways[i - 1] if closed or i else ways[0]
+        after = ways[i] if i < len(ways) else ways[-1]
+        nx, ny = -(before[1] + after[1]), before[0] + after[0]
+        size = math.hypot(nx, ny)
+        nx, ny = (nx / size, ny / size) if size > 1e-6 else (-after[1], after[0])
+        k = wide / 2 / max(0.62, nx * -after[1] + ny * after[0])
+        if caps and not closed and i in (0, n - 1):         # square ends
+            s = -1 if i == 0 else 1
+            x, y = x + after[0] * wide / 2 * s, y + after[1] * wide / 2 * s
+        left.append((x + nx * k, y + ny * k))
+        right.append((x - nx * k, y - ny * k))
+    out = []
+    for i in range(n if closed else n - 1):
+        j = (i + 1) % n
+        out += flat(mat, [at(*right[i]), at(*right[j]), at(*left[j]), at(*left[i])], normal)
+    return out
+
+
+def measure(text, high, gap=.24):
+    return sum(GLYPHS[c][0] + gap for c in text) * high - gap * high
+
+
+def write(mat, text, x, y, high, wide, at, normal, gap=.24, middle=True):
+    """Text around (x, y): the centre, or the lower left corner."""
+    if middle:
+        x, y = x - measure(text, high, gap) / 2, y - high / 2
+    out = []
+    for c in text:
+        width, paths = GLYPHS[c]
+        for path in paths:
+            out += pen(mat, [(x + a * high, y + b * high) for a, b in path], wide, at, normal)
+        x += (width + gap) * high
+    return out

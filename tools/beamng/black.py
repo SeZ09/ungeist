@@ -105,7 +105,7 @@ def smoked(uid, glow):
     for short, tint, colour in (("fixtureglass_brakelight_009", (0.10, 0.012, 0.010), [1, 0.017, 0.008]),
                                 ("fixtureglass_indicatorlight_005", (0.10, 0.045, 0.012), [1, 0.32, 0.02]),
                                 ("fixtureglass_reversinglight_007", (0.10, 0.10, 0.10), [0.75, 0.75, 0.70])):
-        light = {"fixtureglass_brakelight_009": {"taillight_filament": 0.28, "brakelight_filament": 1},
+        light = {"fixtureglass_brakelight_009": {"taillight_filament": 0.28, "brakelight_filament": 1, "rearfog_filament": 0.9},
                  "fixtureglass_reversinglight_007": {"reverselight_filament": 1}}.get(short, {})
         out[short] = light, tint, colour
     made = {}
@@ -206,7 +206,7 @@ def wheels(uid, body, texts, glow, looks):
 
 def packages(uid, look, looks, place, skins, glow):
     """The two trim packages: chrome, or black with smoked lamps, badge and twin pipes."""
-    glass = smoked(uid, glow)
+    glass, dial = smoked(uid, glow), f"scharf_cluster_dial_{uid}"
     letters, end = badge(looks.chrome, skins["boot"])
     if end > 61:
         raise SystemExit(f"patch failed: badge ends at {end}")
@@ -222,7 +222,7 @@ def packages(uid, look, looks, place, skins, glow):
     for host, tris in look.items():
         group = "CarBody" if host in ("lens", "lampframe", "redline") else host
         mesh[f"{uid}_look_{host}"] = tris
-        mesh[f"{uid}_black_{host}"] = [(looks.dark if host in ("lampframe", "redline") else swap(m, t), t) for m, t in tris]
+        mesh[f"{uid}_black_{host}"] = [(looks.dark if host == "lampframe" else dial if host == "redline" else swap(m, t), t) for m, t in tris]
         for kind, prefix in (("standard", "look"), ("black", "black")):
             rows[kind].append(f'\t\t\t["{uid}_{prefix}_{host}", ["{group}"], [], {place}],')
     mesh[f"{uid}_black_badge"] = letters

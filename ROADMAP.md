@@ -15,7 +15,7 @@
 
 ## In progress
 
-**Scharf 200B**: see the [build log](builds/200B.md). The patched BeamNG version (automatic, moving parts, opening panels, windows) and the 200B Black Edition made with it await their test drive.
+**Scharf 200B**: see the [build log](builds/200B.md). The patched BeamNG version (automatic, moving parts, opening panels, windows, new instrument cluster and steering wheel) and the 200B Black Edition made with it await their test drive.
 
 **Scharf 270B**: see the [build log](builds/270B.md).
 

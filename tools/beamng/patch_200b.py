@@ -19,6 +19,7 @@ import extras
 import lighting
 import plate
 import selector
+import surfaces
 import textures
 
 HALOGEN = (255, 205, 135)          # light on the road
@@ -95,6 +96,7 @@ def patch_main(text, log):
                 line = set_colour(set_number(line, "lightBrightness", 0.35), TAIL_RED)
                 line = set_number(line, "lightRange", 4)
                 count["tail"] += 1
+                out.append(set_number(line.replace('["lowhighbeam"', '["rearfog"', 1), "lightBrightness", 0.9))
             else:
                 count["rear"] += 1                 # white beams facing backwards
                 continue
@@ -239,6 +241,8 @@ def main(src, dst):
     put("scharf.interaction.json", dump(cabin.interactions()))
     put("inputmaps/keyboard_scharf.json", dump({"bindings": [{"control": "k", "action": "scharf_wipers"}]}))
 
+    materials, swapped = surfaces.apply(materials, uid)
+    log.append(f"surfaces: {swapped}")
     put(f"{uid}.materials.json", json.dumps(materials | glow.new, indent=1))
     for name, data in zip(("camso_germanypl.dds", "camso_germanyplnormal.dds"), plate.textures()):
         need((car / name).stat().st_size == len(data), f"{name} has another size")

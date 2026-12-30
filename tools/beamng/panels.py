@@ -24,6 +24,7 @@ LAMP_TOP, PLATE_HALF = 59.5, 36.5               # the boot lid goes around the t
 SHELF_CUT = -122
 
 # Angle when open, and seconds to get there.
+RECESS = ((-34.5, 41.5), (34.5, 58.0))               # number plate, inside its surround (x, z)
 OPEN = {**{f"door_{d}": (62 if d[0] == "f" else 66, 0.9) for d in DOORS}, "bonnet": (52, 1.4), "boot": (70, 1.2)}
 MASS = {**{f"door_{d}": 8.4 for d in DOORS}, "bonnet": 8.0, "boot": 7.0}
 
@@ -156,6 +157,15 @@ def thicken(skin, way, depth, material, upper=None):
 
 
 # ---------------------------------------------------------------- cutting
+
+def around(tris, lo, hi):
+    """What lies outside a rectangle seen from behind (x, z)."""
+    out = []
+    for f in (lambda p: p[0] - lo[0], lambda p: hi[0] - p[0], lambda p: p[2] - lo[1], lambda p: hi[1] - p[2]):
+        tris, rest = clip(tris, f)
+        out += rest
+    return out
+
 
 def grooves(body, rows):
     """Split the painted shell along the bottoms of the panel gaps."""
@@ -292,7 +302,10 @@ def cut(body, paint, black, clear, looks):
     mesh["bonnet"] = skins["bonnet"] + thicken(skins["bonnet"], inward("bonnet"), 1.8, paint) + body.part((-45, 100, 69), (45, 212, 80))
     lid = [p for p in body.pieces if body.inside(p, (-62, -243, 39.5), (62, -228.9, 76))
            and (span(p, 2)[0] > LAMP_TOP or max(map(abs, span(p, 0))) < PLATE_HALF)]
-    mesh["boot"] = skins["boot"] + thicken(skins["boot"], inward("boot"), 1.8, paint) + body.take([r for p in lid for r in p])
+    # The export's paint has a mask that opens the recess of the number plate; the lining has none and would cover the plate.
+    lining = thicken(skins["boot"], inward("boot"), 1.8, paint)
+    tail, rest = clip(lining, lambda p: -228 - p[1])
+    mesh["boot"] = skins["boot"] + rest + around(tail, *RECESS) + body.take([r for p in lid for r in p])
 
     # Side mouldings and the chrome line are single pieces over both doors.
     side = {}

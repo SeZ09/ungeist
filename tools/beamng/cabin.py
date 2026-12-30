@@ -9,10 +9,14 @@ import json
 import math
 import re
 
+import cluster
 import finish
 import lighting
 import panels
 import selector
+import solid
+import surfaces
+import wheel
 from vectors import cross, dot, turned, unit
 
 RIGHTWARD, REARWARD, FORWARD, UP = (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1)
@@ -28,9 +32,9 @@ PARTS = {
     "turn":      ((-55.5, 53.7, 64.8), (-42.3, 56.6, 67.5), None),
     "wash":      ((-22.4, 54.5, 67.2), (-9.8, 57.4, 70.3), None),
     "key":       ((-26.8, 51.7, 60.0), (-14.8, 56.2, 62.6), None),
-    "temp":      ((-45.8, 67.6, 73.1), (-42.4, 68.6, 74.5), "0red2"),
-    "fuel":      ((-41.3, 67.4, 72.4), (-38.0, 68.4, 74.1), "0red2"),
     "stick":     (*selector.LEVER_BOX, None),
+    "visor_l":   ((-56.2, 5.5, 115.0), (-11.0, 25.9, 120.3), None),
+    "visor_r":   ((11.0, 5.5, 115.0), (56.2, 25.9, 120.3), None),
 }
 # Rocker switches: housing centre, and whether the exported switch stands in its "on" position.
 # The two top faces are 45 degrees apart, so that is how far they tip.
@@ -40,7 +44,7 @@ ROCKERS = {
     "rear":       ((0.11, 37.03), True),        # rear window heater
     "seat":       ((3.62, 37.04), False),
     "front_wiper": ((3.46, 31.65), False),
-    "rear_wiper": ((-2.98, 31.57), True),
+    "rear_fog": ((-2.98, 31.57), True),
 }
 ROCKER_TIP, ROCKER_Z = 45, 43.55
 WINDOWS = {"window_fl": (2.21, 19.35), "window_fr": (4.29, 19.35), "window_rl": (2.21, 22.92), "window_rr": (4.29, 22.92)}
@@ -64,10 +68,11 @@ FRAMES = {
     "turn":      ((-42.6, 55.2, 66.2), FACE, RIGHTWARD),
     "wash":      ((-22.0, 56.2, 67.7), FACE, RIGHTWARD),
     "key":       ((-25.9, 55.65, 61.2), (1, 0, 0), UP),
-    "temp":      ((-45.13, 68.02, 73.56), FACE, RIGHTWARD),
-    "fuel":      ((-38.64, 68.03, 73.58), FACE, RIGHTWARD),
     "clock":     ((1.174, 64.211, 66.013), CLOCK_FACE, RIGHTWARD),
     "stick":     ((0.0, 45.9, 43.5), (-1, 0, 0), FORWARD),
+    "visor_l":   ((-33.6, 24.4, 116.8), (-1, 0, 0), REARWARD),
+    "visor_r":   ((33.6, 24.4, 116.8), (-1, 0, 0), REARWARD),
+    "radiator_fan": (finish.FAN, FORWARD, UP),
     "selector":  (selector.PIVOT, (-1, 0, 0), REARWARD),
 }
 
@@ -141,7 +146,7 @@ class Body:
     def rocker(self, x, y):
         """The tipping part of a switch with its icon, without the housing and the black gap around it."""
         lo, hi = (x - 1.35, y - 2.4, 41.5), (x + 1.35, y + 2.4, 45.4)
-        rows = [r for p in self.pieces if self.inside(p, lo, hi) for r in p if "blackhole" not in self.rows[r][1]]
+        rows = [r for p in self.pieces if self.inside(p, lo, hi) for r in p if "blackhole" not in self.rows[r][1] and r not in self.gone]
         parts = self._join(rows, 3)
         housing = max((p for p in parts if len(p) > 250), key=lambda p: -min(self.pos[v][2] for r in p for v in self.corners[r]))
         return [r for p in parts if p is not housing for r in p]
@@ -202,6 +207,17 @@ class Body:
             dae = dae.replace(before, "\n".join(line.format(m) for m in used) + "\n" + before, 1)
         at = dae.index("<instance_material", dae.index("_body0-lib", dae.index("<library_visual_scenes>")))
         return dae[:at] + "".join(f'<instance_material symbol="{m}" target="#{m}" />\n' for m in used) + dae[at:]
+
+
+def fog_symbol(glow, x, y):
+    """The sign for rear fog lamps on the raised face of its switch."""
+    mat = glow.add("icon_rear_fog", "m_castalloy_custompaint", {"taillight_filament": 0.4, "scharf_on_rear_fog": 1}, lighting.AMBER)
+    k, size, out = math.sqrt(0.5), 0.50, []
+    middle = (x, y + 0.665 - k * 0.05, 44.385 + k * 0.05)
+    at = lambda u, v: (middle[0] + u * size, middle[1] + v * size * k, middle[2] + v * size * k)
+    for path in cluster.icon("fog"):
+        out += solid.pen(mat, path, 0.13, at, (0, -k, k))
+    return out
 
 
 def top_face(t):
@@ -293,11 +309,16 @@ def wiper_mesh(dae, main):
 
 def build(uid, dae, main, glow):
     """Cut everything out. Returns the new body, the part meshes, the props and the new main file."""
-    body = Body(dae)
-    rename, lamps = lighting.dashboard(body, glow)
+    paint, black, bottle = panel_materials(uid, glow)
+    body = Body(surfaces.paint_bay(surfaces.stretch(surfaces.mend(dae), uid), uid, paint))
+    plate_size, carrier = cluster.clear(body)
+    rename = lighting.dashboard(body, glow)
     for switch, ((x, y), _) in ROCKERS.items():         # the icon of a switch that is on glows brighter
         icon = body.select((x - 1.3, y - 2.4, 43.6), (x + 1.3, y + 2.4, 45.4), "m_castalloy_custompaint")
-        if icon:
+        if switch == "rear_fog":                       # had a rear wiper on it
+            body.gone.update(icon)
+            symbol = fog_symbol(glow, x, y)
+        elif icon:
             body.tag(icon, glow.add(f"icon_{switch}", "m_castalloy_custompaint",
                                     {"taillight_filament": 0.4, f"scharf_on_{switch}": 1}, lighting.ORANGE))
     looks = finish.Looks(uid, glow)
@@ -314,13 +335,13 @@ def build(uid, dae, main, glow):
         frames[n] = Frame(uid, n, world(c), KNOB_FACE, RIGHTWARD)
     tris = {name: body.part(*box) for name, box in PARTS.items()} | body.clock_hands()
     tris |= rockers(body)
+    tris["rear_fog"] += symbol
     tris |= {n: body.part((x - 0.95, y - 1.85, 43.0), (x + 0.95, y + 1.85, 44.0)) for n, (x, y) in WINDOWS.items()}
     for n, at in KNOBS.items():                         # not the lettering and the plate around them
         lo, hi = (tuple(c + s * d for c, d in zip(at, (1.95, 1.55, 1.68))) for s in (-1, 1))
         tris[n] = body.take([r for p in body.pieces if len(p) > 100 and body.inside(p, lo, hi)
                              for r in p if "black_smooth" not in body.rows[r][1]])
     trim = {n: body.part(*box) for n, box in TRIM.items()}
-    paint, black, bottle = panel_materials(uid, glow)
     opening, fixed, side, skins = panels.cut(body, paint, black, bottle, looks)
     trim |= side
     shell = max(body.pieces, key=len)
@@ -337,9 +358,9 @@ def build(uid, dae, main, glow):
         opening[f"door_{d}"] += finish.edging(skins[f"door_{d}"], looks.chrome)
     count = {n: len(t) for n, t in (tris | trim | opening).items()}
     expected = {"clutch": 1764, "brake": 1952, "throttle": 2072, "handbrake": 644, "turn": 1148, "wash": 535,
-                "key": 3848, "temp": 46, "fuel": 46, "stick": 1434,
+                "key": 3848, "stick": 1434,
                 "clock_h": 552, "clock_m": 564, "clock_s": 564, "temperature": 240, "fan": 240, "volume": 229,
-                "hazard": 510, "ac": 946, "rear": 834, "seat": 1158, "front_wiper": 814, "rear_wiper": 860, **dict.fromkeys(WINDOWS, 1430),
+                "hazard": 510, "ac": 946, "rear": 834, "seat": 1158, "front_wiper": 814, "rear_fog": 600, "visor_l": 338, "visor_r": 338, **dict.fromkeys(WINDOWS, 1430),
                 "bumper_strip": 1880, "bumper_strip_l": 1880, "bumper_strip_r": 1880, "spoiler": 3550,
                 "bumper_f": 900, "bumper_r": 900}
     for n, want in expected.items():
@@ -366,10 +387,9 @@ def build(uid, dae, main, glow):
         add("stalk_turn", "turn", "scharf_turn", -7, -1, 1, tris["turn"]),
         add("stalk_wash", "wash", "scharf_wiper_stalk", -10, 0, 1, tris["wash"]),
         add("key", "key", "scharf_key", 1, 0, 90, tris["key"]),
-        # Rest is at the pin; the exported needles sit 16 degrees up and on empty.
-        add("needle_temp", "temp", "scharf_temp", 0.875, 50, 130, tris["temp"], -36 - 16 - 0.875 * 50),
-        add("needle_fuel", "fuel", "fuel", -44, 0, 1, tris["fuel"]),
     ]
+    props += instruments(uid, looks, world, frames, add, dials := cluster.build(cluster.Looks(glow, looks.vinyl)))
+    main = steering(uid, main, mesh, looks)
     for hand in ("h", "m", "s"):
         t = tris[f"clock_{hand}"]
         props.append(add(f"clock_{hand}", "clock", f"scharf_clock_{hand}", -1, 0, 360, t, clock_angle(t)))
@@ -377,6 +397,8 @@ def build(uid, dae, main, glow):
         func = "hazard_enabled" if n == "hazard" else f"scharf_sw_{n}"
         props.append(add(f"switch_{n}", n, func, ROCKER_TIP, 0, 1, tris[n], -ROCKER_TIP if on else 0))
     props += [add(f"switch_{n}", n, f"scharf_sw_{n}", 6, -1, 1, tris[n]) for n in WINDOWS]
+    props += [add(f"visor_{s}", f"visor_{s}", f"scharf_sw_visor_{s}", 97, 0, 1, tris[f"visor_{s}"]) for s in "lr"]
+    props.append(add("fan", "radiator_fan", "scharf_fan", 1, 0, 360, finish.fan(looks)))
     props += [add(f"knob_{n}", n, f"scharf_knob_{n}", -1, -180, 180, tris[n]) for n in KNOBS]
     # One value drives both of the stick's axes: whole turns are invisible fore
     # and aft but add GATE_STEP sideways.
@@ -415,7 +437,8 @@ def build(uid, dae, main, glow):
     main, glazing, screen_mesh = windows(uid, main, world, hinged, panes, screens, lighting.rear_heater(body, glow), looks)
     main = handles(uid, main, hinged)
     flex[f"{uid}_openings"] = fixed
-    main, look = split_looks(uid, main, body, looks, flex, opening, trim)
+    flex[f"{uid}_cluster"] = dials[0] + carrier
+    main, look = split_looks(uid, main, body, looks, dials[1], opening, trim)
     mesh |= screen_mesh
     mesh |= flex | {f"{uid}_{n}": t for n, t in opening.items()} | {f"{uid}_trim_{n}": t for n, t in trim.items()}
     row = re.search(r'^(\s*)\["\w*_body0", \["CarBody"\], \[\], (\{"pos".*?\}\})\],$', main, re.M)
@@ -426,8 +449,40 @@ def build(uid, dae, main, glow):
     main = main[:row.end()] + "".join(f"{row[1]}{r}" for r in rows) + main[row.end():]
     fresh = [m for m in glow.names() if m not in rename.values()]
     mesh = {n: looks.wrap([(rename.get(m, m), t) for m, t in g]) for n, g in mesh.items()}
-    count |= {"lamps": lamps, "trim": added}
+    count |= {"old plate": plate_size, "trim": added}
     return body.write(rename, fresh), mesh, props, manual, auto, main, count, lua, (look, looks, row[2], skins)
+
+
+def instruments(uid, looks, world, frames, add, dials):
+    """Needles, counters and the reset peg. Clockwise is negative around an axis that points at the driver."""
+    _, _, needles, drums, peg = dials
+    base = cluster.DIAL
+    drive = {"speed": ("wheelspeed", -3.6 * cluster.PER_KMH, 0, (cluster.TOP_KMH + 8) / 3.6),
+             "revs": ("scharf_revs", -cluster.PER_RPM, 0, cluster.TOP_RPM + 200),
+             "fuel": ("scharf_fuel", -2 * cluster.SWING, 0, 1),
+             "temp": ("scharf_temp", -2 * cluster.SWING / (cluster.HOT - cluster.COLD), cluster.COLD, cluster.HOT),
+             "econ": ("scharf_econ", -2 * cluster.ECON_SWING / cluster.ECON_TOP, 0, cluster.ECON_TOP)}
+    out = []
+    for n, (func, rate, lo, hi) in drive.items():
+        c, tris = needles[n]
+        frames[f"dial_{n}"] = Frame(uid, f"dial_{n}", world(cluster.at(*c, base)), cluster.FACE, RIGHTWARD)
+        out.append(add(f"needle_{n}", f"dial_{n}", func, rate, lo, hi, tris, -rate * lo))
+    for n, (c, tris) in drums.items():                      # the next digit comes up from below
+        frames[n] = Frame(uid, n, world(cluster.at(*c, base - 0.10 - cluster.DRUM)), (1, 0, 0), UP)
+        out.append(add(f"drum_{n}", n, f"scharf_{n}", 36, 0, 10, tris))
+    frames["trip_reset"] = Frame(uid, "trip_reset", world(cluster.at(*cluster.RESET, cluster.BOARD + 1.0)), cluster.FACE, RIGHTWARD)
+    out.append(add("trip_reset", "trip_reset", "scharf_sw_trip", 15, 0, 1, peg))
+    return out
+
+
+def steering(uid, main, mesh, looks):
+    """The new wheel turns on the exported one's pivot; the exported needles go."""
+    mesh[f"{uid}_steering_wheel"] = wheel.build(looks)
+    main, a = re.subn(r'(\["steering", )"\w*eft_interior_prop_\d+"', rf'\1"{uid}_steering_wheel"', main)
+    main, b = re.subn(r'^\s*\["(?:wheelspeed|rpm)", "\w*eft_interior_prop_\d+",.*\n', "", main, flags=re.M)
+    if (a, b) != (1, 2):
+        raise SystemExit(f"patch failed: steering wheel {a}, needles {b}")
+    return main
 
 
 def fittings(uid, main, world, hinged, panes, looks, mesh):
@@ -486,7 +541,7 @@ def windows(uid, main, world, hinged, panes, screens, wires, looks):
 LENSES = ("fixtureglass_brakelight_009", "fixtureglass_indicatorlight_005", "fixtureglass_reversinglight_007")
 
 
-def split_looks(uid, main, body, looks, flex, opening, trim):
+def split_looks(uid, main, body, looks, ranged, opening, trim):
     """Chrome and tail lamp glasses go into their own meshes, so that a trim package can swap them."""
     left = [r for r, m in body.tags.items() if m == looks.chrome and r not in body.gone]
     look = {"CarBody": body.take(left)}
@@ -495,10 +550,7 @@ def split_looks(uid, main, body, looks, flex, opening, trim):
     look["lampframe"] = body.take([r for r in body.select((-90, -245, 28), (90, -200, 64), "_mi_plastic_matte") if r not in body.gone])
     if len(look["lampframe"]) < 1000:
         raise SystemExit("patch failed: tail lamp frames")
-    # The three marks before 7,000 rpm: the Black Edition revs that far.
-    look["redline"] = body.take(body.select((-19.3, 68.45, 73.42), (-18.5, 68.8, 73.9), "m_carpaint"))
-    if len(look["redline"]) != 6:
-        raise SystemExit(f"patch failed: red zone {len(look['redline'])}")
+    look["redline"] = ranged                                # the Black Edition revs 300 further
     for prefix, group in (("scharf_", opening), ("scharf_trim_", trim)):
         for n in group:
             bright, group[n] = finish.split(group[n], lambda t: t[0] == looks.chrome)
@@ -515,9 +567,9 @@ def clickable(uid, main, frames):
     """Switches that can be clicked. Balls around the pivots, so nothing depends on how a box is measured."""
     zero = {"x": 0, "y": 0, "z": 0}
     head = ["id", "idRef:", "idX:", "idY:", "type", "size", "baseRotation", "rotation", "translation", "baseTranslation"]
-    size = {**dict.fromkeys(ROCKERS, 0.017), **dict.fromkeys(WINDOWS, 0.012), **dict.fromkeys(KNOBS, 0.016), "handbrake": 0.03}
+    size = {**dict.fromkeys(ROCKERS, 0.017), **dict.fromkeys(WINDOWS, 0.012), **dict.fromkeys(KNOBS, 0.016), "handbrake": 0.03, "trip_reset": 0.012, "visor_l": 0.06, "visor_r": 0.06}
     mesh = {**{n: f"{uid}_switch_{n}" for n in (*ROCKERS, *WINDOWS)}, **{n: f"{uid}_knob_{n}" for n in KNOBS},
-            "handbrake": f"{uid}_handbrake"}
+            "handbrake": f"{uid}_handbrake", "trip_reset": f"{uid}_trip_reset", "visor_l": f"{uid}_visor_l", "visor_r": f"{uid}_visor_r"}
     rows = [[f"scharf_{n}", *frames[n].nodes(), "sphere", r, zero, zero, zero, zero, {"mesh": mesh[n]}] for n, r in size.items()]
     links = [[f"scharf_{n}", "action0", f"scharf_{n}"] for n in size]
     out = ""
@@ -571,9 +623,10 @@ def interactions():
     call = lambda f, *a: f"controller.getControllerSafe('scharfCabin').{f}({', '.join(a)})"
     acts = {"hazard": ("Hazard lights", "electrics.toggle_warn_signal()"),
             "handbrake": ("Handbrake", "input.toggleEvent('parkingbrake')"),
-            "front_wiper": ("Windscreen wiper", call("cycleWipers"))}
+            "front_wiper": ("Windscreen wiper", call("cycleWipers")), "trip_reset": ("Reset trip counter", call("resetTrip"))}
     acts |= {n: (t, call("press", f"'{n}'")) for n, t in (("ac", "Air conditioning"), ("rear", "Rear window heater"),
-                                                          ("seat", "Seat heating"), ("rear_wiper", "Spare switch"))}
+                                                          ("seat", "Seat heating"), ("rear_fog", "Rear fog lamps"),
+                                                          ("visor_l", "Sun visor, driver"), ("visor_r", "Sun visor, passenger"))}
     acts |= {n: (t, call("turnKnob", f"'{n}'")) for n, t in (("temperature", "Heater temperature"), ("fan", "Heater fan"),
                                                              ("volume", "Radio"))}
     out = {f"scharf_{n}": {"order": 10 + i, "title": t, "desc": t, "onDown": do} for i, (n, (t, do)) in enumerate(acts.items())}

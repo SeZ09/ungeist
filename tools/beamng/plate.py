@@ -82,13 +82,13 @@ def draw():
     return art.resize((W, H), Image.LANCZOS), Image.fromarray(((n + 1) * 127.5).astype(np.uint8))
 
 
-def dds(image, fmt, code):
+def dds(image, fmt, code, levels=10):
     """A DDS file with its smaller versions, laid out like the exported ones."""
-    data, levels, size = b"", 10, image.size
+    data, size = b"", image.size
     for _ in range(levels):
         w, h = image.size
         out = io.BytesIO()
-        (image if h >= 4 else image.resize((w, 4))).save(out, "DDS", pixel_format=fmt)
+        (image if min(w, h) >= 4 else image.resize((max(w, 4), max(h, 4)))).save(out, "DDS", pixel_format=fmt)
         raw = out.getvalue()
         data += raw[148 if raw[84:88] == b"DX10" else 128:]
         image = image.resize((max(1, w // 2), max(1, h // 2)), Image.BOX)

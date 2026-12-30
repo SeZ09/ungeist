@@ -7,6 +7,7 @@ import math
 import re
 
 import panels
+import solid
 from selector import Shape
 from vectors import cross, dot, turned, unit
 
@@ -27,6 +28,7 @@ GLASS_LEAN = {"f": 0.0, "r": 0.12}                          # moves it forward o
 STRUTS = {"bonnet": ((50, 106, 52), (50, 140, 70)), "boot": ((62, -219, 47), (62, -205, 75.5))}
 
 DOME = {"front": (1.0, 20.0, 115.5), "rear": (4.8, -84.0, 117.0)}
+FAN = (-0.9, 171.6, 34.5)                                   # ahead of the engine, on the water pump
 PLATE_LAMPS = 12.0                                          # sideways from the middle
 
 
@@ -53,6 +55,13 @@ class Looks:
         self.carpet = cloth("carpet", (0.055, 0.052, 0.050), 0.95)
         self.quilt = cloth("quilt", (0.040, 0.040, 0.042), 0.9)
         self.fins = cloth("fins", (0.05, 0.05, 0.052), 0.55)
+        self.vinyl = glow.plain("vinyl", normalMap="scharf_grain_n.dds", diffuseColor=[0.030, 0.030, 0.031, 1], roughnessFactor=0.55)
+        self.belt = cloth("belt", (0.028, 0.028, 0.029), 0.8)
+        # The steering wheel: burgundy leather like the console, sewn with thread in the colour of the seats.
+        self.rim = glow.plain("rim_leather", "rb_rk_alcantara_master", diffuseMap="scharf_leather_d.dds", normalMap="scharf_leather_n.dds", roughnessFactor=0.40)
+        self.thread = glow.plain("thread", diffuseColor=[0.50, 0.32, 0.23, 1], roughnessFactor=0.85)
+        self.fan = glow.plain("fan", diffuseColor=[0.52, 0.49, 0.38, 1], roughnessFactor=0.5)
+        self.print = glow.plain("print", diffuseColor=[0.34, 0.34, 0.34, 1], roughnessFactor=0.6)
         self.chrome = glow.plain("chrome", CHROME, diffuseColor=[0.80, 0.80, 0.80, 1], roughnessFactor=0.08, metallicFactor=1)
         self.dark = glow.plain("gloss_black", diffuseColor=[0.012, 0.012, 0.013, 1], roughnessFactor=0.12)
         self.dome = glow.add("dome", "mi_plastic_matte_white", {"scharf_dome": 1}, [1, 0.80, 0.50])
@@ -72,7 +81,7 @@ class Looks:
                 stage.pop("opacityMap", None)
         glow.new[self.chrome].update({"doubleSided": True, "invertBackFaceNormals": True})
         # Repeat of the textures, in centimetres.
-        self.repeat = {self.headliner: 14, self.carpet: 22, self.quilt: 40, self.fins: 16}
+        self.repeat = {self.headliner: 14, self.carpet: 12, self.vinyl: 12, self.belt: 12, self.quilt: 40, self.fins: 16}
 
     def wrap(self, tris):
         """Texture coordinates for the drawn textures, projected along the main direction."""
@@ -104,6 +113,8 @@ def prepare(body, looks):
         strip = len(p) == 64 and hi[2] - lo[2] < 2.5
         recess = 1500 < len(p) < 1800 and hi[1] < -225
         # The export paints every chrome strip in the body colour.
+        if recess:                                     # the surround, not the floor behind the plate
+            painted = [r for r in painted if min(body.pos[v][1] for v in body.corners[r]) < -240.5]
         if outside and (strip or recess) and painted:
             body.tag(painted, looks.chrome)
             count["chrome"] += len(painted)
@@ -115,7 +126,15 @@ def prepare(body, looks):
             if "worldgridmaterial" in body.rows[r][1]:
                 body.tag([r], looks.chrome if abs(body.pos[body.corners[r][0]][0]) > 70 else looks.white)
                 count["placeholder"] += 1
-    if count["chrome"] < 1000 or count["dome"] < 200:
+        # Seat belts and the floor in front and behind the seats.
+        size = [b - a for a, b in zip(lo, hi)]
+        if len(p) in (100, 102) and size[0] < 6 and size[2] > 40 and all("plastic_matte_black" in body.rows[r][1] for r in p):
+            body.tag(p, looks.belt)
+            count["belt"] = count.get("belt", 0) + 1
+        if len(p) == 1024 and size[1] > 200 and lo[2] < 20:
+            body.tag(p, looks.carpet)
+            count["floor"] = count.get("floor", 0) + 1
+    if (count.get("belt"), count.get("floor")) != (5, 2) or count["chrome"] < 700 or count["dome"] < 200:
         raise SystemExit(f"patch failed: trim {count}")
     return count
 
@@ -164,6 +183,23 @@ def bumpers(body, shell):
 
 
 # ---------------------------------------------------------------- new parts
+
+def fan(looks, blades=7, radius=13.0):
+    """Radiator fan with its coupling."""
+    x, y, z = FAN
+    ring = lambda r, d: [(x - r * math.cos(a), y + d, z + r * math.sin(a)) for a in (2 * math.pi * k / 28 for k in range(28))]
+    out = solid.loft(looks.steel, [ring(r, d) for r, d in ((3.0, -4.5), (3.0, -1.6), (4.6, -1.5), (4.6, 0.6), (4.2, 0.9), (0, 1.0))])
+    for i in range(blades):
+        a = 2 * math.pi * i / blades
+        along, across = (math.cos(a), 0, math.sin(a)), (-math.sin(a), 0, math.cos(a))
+        rows = []
+        for r in (4.3, 7, 10, radius):
+            pitch, half = math.radians(38 - 1.6 * r), 2.0 + 0.09 * r
+            rows.append([(x + r * along[0] + s * half * math.cos(pitch) * across[0], y + s * half * math.sin(pitch) - 0.25 * (1 - s * s), z + r * along[2] + s * half * math.cos(pitch) * across[2])
+                         for s in (-1, -0.33, 0.33, 1)])
+        out += solid.loft(looks.fan, rows, closed=False) + solid.loft(looks.fan, [r[::-1] for r in rows], closed=False)
+    return out
+
 
 def edging(skin, material, wide=1.0, lift=0.14):
     """A bright strip around a door's window opening."""
