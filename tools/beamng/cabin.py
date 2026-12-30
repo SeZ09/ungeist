@@ -315,7 +315,7 @@ def build(uid, dae, main, glow):
     chairs = inside.restraints(body, looks) + seats.front(looks) + seats.bench(looks)
     chairs += seats.fittings(body)
     buckle = {s: seats.buckle(chairs, s) for s in (-1, 1)}
-    fixtures = inside.tunnel(looks) + inside.sills(body, looks)
+    fixtures = inside.tunnel(looks) + inside.sills(body, looks) + inside.mats(looks)
     head, inner_glass, *inner_view = mirrors.inner(body, looks, world)
     frames["mirror"] = Frame(uid, "mirror", inner_view[0], inner_view[1], RIGHTWARD)
     main, side_mirrors = mirrors.outside(main, outlines, looks, dy, dz)

@@ -183,27 +183,52 @@ def exhaust(looks):
     return out
 
 
+def triangles(body, name):
+    """An exported mesh as triangles."""
+    i = body.index(f'<geometry id="{name}')
+    geo = body[i:body.index("</geometry>", i)]
+    arrays = {}
+    for key, n in (("POSITION", 3), ("Normal0", 3), ("UV0", 2)):
+        raw = re.search(rf'<float_array id="[^"]*-{key}-array"[^>]*>([^<]*)<', geo)[1].split()
+        arrays[key] = [tuple(map(float, raw[k:k + n])) for k in range(0, len(raw), n)]
+    out = []
+    for m in re.finditer(r'<triangles count="\d+" material="([^"]+)">(.*?)<p>([^<]*)</p>', geo, re.S):
+        idx, step = list(map(int, m[3].split())), m[2].count("<input")
+        out += [(m[1], [(arrays["POSITION"][idx[j]], arrays["Normal0"][idx[j + 1]], arrays["UV0"][idx[j + 2]]) for j in (k, k + step, k + 2 * step)])
+                for k in range(0, len(idx), 3 * step)]
+    return out
+
+
+def caps(uid, body, texts, looks):
+    """The eagle on a black cap in the middle of each alloy wheel. Returns the wheel files with one more mesh, and the meshes."""
+    eagle = triangles(body, re.search(rf'<geometry id="({uid}_efixturetype__eft_badge_text_prop_\w+?)-', body)[1])
+    k, out, mesh = 0.80, {}, {}
+    for axle, text in texts.items():
+        row = re.search(rf'"({uid}_wheel_\w+)"', text)[1]
+        front = max(p[0] for _, t in triangles(body, row) for p, _, _ in t if math.hypot(p[1], p[2]) < 4) + 0.04
+        turn = lambda v: (v[1], -v[0], v[2])                # the steering wheel faces y, a wheel faces x
+        lay = lambda p: tuple(k * c + o for c, o in zip(turn(p), (front + 0.03, 0, 0)))
+        ring = solid.lathe(looks.chrome, (front - 0.5, 0, 0), (1, 0, 0), [(2.86, 0), (2.86, 0.50), (2.80, 0.58), (2.68, 0.60), (2.60, 0.54), None, (2.60, 0.52)], 48)
+        disc = solid.lathe(looks.satin, (front, 0, 0), (1, 0, 0), [(2.62, 0.02), None, (0, 0.02)], 48)
+        name = f"{uid}_wheelcap_{axle}"
+        mesh[name] = ring + disc + [(m, [(lay(p), turn(n), uv) for p, n, uv in t]) for m, t in eagle]
+        out[axle], n = re.subn(rf'^(.*)"{row}"(.*)$', rf'\1"{row}"\2\n\1"{name}"\2', text, flags=re.M)
+        if n != 2:
+            raise SystemExit(f"patch failed: wheel caps {n}")
+    return out, mesh
+
+
 def wheels(uid, body, texts, glow, looks):
     """The exported steel wheels in gloss black with a polished lip."""
     parts, mesh = [], {}
     for axle, text in texts.items():
         name = re.search(rf'"({uid}_wheel_\w+)"', text)[1]
-        i = body.index(f'<geometry id="{name}')
-        geo = body[i:body.index("</geometry>", i)]
-        arrays = {}
-        for key, n in (("POSITION", 3), ("Normal0", 3), ("UV0", 2)):
-            raw = re.search(rf'<float_array id="[^"]*-{key}-array"[^>]*>([^<]*)<', geo)[1].split()
-            arrays[key] = [tuple(map(float, raw[k:k + n])) for k in range(0, len(raw), n)]
         tris = []
-        for m in re.finditer(r'<triangles count="\d+" material="([^"]+)">(.*?)<p>([^<]*)</p>', geo, re.S):
-            idx, step = list(map(int, m[3].split())), m[2].count("<input")
-            for k in range(0, len(idx), 3 * step):
-                t = [(arrays["POSITION"][idx[j]], arrays["Normal0"][idx[j + 1]], arrays["UV0"][idx[j + 2]]) for j in (k, k + step, k + 2 * step)]
-                mat = m[1]
-                if "brushedsteel" in mat:
-                    far = min(math.hypot(p[1], p[2]) for p, _, _ in t)
-                    mat = looks.chrome if far > 16.95 else looks.dark
-                tris.append((mat, t))
+        for mat, t in triangles(body, name):
+            if "brushedsteel" in mat:
+                far = min(math.hypot(p[1], p[2]) for p, _, _ in t)
+                mat = looks.chrome if far > 16.95 else looks.dark
+            tris.append((mat, t))
         mesh[f"{uid}_wheel_black_{axle}"] = tris
         start = {"F": "front", "R": "rear"}[axle]
         text = text.replace(f'"Camso_wheels_{start}_{uid}"', f'"Camso_wheels_{start}_black_{uid}"', 1).replace(f'"{name}"', f'"{uid}_wheel_black_{axle}"')

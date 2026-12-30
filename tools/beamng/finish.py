@@ -52,9 +52,11 @@ class Looks:
             return glow.plain(name, base, diffuseMap=f"scharf_{name}_d.dds", normalMap=f"scharf_{name}_n.dds",
                               diffuseColor=[*tint, 1], roughnessFactor=rough, metallicFactor=0)
         self.headliner = cloth("headliner", (0.50, 0.43, 0.34), 0.95)
-        self.carpet = cloth("carpet", (0.055, 0.052, 0.050), 0.95)
+        self.carpet = cloth("carpet", (0.072, 0.067, 0.064), 0.95)
         self.trunk = glow.plain("trunk", "mi_plastic_matte_black", diffuseMap="scharf_carpet_d.dds", normalMap="scharf_carpet_n.dds", diffuseColor=[0.105, 0.102, 0.098, 1], roughnessFactor=0.95, metallicFactor=0)
+        self.mat = glow.plain("mat", "mi_plastic_matte_black", diffuseMap="scharf_carpet_d.dds", normalMap="scharf_carpet_n.dds", diffuseColor=[0.25, 0.225, 0.21, 1], roughnessFactor=0.95, metallicFactor=0)
         self.zinc = glow.plain("zinc", diffuseColor=[0.34, 0.34, 0.345, 1], roughnessFactor=0.38, metallicFactor=0.35)
+        self.gap = glow.plain("gap", diffuseColor=[0.012, 0.012, 0.013, 1], roughnessFactor=0.85)
         self.hinge = glow.plain("hinge", diffuseColor=[0.060, 0.060, 0.062, 1], roughnessFactor=0.45)
         self.reflector = glow.plain("reflector", diffuseColor=[0.55, 0.012, 0.010, 1], roughnessFactor=0.12)
         self.quilt = cloth("quilt", (0.040, 0.040, 0.042), 0.9)
@@ -102,7 +104,7 @@ class Looks:
                 stage.pop("opacityMap", None)
         glow.new[self.chrome].update({"doubleSided": True, "invertBackFaceNormals": True})
         # Repeat of the textures, in centimetres.
-        self.repeat = {self.nappa: 12, self.boot: 12, self.hide: 18, self.suede: 18, self.headliner: 14, self.carpet: 12, self.trunk: 12, self.vinyl: 12, self.belt: 12, self.quilt: 40, self.fins: 16}
+        self.repeat = {self.nappa: 12, self.boot: 12, self.hide: 18, self.suede: 18, self.headliner: 14, self.carpet: 12, self.trunk: 12, self.mat: 9, self.vinyl: 12, self.belt: 12, self.quilt: 40, self.fins: 16}
 
     def wrap(self, tris):
         """Texture coordinates for the drawn textures, projected along the main direction."""

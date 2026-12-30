@@ -233,7 +233,12 @@ def main(src, dst):
     meshes |= more
     looks = trim[1]
     rims = {a: (car / uid / f"camso_wheels_{a}_{uid}.jbeam").read_text() for a in "FR"}
-    wheels, more = black.wheels(uid, (car / uid / f"{uid}_bodymesh.dae").read_text(), rims, glow, looks)
+    exported = (car / uid / f"{uid}_bodymesh.dae").read_text()
+    alloys, more = black.caps(uid, exported, rims, looks)
+    meshes |= more
+    for axle, text in alloys.items():
+        put(f"{uid}/camso_wheels_{axle}_{uid}.jbeam", text)
+    wheels, more = black.wheels(uid, exported, alloys, glow, looks)
     meshes |= more
     for axle, text in zip("FR", wheels):
         put(f"{uid}/scharf_wheels_black_{axle}_{uid}.jbeam", text)

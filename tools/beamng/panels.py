@@ -309,6 +309,28 @@ def capped(tris, y, ahead):
     return tris
 
 
+LIP = 0.15                                          # this much of a panel gap's walls is paint; below it is dark
+
+
+def shade(tris, deep, dark):
+    """Panel gaps read as dark lines: the lower part of the grooves' walls gets a dark material. deep: gap bottoms -> way in."""
+    out, count, seen, bottoms = [], 0, {}, list(deep)
+    for m, t in tris:
+        foot = [p for p, _, _ in t if key(p) in deep]
+        if "m_carpaint" in m and 0 < len(foot) < 3:
+            way = deep[key(foot[0])]
+            near = lambda p: min(bottoms, key=lambda q: math.dist(p, q)) if key(p) not in seen else seen[key(p)]
+            rise = [0 if key(p) in deep else -dot(add(p, seen.setdefault(key(p), near(p)), -1), way) for p, _, _ in t]
+            if max(rise) > 2 * LIP and all(r == 0 or r > 2 * LIP for r in rise) and abs(dot(t[0][1], way)) < 0.8:
+                level = {p: LIP if r else LIP - 1.63 for (p, _, _), r in zip(t, rise)}      # the grooves are 16 mm deep all over
+                lit, low = clip([(m, t)], level.get)
+                out += lit + [(dark, x) for _, x in low]
+                count += 1
+                continue
+        out.append((m, t))
+    return out, count
+
+
 def cut(body, paint, black, looks):
     """Returns the panels' meshes, the additions to the fixed body and the side mouldings per host."""
     import doors                                            # both build on this module
@@ -327,6 +349,7 @@ def cut(body, paint, black, looks):
     if set(skins) != set(NAMES):
         raise SystemExit(f"patch failed: panels found {sorted(skins)}")
     skins = {n: body.take(r) for n, r in skins.items()}
+    uncut = dict(skins)
     fixed, mesh = [], {}
 
     skins["bonnet"], rest = clip(skins["bonnet"], lambda p: p[1] - cowl(p[0]))
@@ -416,7 +439,29 @@ def cut(body, paint, black, looks):
     turn = lambda p: (p[0] + 0.02 * (p[0] - c[0]), p[1] + 0.025 * (p[1] - c[1]), p[2] + 1.4)
     band = rim(looks.quilt, border(mat).values(), lambda p: p, turn)
     mesh["bonnet"] += mat + band + [(m, [(p, tuple(-k for k in n), uv) for p, n, uv in reversed(t)]) for m, t in band]
-    return mesh, fixed, side, skins
+    deep = {}
+    for n, skin in uncut.items():
+        way = inward(n)
+        for loop in loops(border(skin)):
+            if n in ("bonnet", "boot") or min(p[2] for e in loop.values() for p in e) < 60:
+                deep |= {key(p): way(p) for e in loop.values() for p in e}
+    count = 0
+    for n in mesh:
+        mesh[n], c = shade(mesh[n], deep, looks.gap)
+        count += c
+    walls = [r for r in shell if r not in body.gone and r not in body.tags and "m_carpaint" in body.rows[r][1]
+             and any(key(body.pos[v]) in deep for v in body.corners[r])]
+    lined = []
+    for r in walls:
+        new, c = shade(body.copy([r]), deep, looks.gap)
+        if c:
+            body.gone.add(r)
+            lined += new
+            count += c
+    if count < 400 or not lined:
+        raise SystemExit(f"patch failed: panel gaps {count} {len(lined)}")
+    fixed, c = shade(fixed, deep, looks.gap)
+    return mesh, fixed + lined, side, skins
 
 
 def jambs(skins, paint, black, looks):

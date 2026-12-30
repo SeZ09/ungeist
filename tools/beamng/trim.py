@@ -75,14 +75,37 @@ def sills(body, looks):
     line = [(77.8, 13.2), (77.2, 14.1), (66.0, 14.1), (66.0, SILL - 1.6), (65.5, SILL - 0.4), (64.4, SILL + 0.2), (60.2, SILL + 0.2), (59.3, SILL - 0.2), (59.0, SILL - 1.4), (59.0, 17.9)]
     for s in (-1, 1):
         # A panel beside the feet closes the gap between the tub and the door frame.
-        for z0, z1 in ((13.0, 24.0), (24.0, 35.0), (35.0, 46.0)):
-            kick = [(s * x, 72.0 + (2 + 0.21 * (z - 15) if x > 70 else 0), z) for x, z in ((60.5, z0), (80.9, z0), (80.9, z1), (60.5, z1))]
+        for z0, z1 in ((13.0, 24.0), (24.0, 35.0), (35.0, 46.0), (46.0, 54.0), (54.0, 62.0)):
+            kick = [(s * x, 72.0 + (2 + 0.21 * (z - 15) if x > 70 else 0), z) for x, z in ((56.6, z0), (81.6, z0), (81.6, z1), (56.6, z1))]
             out += panels.face(looks.vinyl, *kick[::-s])
         rings = [[(s * x, y, z) for x, z in line][::s] for y in (72.5, -101)]
         out += loft(looks.vinyl, rings, closed=False)
         out += loft(looks.zinc, [[(s * x, y, SILL + z) for x, z in ((64.0, 0.15), (63.9, 0.4), (60.8, 0.4), (60.7, 0.15))][::s] for y in (62, -22)], closed=False)
         out += doors.sill_name(looks, s, 20, SILL + 0.43)
         out += loft(looks.zinc, [[(s * x, y, SILL + z) for x, z in ((64.0, 0.15), (63.9, 0.4), (60.8, 0.4), (60.7, 0.15))][::s] for y in (-46, -82)], closed=False)
+    return out
+
+
+FLOOR = 17.9                                                # the carpet between sill and tunnel
+
+
+def mats(looks):
+    """Four carpet mats with a bound edge, and a rubber heel plate on the driver's."""
+    out = []
+    for s in (-1, 1):
+        for x0, x1, y0, y1, r in ((20.6, 56.0, 38.0, 66.0, 4.5), (21.5, 56.0, -50.0, -24.0, 4.0)):
+            lo, hi = sorted((s * x0, s * x1))
+            shape = lambda g: rounded(lo - g, y0 - g, hi + g, y1 + g, r + g, 7)
+            ring = lambda g, z: [(x, y, FLOOR + z) for x, y in shape(g)]
+            out += solid.flat(looks.mat, ring(-0.5, 0.72), (0, 0, 1))
+            out += loft(looks.nappa, [ring(g, z) for g, z in ((0.0, 0.0), (0.12, 0.35), (0.0, 0.72), (-0.3, 0.88), (-0.62, 0.86), (-0.8, 0.70))])
+        if s < 0:
+            p = Panel((-36.5, 54.0, FLOOR + 0.72), (1, 0, 0), (0, 1, 0))
+            plate = lambda g: rounded(-10.5 - g, -5.5 - g, 10.5 + g, 5.5 + g, 1.6 + g, 6)
+            out += loft(looks.rubber, [p.ring(plate(0), 0), p.ring(plate(0), 0.16), p.ring(plate(-0.12), 0.24)]) + p.face(looks.rubber, plate(-0.12), 0.24)
+            for i in range(9):
+                bar = lambda g: rounded(-9.3 - g, -4.4 + 1.1 * i - 0.22 - g, 9.3 + g, -4.4 + 1.1 * i + 0.22 + g, 0.2 + g, 3)
+                out += loft(looks.rubber, [p.ring(bar(0.04), 0.22), p.ring(bar(0), 0.40)]) + p.face(looks.rubber, bar(0), 0.40)
     return out
 
 
