@@ -130,3 +130,28 @@ def gasket(k, glass):
     from finish import edging
     out = edging(glass, k.rubber, wide=-1.35, lift=0.42, upward=True) + edging(glass, k.rubber, wide=0.75, lift=0.42, upward=True)
     return out, edging(glass, k.chrome, wide=-0.62, lift=0.56, upward=True)
+
+
+# Telescopic aerial on the left rear wing: foot on the sheet, the wing's slope there, and the way the mast points.
+MAST, MAST_SLOPE, MAST_WAY = (-72.0, -181.0, 80.55), (-0.30, -0.10, 0.95), unit((0.02, -0.22, 1.0))
+
+
+def aerial(k):
+    """Rubber foot and chrome nut that stay, and the three-piece mast that sways."""
+    n = unit(MAST_SLOPE)
+    foot = lathe(k.rubber, MAST, n, [(1.75, -0.5), (1.75, 0.15), (1.55, 0.45), (1.0, 0.75)], 24) + lathe(k.chrome, MAST, n, [(1.0, 0.7), (1.0, 1.2), (0.75, 1.55), (0.45, 1.7), (0, 1.75)], 20)
+    at = lambda s: tuple(p + s * q for p, q in zip(MAST, MAST_WAY))
+    mast = []
+    for a, b, r in ((1.2, 27.0, 0.27), (27.0, 52.0, 0.20), (52.0, 76.0, 0.13)):
+        mast += lathe(k.chrome, at(a), MAST_WAY, [(r, 0), (r, b - a - 0.2), (r * 0.8, b - a)], 12)
+    return foot, mast + lathe(k.chrome, at(76.0), MAST_WAY, [(0.13, -0.1), (0.30, 0.1), (0.36, 0.45), (0.25, 0.8), (0, 0.9)], 12)
+
+
+def no_fin(main, uid):
+    """The export carries a radio fin of the 2000s on the roof."""
+    name = f"{uid}_EFixtureType::EFT_AERIAL3"
+    rows = [r for r in main.split("\n") if name not in r and f"{uid}_efixturetype__eft_aerial3" not in r]
+    gone = main.count("\n") + 1 - len(rows)
+    if not 40 < gone < 80:
+        raise SystemExit(f"patch failed: roof fin {gone}")
+    return "\n".join(rows)

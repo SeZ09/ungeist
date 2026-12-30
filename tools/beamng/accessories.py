@@ -156,6 +156,24 @@ def structure(nodes, hold, shell, anchors, extra=None):
             + "\n".join(beams) + "\n\t\t],\n")
 
 
+def braces(shell, joints, ties):
+    """Stiff beams between the body's nodes nearest to a roll cage's joints."""
+    near = [min(shell, key=lambda s: math.dist(shell[s], p)) for p in joints]
+    pairs = {tuple(sorted((near[a], near[b]))) for a, b in ties if near[a] != near[b]}
+    return ('\t\t"beams": [\n\t\t\t["id1:", "id2:"],\n\t\t\t' + SPRING + ', {"beamSpring":700000, "beamDamp":60, "beamDeform":90000, "beamStrength":"FLT_MAX"},\n'
+            + "\n".join(f'\t\t\t["{a}", "{b}"],' for a, b in sorted(pairs)) + "\n\t\t],\n")
+
+
+def skid(uid, corners, shell, anchors):
+    """A plate that touches the ground before the engine does."""
+    nodes = {f"scharf_guard_{i}_{uid}": p for i, p in enumerate(corners)}
+    text = structure(nodes, {"weight": 1.6, "spring": 400000, "damp": 60, "deform": 40000, "strength": 120000, "many": 8}, shell, anchors)
+    text = text.replace('{"collision":false}, {"selfCollision":false}', '{"collision":true}, {"selfCollision":false}, {"nodeMaterial":"|NM_METAL"}, {"frictionCoef":0.4}', 1)
+    n = list(nodes)
+    faces = [(n[0], n[2], n[1]), (n[1], n[2], n[3]), (n[2], n[4], n[3]), (n[3], n[4], n[5])]
+    return text + '\t\t"triangles": [\n\t\t\t["id1:", "id2:", "id3:"],\n' + "".join(f"\t\t\t{json.dumps(list(f))},\n" for f in faces) + "\t\t],\n"
+
+
 def fog_props(uid, world, tint):
     """The lamps' light: wide, short and slightly down, on their own three nodes each."""
     zero, nodes, props = {"x": 0, "y": 0, "z": 0}, {}, []
@@ -170,8 +188,9 @@ def fog_props(uid, world, tint):
     return nodes, props
 
 
-SLOTS = (("scharf_front", "scharf_front_standard_{uid}", "Front End", True), ("scharf_fogs", "", "Front Fog Lamps", False),
+SLOTS = (("scharf_front", "scharf_front_standard_{uid}", "Front End", True), ("scharf_seats", "scharf_seats_standard_{uid}", "Seats", True), ("scharf_roof", "scharf_roof_standard_{uid}", "Sunroof", True), ("scharf_fogs", "", "Front Fog Lamps", False),
          ("scharf_rack", "", "Roof Rack", False), ("scharf_tow", "", "Tow Bar", False), ("scharf_flaps", "", "Mud Flaps", False),
+         ("scharf_sign", "", "Roof Sign or Beacon", False), ("scharf_guard", "", "Underbody Guard", False), ("scharf_equipment", "", "Cabin Equipment", False), ("scharf_livery", "", "Lettering and Foils", False),
          ("skin_interior", "", "Interior Colour", False))
 
 
@@ -180,7 +199,12 @@ def slots(uid):
     return "".join(f"\t\t\t{json.dumps([kind, default.format(uid=uid), title] + ([{'coreSlot': True}] if core else []))},\n" for kind, default, title, core in SLOTS)
 
 
-def parts(uid, glow, looks, paint, place, world, shell, anchors, fronts, grille):
+def prop_rows(props):
+    return ('\t\t"props": [\n\t\t\t["func", "mesh", "idRef:", "idX:", "idY:", "baseRotation", "rotation", "translation", "min", "max", "offset", "multiplier"],\n'
+            + "".join(f"\t\t\t{json.dumps(p)},\n" for p in props) + "\t\t],\n")
+
+
+def parts(uid, glow, looks, paint, place, world, shell, anchors, fronts, grille, others):
     """Everything in the parts menu that is one mesh on the body, and the two front ends. Returns the file and the meshes."""
     k = Looks(glow, looks, paint)
     looks.repeat |= k.repeat
@@ -200,9 +224,12 @@ def parts(uid, glow, looks, paint, place, world, shell, anchors, fronts, grille)
     for tint, colour in lamps.items():
         nodes, props = fog_props(uid, world, colour)
         text = structure(nodes, {"weight": 0.3, "spring": 60000, "damp": 15, "deform": 4000, "strength": 9000}, shell, anchors)
-        text += ('\t\t"props": [\n\t\t\t["func", "mesh", "idRef:", "idX:", "idY:", "baseRotation", "rotation", "translation", "min", "max", "offset", "multiplier"],\n'
-                 + "".join(f"\t\t\t{json.dumps(p)},\n" for p in props) + "\t\t],\n")
+        text += prop_rows(props)
         table.append(("scharf_fogs", tint, f"Front Fog Lamps, {tint.title()}", 180, row(f"fogs_{tint}", bumper), text))
+    for maker in others:
+        entries, more = maker(k, lambda nodes, hold, extra=None: structure(nodes, hold, shell, anchors, extra))
+        table += [(slot, key, title, value, "".join(row(n, g) for n, g in rows), text) for slot, key, title, value, rows, text in entries]
+        mesh |= {n[len(uid) + 1:]: t for n, t in more.items()}
     out = [f'\t"{slot}_{key}_{uid}": {{\n\t\t"information": {{"authors":"SeZ09", "name":"{title}", "value":{value}}},\n\t\t"slotType": "{slot}",\n{more}'
            f'\t\t"flexbodies": [\n\t\t\t["mesh", "[group]:", "nonFlexMaterials"],\n{rows}\t\t]\n\t}}' for slot, key, title, value, rows, more in table]
     return "{\n" + ",\n".join(out) + "\n}\n", {f"{uid}_{n}": t for n, t in mesh.items()}, k
@@ -226,7 +253,7 @@ INTERIORS = {"black": ((0.055, 0.055, 0.058), (0.10, 0.10, 0.105), (0.16, 0.16, 
              "blue": ((0.165, 0.200, 0.285), (0.19, 0.23, 0.34), (0.30, 0.35, 0.45), (0.050, 0.060, 0.085), (0.78, 0.85, 1.0)),
              "beige": ((0.700, 0.600, 0.485), (0.60, 0.43, 0.31), (0.55, 0.46, 0.36), (0.200, 0.160, 0.120), (1.0, 0.92, 0.80)),
              "brown": ((0.380, 0.243, 0.188), (0.5176, 0.1882, 0.1882), (0.50, 0.32, 0.23), (0.055, 0.052, 0.050), (1, 1, 1))}
-KINDS = {"velour": r"material_\d+_cs_suede_inst|scharf_suede", "cloth": r"material_\d+_cs_cloth_lines_inst", "trim": r"material_\d+_rb_rk_alcantara_master|scharf_rim_leather|scharf_nappa",
+KINDS = {"velour": r"material_\d+_cs_suede_inst|scharf_suede", "cloth": r"material_\d+_cs_cloth_lines_inst|scharf_check", "trim": r"material_\d+_rb_rk_alcantara_master|scharf_rim_leather|scharf_nappa",
          "hide": "scharf_hide", "thread": "scharf_thread", "carpet": "scharf_carpet"}
 
 

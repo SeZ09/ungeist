@@ -17,7 +17,9 @@ import accessories
 import bay
 import black
 import cabin
+import duty
 import extras
+import lamps
 import lighting
 import plate
 import selector
@@ -219,8 +221,8 @@ def main(src, dst):
         return json.dumps(obj, indent=2, ensure_ascii=False) + "\n"
 
     main_file, place = patch_main((car / uid / f"{uid}_main.jbeam").read_text(), log)
-    main_file, lamps, beams = lighting.fade(main_file, uid)
-    need(lamps == 16 and beams == main_file.count('"SPOTLIGHT"'), f"fading lamps {lamps}, beams {beams}")
+    main_file, faded, beams = lighting.fade(main_file, uid)
+    need(faded == 16 and beams == main_file.count('"SPOTLIGHT"'), f"fading lamps {faded}, beams {beams}")
     old_materials = (car / f"{uid}.materials.json").read_text()
     materials = json.loads(patch_materials(old_materials, log))
     glow = lighting.Glow(uid, materials)
@@ -228,8 +230,6 @@ def main(src, dst):
         uid, (car / uid / f"{uid}_bodymesh.dae").read_text(), main_file, glow)
     packages, more = black.packages(uid, *trim, glow)
     meshes |= more
-    put(f"{uid}/scharf_look_{uid}.jbeam", packages)
-    put(f"{uid}/scharf_accessories_{uid}.jbeam", options)
     looks = trim[1]
     rims = {a: (car / uid / f"camso_wheels_{a}_{uid}.jbeam").read_text() for a in "FR"}
     wheels, more = black.wheels(uid, (car / uid / f"{uid}_bodymesh.dae").read_text(), rims, glow, looks)
@@ -240,6 +240,21 @@ def main(src, dst):
     meshes |= {n: looks.wrap(t) for n, t in more.items()}
     for axle, text in steel.items():
         put(f"{uid}/scharf_wheels_steel_{axle}_{uid}.jbeam", text)
+    for axle, text in zip("FR", wheels):                    # the rally car's wheels are painted white all over
+        white = lighting.name(uid, "rally_white")
+        name = f"{uid}_wheel_white_{axle}"
+        meshes[name] = [(white if m in (looks.dark, looks.chrome) else m, t) for m, t in meshes[f"{uid}_wheel_black_{axle}"]]
+        put(f"{uid}/scharf_wheels_gravel_{axle}_{uid}.jbeam", extras.tyres(uid, axle, text.replace(f'"{uid}_wheel_black_{axle}"', f'"{name}"'), "gravel"))
+        put(f"{uid}/scharf_wheels_winter_{axle}_{uid}.jbeam", extras.tyres(uid, axle, steel[axle], "winter"))
+    # Every corner's lamps on their own.
+    rows = lamps.lamp_materials(main_file, glow)
+    names, split = lamps.rename(meshes, rows, uid)
+    own, table = glow.corners
+    lamps.light_up(names | own, rows, glow)
+    files = lamps.crack({"main": main_file, "look": packages, "accessories": options}, split, meshes, glow, looks)
+    main_file = files["main"]
+    put(f"{uid}/scharf_look_{uid}.jbeam", files["look"])
+    put(f"{uid}/scharf_accessories_{uid}.jbeam", files["accessories"])
     source = next(p for p in car.glob("eng_*/camso_engine_*.jbeam"))
     engine, n = re.subn(r'"mainGain": 6,', f'"mainGain": {LOUDNESS},', source.read_text())
     need(n == 1, "engine loudness")
@@ -262,10 +277,12 @@ def main(src, dst):
     engine, dropped = bay.bare((car / uid / f"{uid}_mesh.dae").read_text(), (car / uid / f"camso_engine_structure_{uid}.jbeam").read_text())
     put(f"{uid}/{uid}_mesh.dae", engine)
     log.append(f"engine: {dropped} triangles removed")
-    put("lua/controller/scharfCabin.lua", (Path(__file__).parent / "scharfCabin.lua").read_text())
+    put("lua/controller/scharfCabin.lua", (Path(__file__).parent / "scharfCabin.lua").read_text().replace("--LAMPS--\n", table))
     put("lua/controller/scharfPanels.lua",
         (Path(__file__).parent / "scharfPanels.lua").read_text().replace("--PANELS--\n", panel_table))
-    put("input_actions_scharf.json", dump(cabin.panel_actions() | {"scharf_wipers": {
+    put("lua/controller/scharfDuty.lua", (Path(__file__).parent / "scharfDuty.lua").read_text())
+    put("sounds/twotone.wav", duty.two_tone())
+    put("input_actions_scharf.json", dump(cabin.panel_actions() | duty.ACTIONS | {"scharf_wipers": {
         "order": 1, "title": "Windscreen wiper", "desc": "Off, slow, fast",
         "onDown": "controller.getControllerSafe('scharfCabin').cycleWipers()"}}))
     put("scharf.interaction.json", dump(cabin.interactions()))
@@ -299,7 +316,8 @@ def main(src, dst):
         need(n == parts, rel)
         put(rel, text)
 
-    options = [extras.springs(uid, axle, (car / uid / f"camso_suspension_{axle}_{uid}.jbeam").read_text()) for axle in "FR"]
+    put(f"{uid}/camso_suspension_F_{uid}.jbeam", extras.tie_rods((car / uid / f"camso_suspension_F_{uid}.jbeam").read_text()))
+    options = [extras.springs(uid, axle, (car / uid / f"camso_suspension_{axle}_{uid}.jbeam").read_text(), kind) for kind in extras.KINDS for axle in "FR"]
     options.append(dump(extras.driveline(uid)).strip()[1:-1])
     options.append(dump(black.differential(uid)).strip()[1:-1])
     options.append(dump(colours).strip()[1:-1])
@@ -313,7 +331,8 @@ def main(src, dst):
     info["paints"] = {"Rauchsilber": paints.pop("Default1"),
                       "Tannengrün": paint((0.012, 0.075, 0.035), 0.35, 0.35),
                       "Elfenbein": paint((0.80, 0.73, 0.55), 0.0, 0.4),
-                      "Nachtschwarz": paint((0.006, 0.006, 0.008), 0.2, 0.12), **paints}
+                      "Nachtschwarz": paint((0.006, 0.006, 0.008), 0.2, 0.12),
+                      "Polarweiß": paint((0.80, 0.80, 0.78), 0.0, 0.35), **paints}
     put("info.json", dump(info))
 
     cfg = json.loads((car / f"info_{uid}.json").read_text())
@@ -352,17 +371,43 @@ def main(src, dst):
     put(f"{uid}_black.pc", dump(pc))
     put(f"{uid}_black.png", picture("black"))
 
-    for key, name, text, value, parts, colour in (
+    part = lambda slot, key: {slot: f"{slot}_{key}_{uid}"}
+    feet = lambda key: {f"Camso_wheels_{end}": f"Camso_wheels_{end}_{key}_{uid}" for end in ("front", "rear")}
+    legs = lambda key: {s: f"{s}_{key}_{uid}" for s in ("Camso_coilover_F_strut", "Camso_coilover_R_doublewishbone")}
+    seats = lambda what: {"skin_interior": f"scharf_interior_{what}_{uid}"}
+    quick = {"Power": round(power[0]), "PowerPeakRPM": round(power[1]), "Torque": round(torque[0]), "TorquePeakRPM": round(torque[1])}
+    lazy = {"Camso_Transmission": f"Camso_Transmission_automatic_{uid}", "Camso_finaldrive_rear": f"Camso_finaldrive_rear_automatic_{uid}"}
+    locked = {"Camso_differential_rear": f"Camso_differential_rear_lsd_{uid}", "Camso_finaldrive_rear": f"Camso_finaldrive_rear_sport_{uid}"}
+    for key, name, text, value, parts, colour, more in (
             ("front", "200B Test Front", "Trial of a new front end: pointed grille, round reflectors behind clear glass.", 12900,
-             {"scharf_front": f"scharf_front_test_{uid}"}, "Rauchsilber"),
+             part("scharf_front", "test"), "Rauchsilber", {}),
             ("travel", "200B Travel", "Steel wheels, roof rack with luggage, tow bar, mud flaps, yellow fog lamps and blue velour.", 13700,
-             {"scharf_rack": f"scharf_rack_luggage_{uid}", "scharf_tow": f"scharf_tow_ball_{uid}", "scharf_flaps": f"scharf_flaps_rubber_{uid}",
-              "scharf_fogs": f"scharf_fogs_yellow_{uid}", "skin_interior": f"scharf_interior_blue_cloth_{uid}",
-              "Camso_wheels_front": f"Camso_wheels_front_steel_{uid}", "Camso_wheels_rear": f"Camso_wheels_rear_steel_{uid}"}, "Elfenbein")):
-        put(f"info_{uid}_{key}.json", dump(dict(base, **{"Configuration": name, "Description": text, "Value": value, "defaultPaintName1": colour})))
+             part("scharf_rack", "luggage") | part("scharf_tow", "ball") | part("scharf_flaps", "rubber") | part("scharf_fogs", "yellow") | seats("blue_cloth") | feet("steel"), "Elfenbein", {}),
+            ("sport", "200B Sport", "Lower, stiffer springs, limited-slip differential, short final drive, fog lamps, black interior.", 14900,
+             legs("sport") | locked | part("scharf_fogs", "white") | seats("black_cloth"), "Rauchsilber", {"0-100 km/h": 9.6, "Top Speed": 55.6}),
+            ("sunroof", "200B Sunroof", "Pop-up glass sunroof and beige velour. Click the latch, or give the sunroof a key.", 13500,
+             part("scharf_roof", "popup") | seats("beige_cloth"), "Tannengrün", {}),
+            ("taxi", "200B Taxi", "Automatic, black leather, taximeter and roof sign. The meter runs with the key for it.", 14600,
+             lazy | part("scharf_sign", "taxi") | part("scharf_equipment", "taximeter") | part("scharf_livery", "taxi") | seats("black_leather") | feet("steel") | legs("comfort"), "Elfenbein",
+             {"Transmission": "Automatic", "0-100 km/h": 10.5, "Top Speed": 55.6, "Weight": base["Weight"] + 30}),
+            ("police", "200B Police", "Green and white, blue beacon with two-tone horn: the lightbar key switches both.", 15200,
+             part("scharf_sign", "beacon") | part("scharf_livery", "police") | seats("black_cloth") | feet("steel") | legs("comfort"), "Polarweiß", {}),
+            ("school", "200B Driving School", "Second set of pedals, instructor's mirror and roof sign.", 13900,
+             part("scharf_sign", "school") | part("scharf_equipment", "pedals") | part("scharf_livery", "school") | seats("black_cloth") | feet("steel"), "Rauchsilber", {}),
+            ("rally", "200B Rally", "Black Edition engine, roll cage, buckets, driving lamps, sump guard, raised suspension and gravel tyres.", 31500,
+             part("scharf_seats", "bucket") | part("scharf_equipment", "cage") | part("scharf_fogs", "rally") | part("scharf_guard", "plate") | part("scharf_flaps", "rubber")
+             | part("scharf_livery", "rally") | seats("black_cloth") | feet("gravel") | legs("rally") | locked | {"Camso_Engine": f"Camso_Engine_black_{uid}"}, "Polarweiß",
+             quick | {"0-100 km/h": 8.6, "Top Speed": 55.6, "Weight": base["Weight"] - 15}),
+            ("winter", "200B Winter", "Winter tyres on steel wheels, skis on the roof, yellow fog lamps, mud flaps.", 13600,
+             part("scharf_rack", "skis") | part("scharf_flaps", "rubber") | part("scharf_fogs", "yellow") | feet("winter"), "Rauchsilber", {})):
+        row = dict(base, **{"Configuration": name, "Description": text, "Value": value, "defaultPaintName1": colour}, **more)
+        row["Weight/Power"] = round(row["Weight"] / row["Power"], 4)
+        put(f"info_{uid}_{key}.json", dump(row))
         pc = json.loads((car / f"{uid}.pc").read_text())
         pc["parts"].update(parts)
         pc["paints"] = [info["paints"][colour]] * 3
+        if "Camso_finaldrive_rear" in parts:
+            pc.pop("vars", None)
         put(f"{uid}_{key}.pc", dump(pc))
         put(f"{uid}_{key}.png", picture(key))
 

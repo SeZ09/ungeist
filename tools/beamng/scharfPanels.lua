@@ -11,6 +11,8 @@ local SOUND = {
 }
 local nodeOf = {}                        -- where each panel's latch is
 local state = {}
+local frame = {}                         -- the nodes a panel is made of, with their distances when new
+local STUCK = {door = 0.09, lid = 0.14}  -- metres of bending
 
 local function approach(value, target, step)
   if value < target then return math.min(value + step, target) end
@@ -61,16 +63,46 @@ local function updateGFX(dt)
   end
 end
 
+-- A panel that is bent too far sticks in its frame.
+local function jammed(name)
+  local set = frame[name]
+  if not set then return false end
+  local ok, much = pcall(function()
+    local worst = 0
+    for i, a in ipairs(set) do
+      a.now = obj:getNodePosition(a.cid)
+      for j = 1, i - 1 do
+        local b = set[j].now
+        worst = math.max(worst, math.abs(math.sqrt((a.now.x - b.x) ^ 2 + (a.now.y - b.y) ^ 2 + (a.now.z - b.z) ^ 2) - a.rest[j]))
+      end
+    end
+    return worst
+  end)
+  return ok and much > (name:find("^door") and STUCK.door or STUCK.lid)
+end
+
+local function open(name)
+  if state[name].target == 0 and jammed(name) then
+    if sounds and sounds.playSoundOnceFollowNode then
+      pcall(sounds.playSoundOnceFollowNode, "event:>Vehicle>Interior>Handbrake_Ratchet>Ratchet_07_Thump", nodeOf[name] or 0, 0.8)
+    end
+    if guihooks then guihooks.message((name:find("^door") and "Door" or name == "boot" and "Boot" or "Bonnet") .. " jammed", 2, "scharf.jam") end
+    return
+  end
+  state[name].target = 1
+end
+
 local function toggle(name)
   local s = state[name]
-  if s then s.target = 1 - s.target end
+  if not s then return end
+  if s.target == 1 then s.target = 0 else open(name) end
 end
 
 -- Closes everything if anything is open, otherwise opens it.
 local function toggleAll()
-  local open = false
-  for _, s in pairs(state) do open = open or s.target == 1 end
-  for _, s in pairs(state) do s.target = open and 0 or 1 end
+  local anyOpen = false
+  for _, s in pairs(state) do anyOpen = anyOpen or s.target == 1 end
+  for name, s in pairs(state) do if anyOpen then s.target = 0 else open(name) end end
 end
 
 local function reset()
@@ -82,9 +114,17 @@ end
 
 local function init()
   local names = {}
+  frame = {}
   for name in pairs(PANELS) do names["scharf_" .. name .. "_h"] = name end
   for _, n in pairs(v and v.data and v.data.nodes or {}) do
     if names[n.name] then nodeOf[names[n.name]] = n.cid end
+    local panel = n.pos and (n.name or ""):match("^scharf_([%w_]+)_%a$")
+    if panel and PANELS[panel] then
+      local set = frame[panel] or {}
+      local a = {cid = n.cid, x = n.pos.x, y = n.pos.y, z = n.pos.z, rest = {}}
+      for j, b in ipairs(set) do a.rest[j] = math.sqrt((a.x - b.x) ^ 2 + (a.y - b.y) ^ 2 + (a.z - b.z) ^ 2) end
+      set[#set + 1], frame[panel] = a, set
+    end
   end
   reset()
 end

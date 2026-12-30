@@ -74,6 +74,8 @@ class Looks:
         self.hide = glow.plain("hide", "cs_suede_inst", diffuseMap="scharf_leather_d.dds", normalMap="scharf_leather_n.dds",
                                diffuseColor=[0.66, 0.385, 0.28, 1], roughnessFactor=0.50)
         self.suede = glow.plain("suede", "cs_suede_inst", diffuseMap="scharf_velour_d.dds", normalMap="scharf_velour_n.dds", roughnessFactor=0.92)
+        self.check = glow.plain("check", "cs_cloth_lines_inst", diffuseMap="scharf_pepita_d.dds", normalMap="scharf_pepita_n.dds", normalMapStrength=1, metallicFactor=0,
+                                useAnisotropic=True, roughnessFactor=0.90)
         self.thread = glow.plain("thread", diffuseColor=[0.50, 0.32, 0.23, 1], roughnessFactor=0.85)
         self.fan = glow.plain("fan", diffuseColor=[0.52, 0.49, 0.38, 1], roughnessFactor=0.5)
         self.print = glow.plain("print", diffuseColor=[0.34, 0.34, 0.34, 1], roughnessFactor=0.6)
@@ -88,7 +90,7 @@ class Looks:
         self.glass = {n: glow.plain(f"glass_{n}", GLASS) for n in ("windscreen", "rear", "door")}
         self.cracked = glow.plain("glass_cracked", GLASS, opacityMap="scharf_cracks_o.dds", opacityFactor=1,
                                   diffuseColor=[0.72, 0.78, 0.76, 1], roughnessFactor=0.35)
-        for m in (self.hide, self.suede, self.rim, self.nappa, self.boot):         # the export's own shine and shadows do not fit these
+        for m in (self.hide, self.suede, self.check, self.rim, self.nappa, self.boot):         # the export's own shine and shadows do not fit these
             for k in ("roughnessMap", "ambientOcclusionMap"):
                 glow.new[m]["Stages"][0].pop(k, None)
         self.gone = glow.plain("glass_gone", GLASS, opacityFactor=0, diffuseColor=[0, 0, 0, 0])
@@ -118,6 +120,34 @@ class Looks:
 
 # ---------------------------------------------------------------- before the shell is cut
 
+def raised(body, rows):
+    """The exported chrome strips lie flush in the sheet and flicker. They get a flank and a rounded face."""
+    at = {v for r in rows for v in body.corners[r]}
+    middle = sum(f(body.pos[v][2] for v in at) for f in (min, max)) / 2
+    off = {v: body.pos[v][2] - middle for v in at}
+    out = {}
+    for r in rows:
+        if all(abs(off[v]) > 0.12 for v in body.corners[r]):    # not the ridge behind the sheet
+            a, b, c = (body.pos[v] for v in body.corners[r])
+            n = cross(panels.add(b, a, -1), panels.add(c, a, -1))
+            for v in body.corners[r]:
+                out.setdefault(tuple(round(k, 1) for k in body.pos[v][:2]), []).append(n)
+    way = {k: unit((sum(n[0] for n in ns), sum(n[1] for n in ns), 0)) for k, ns in out.items()}
+    new = {}
+    for v in at:
+        w = way.get(tuple(round(k, 1) for k in body.pos[v][:2]))
+        if w and abs(off[v]) > 0.12:
+            edge = abs(off[v]) > 0.6
+            new[v] = unit((*w[:2], math.copysign(1.1 if edge else 0.3, off[v])))
+            body.pos[v] = panels.add(body.pos[v], w, 0.10 if edge else 0.36)
+    for r in rows:
+        idx = body.rows[r][2]
+        for k in (0, 4, 8):
+            if int(idx[k]) in new:
+                body.nor.append(new[int(idx[k])])
+                idx[k + 1] = str(len(body.nor) - 1)
+
+
 def prepare(body, looks):
     """Remove the stray cylinder; give chrome strips and lamp glasses their own materials."""
     stray = body.part(*STRAY)
@@ -136,6 +166,8 @@ def prepare(body, looks):
         if outside and (strip or recess) and painted:
             body.tag(painted, looks.chrome)
             count["chrome"] += len(painted)
+            if strip:
+                raised(body, p)
         if lo[2] > 116 and max(abs(lo[0]), abs(hi[0])) < 10:
             glass = [r for r in p if GLASS in body.rows[r][1]]
             body.tag(glass, looks.dome)

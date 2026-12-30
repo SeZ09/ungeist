@@ -10,6 +10,7 @@ y forward, z up).
 """
 import math
 
+import seats
 import solid
 from vectors import cross, dot, unit
 
@@ -405,7 +406,7 @@ def cut(body, paint, black, looks):
         fixed += rest
         side |= {f"side_{s}": ahead, f"side_f{s}": front, f"side_r{s}": rear}
 
-    fixed += jambs(skins, paint, black)
+    fixed += jambs(skins, paint, black, looks)
     fixed += engine_bay(skins["bonnet"], paint, black)
     fixed += trunk.build(body, skins["boot"], paint, looks, scuttle) + doors.on_body(looks, skins, paint)
     mesh["boot"] += trunk.lid(skins["boot"], looks)
@@ -418,7 +419,7 @@ def cut(body, paint, black, looks):
     return mesh, fixed, side, skins
 
 
-def jambs(skins, paint, black):
+def jambs(skins, paint, black, looks):
     out = []
     for s in "lr":
         way = inward(f"door_f{s}")
@@ -435,6 +436,14 @@ def jambs(skins, paint, black):
         for line in chains(edges):                          # the rubber the doors close on
             line = [q for i, q in enumerate(line) if not i or math.dist(q, line[i - 1]) > 0.8]
             out += solid.hose(black, [add(p, way(p), depth(p) + 0.4) for p in line], 0.75, 8, 1)
+        rear = [e for k, e in outer["r"].items() if k not in shared]
+        side = {}
+        for p in (q for e in rear for q in e):              # the opening's edge beside the rear seat, from the wheel arch up
+            if p[1] < -92 and 17 < p[2] < BELT + 22:
+                side[round(p[2], 1)] = add(add(p, way(p), depth(p) + 0.9), (0, -0.6, 0))
+        line = [side[z] for z in sorted(side)]
+        line = [p for i, p in enumerate(line) if not i or p[2] - line[i - 1][2] > 0.8]
+        out += seats.quarter(looks, line, 1 if line[0][0] > 0 else -1)
         # B-pillar, behind the gap between the doors.
         line = sorted({key(p) for k in shared for p in outer["f"][k]}, key=lambda p: p[2])
         line = [p for i, p in enumerate(line) if not i or p[2] - line[i - 1][2] > 0.5]
@@ -443,6 +452,8 @@ def jambs(skins, paint, black):
         def ring(p):                                        # beside the windows it stands behind the doors' lining
             a, b = (5.2, 9.6) if p[2] > BELT else (4.8, 8.6)
             return [add(p, (way(p)[0] * i, y, 0)) for i, y in ((a, 5), (a, -5), (b, -5), (b, 5))]
+        s = 1 if line[0][0] > 0 else -1
+        out += seats.belt(looks, [tuple(c + (e - c) / 2 for c, e in zip(ring(p)[2], ring(p)[3])) for p in line], s)
         for a, b in zip(line, line[1:]):
             ra, rb = ring(a), ring(b)
             for i in range(4):

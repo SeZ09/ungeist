@@ -11,6 +11,7 @@ local WIPER_NAME = {[0] = "off", "slow", "fast"}
 
 local plane, throw, lastGear, kick = 0, 0, 0, 0
 local turn, wiperStalk, key, temp = 0, 0, 0, 50
+local sway = {at = 0, rate = 0, time = 0}
 local wiperMode, wiperPhase = 0, 0
 local sequential, engine
 
@@ -20,8 +21,8 @@ local TANK, RESERVE = 60, 0.12           -- litres, share of the tank
 local ECON_TOP, ECON_STEP = 20, 0.4      -- litres per 100 km at the end of the scale, seconds per reading
 local BULB_CHECK = 3                     -- seconds
 local switches = {ac = 0, rear = 0, seat = 0, rear_fog = 0, front_wiper = 0,
-                  window_fl = 0, window_fr = 0, window_rl = 0, window_rr = 0, visor_l = 0, visor_r = 0, glovebox = 0}
-local SWITCH_SPEED = {visor_l = 2.2, visor_r = 2.2, glovebox = 2.5}
+                  window_fl = 0, window_fr = 0, window_rl = 0, window_rr = 0, visor_l = 0, visor_r = 0, glovebox = 0, sunroof = 0}
+local SWITCH_SPEED = {visor_l = 2.2, visor_r = 2.2, glovebox = 2.5, sunroof = 1.6}
 local WINDOW = {window_fl = true, window_fr = true, window_rl = true, window_rr = true}
 local GLASS_TIME = {fl = 3.5, fr = 3.5, rl = 2.2, rr = 2.2}   -- seconds from shut to open
 local glass, glassWay = {fl = 0, fr = 0, rl = 0, rr = 0}, {}  -- 0 shut, 1 open; and which way it is moving
@@ -38,9 +39,17 @@ local tripPeg = 0
 local rearFog, fan, lightSwitch = 0, 0, 0
 local econ, econWant, econTime, econFuel, econWay = 0, 0, 0, nil, 0
 
+--LAMPS--
+-- How far the sheet metal around a lamp may bend before it goes out, in metres.
+local LIMITS = {highbeam = 0.035, lowbeam = 0.05, signal_L = 0.03, signal_R = 0.03, taillight = 0.055, brakelight = 0.045,
+                reverselight = 0.035, rearfog = 0.05}
+local HORN_BENT, HORN_CHANCE, HORN_TIME = 0.065, 0.4, 25
+local corners, lamps, nose = {}, {}, nil
+local damageTime, hornTime, hornDone = 0, 0, false
+
 local CLICK, BUTTON, THUMP = "event:>Vehicle>Interior>Light>BM1_On", "event:>Vehicle>Interior>Handbrake_Ratchet>Ratchet_07_Button",
                             "event:>Vehicle>Interior>Handbrake_Ratchet>Ratchet_07_Thump"
-local SWITCH_SOUND = {glovebox = {BUTTON, 0.6}, visor_l = {THUMP, 0.25}, visor_r = {THUMP, 0.25}}
+local SWITCH_SOUND = {sunroof = {THUMP, 0.4}, glovebox = {BUTTON, 0.6}, visor_l = {THUMP, 0.25}, visor_r = {THUMP, 0.25}}
 local dashNode, frontFogs = 0, false     -- where clicks come from; whether the fog light key has lamps of its own
 
 -- Sounds are an extra: nothing else may stop because the game does not know one.
@@ -207,10 +216,74 @@ local function warnings(dt, e, level, coolant)
   e.scharf_radio, e.scharf_climate = radio, climate
 end
 
+-- How far the nodes around something have been pushed together or apart, in metres.
+local function bent(set)
+  local worst = 0
+  for i, a in ipairs(set) do
+    a.now = obj:getNodePosition(a.cid)
+    for j = 1, i - 1 do
+      local b = set[j]
+      local x, y, z = a.now.x - b.now.x, a.now.y - b.now.y, a.now.z - b.now.z
+      worst = math.max(worst, math.abs(math.sqrt(x * x + y * y + z * z) - a.rest[j]))
+    end
+  end
+  return worst
+end
+
+local function measured(set)
+  local ok, much = pcall(bent, set)
+  return ok and much or 0
+end
+
+local function damage(dt, e)
+  damageTime = damageTime + dt
+  if damageTime > 0.12 then
+    damageTime = 0
+    for _, c in ipairs(corners) do c.bent = math.max(c.bent, measured(c.set)) end
+    if nose then nose.bent = math.max(nose.bent, measured(nose)) end
+    for _, l in ipairs(lamps) do
+      local much = l.corner.bent / l.limit
+      -- Loose for a while before it goes out for good.
+      l.on = much < 0.6 and 1 or much < 1 and (math.random() < 0.8 and 1 or 0.15) or 0
+    end
+    if nose and nose.bent > HORN_BENT and not hornDone then
+      hornDone = true                    -- once; pressing the horn lets go of it again
+      if math.random() < HORN_CHANCE then
+        hornTime = HORN_TIME
+        if electrics.horn then pcall(electrics.horn, true) end
+      end
+    end
+  end
+  if hornTime > 0 then
+    hornTime = hornTime - dt
+    if hornTime <= 0 and electrics.horn then pcall(electrics.horn, false) end
+  end
+  for _, l in ipairs(lamps) do e[l.name] = (e[l.from] or 0) * l.on end
+end
+
+-- The aerial leans in the wind and swings when the car pitches: degrees, a lightly damped spring at 3 Hz.
+local function swayAerial(dt, e)
+  local push = 0
+  if sensors then push = math.max(-15, math.min(15, sensors.gy or 0)) * 0.22 end
+  local speed = e.airspeed or e.wheelspeed or 0
+  push = push + math.min(3, speed * speed * 0.0011) * (1 + 0.15 * math.sin(sway.time * 17))
+  sway.time = (sway.time + dt) % 1000
+  local left = math.min(dt, 0.1)
+  while left > 0 do
+    local step = math.min(left, 0.004)
+    sway.rate = sway.rate + ((push - sway.at) * 355 - sway.rate * 2.6) * step
+    sway.at = sway.at + sway.rate * step
+    left = left - step
+  end
+  e.scharf_aerial = math.max(-12, math.min(12, sway.at))
+end
+
 local function updateGFX(dt)
   local e = electrics.values
+  damage(dt, e)
   moveStick(dt, e)
   moveClock(e)
+  swayAerial(dt, e)
 
   turn = approach(turn, (e.signal_right_input or 0) - (e.signal_left_input or 0), dt * 10)
   e.scharf_turn = turn
@@ -292,11 +365,45 @@ local function reset()
   moving, checkTime, radio, climate = {}, BULB_CHECK, 0, 0
   beltTime, revs, fuel, tripPeg, rearFog = BELT_REMINDER, 0, 0, 0, 0
   econ, econWant, econTime, econFuel, econWay = 0, 0, 0, nil, 0
+  for _, c in ipairs(corners) do c.bent = 0 end
+  for _, l in ipairs(lamps) do l.on = 1 end
+  if nose then nose.bent = 0 end
+  damageTime, hornTime, hornDone = 0, 0, false
   glass, glassWay, lastWay, dome, bootLight = {fl = 0, fr = 0, rl = 0, rr = 0}, {}, {}, 0, 0
   updateGFX(0)
 end
 
+-- The nodes by name, with their distances when new.
+local function gather(names, all)
+  local set = {bent = 0}
+  for _, name in ipairs(names) do
+    local n = all[name]
+    if n and n.pos then
+      local a = {cid = n.cid, x = n.pos.x, y = n.pos.y, z = n.pos.z, rest = {}}
+      for j, b in ipairs(set) do a.rest[j] = math.sqrt((a.x - b.x) ^ 2 + (a.y - b.y) ^ 2 + (a.z - b.z) ^ 2) end
+      set[#set + 1] = a
+    end
+  end
+  return set
+end
+
+local function watch()
+  local all = {}
+  for _, n in pairs(v and v.data and v.data.nodes or {}) do if n.name then all[n.name] = n end end
+  corners, lamps = {}, {}
+  for c, names in pairs(CORNERS or {}) do
+    local set = gather(names, all)
+    local one = {set = set, bent = 0}
+    corners[#corners + 1] = one
+    for f, limit in pairs(LIMITS) do
+      lamps[#lamps + 1] = {name = f .. "_filament_" .. c, from = f .. "_filament", corner = one, limit = limit, on = 1}
+    end
+  end
+  nose = gather(NOSE or {}, all)
+end
+
 local function init()
+  watch()
   local gearbox = powertrain and powertrain.getDevice("gearbox")
   sequential = gearbox ~= nil and gearbox.type == "sequentialGearbox"
   engine = powertrain and powertrain.getDevice("mainEngine")

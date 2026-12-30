@@ -11,8 +11,14 @@ def number(value):
     return f"{value:.6f}".rstrip("0").rstrip(".")
 
 
-def springs(uid, axle, text):
-    """A stiffer, lower copy of the exported road springs and dampers."""
+KINDS = {"sport": ("Sport Springs and Dampers", STIFFER, LOWER, DAMPING, 0),
+         "rally": ("Rally Springs and Dampers, Raised", {"F": 1.45, "R": 1.40}, {"F": -0.045, "R": -0.045}, 1.7, 0.05),
+         "comfort": ("Self-Levelling Heavy-Duty Springs", {"F": 1.08, "R": 1.22}, {"F": -0.004, "R": -0.008}, 1.12, 0)}
+
+
+def springs(uid, axle, text, which="sport"):
+    """A copy of the exported road springs and dampers: stiffer and lower, or raised with more travel."""
+    title, STIFFER, LOWER, DAMPING, travel = KINDS[which]
     kind = {"F": "Camso_coilover_F_strut", "R": "Camso_coilover_R_doublewishbone"}[axle]
     start = text.index(f'"{kind}_{uid}": {{')
     part = text[start:text.index(f'"{kind}_race_{uid}": {{')].rstrip().rstrip(",")
@@ -25,10 +31,14 @@ def springs(uid, axle, text):
     part, c = re.subn(r'"(beamDamp|beamDampRebound|beamDampFast|beamDampReboundFast)":(\d{3,}\.\d+)',
                       lambda m: f'"{m[1]}":{number(float(m[2]) * DAMPING)}', part)
     name = {"F": "Front", "R": "Rear"}[axle]
-    part, d = re.subn(r'"name":"[^"]*Coilovers"', f'"name":"200B Sport Springs and Dampers, {name}"', part, count=1)
+    part, d = re.subn(r'"name":"[^"]*Coilovers"', f'"name":"200B {title}, {name}"', part, count=1)
     if (a, b, d) != (1, 2, 1) or c < 7:
         raise SystemExit(f"patch failed: springs {axle} {(a, b, c, d)}")
-    return part.replace(f'"{kind}_{uid}"', f'"{kind}_sport_{uid}"', 1).replace('"value":200', '"value":450', 1)
+    if travel:
+        part, n = re.subn(r'"longBoundRange":([\d.]+)', lambda m: f'"longBoundRange":{number(float(m[1]) + travel)}', part)
+        if n != 2:
+            raise SystemExit(f"patch failed: travel {axle} {n}")
+    return part.replace(f'"{kind}_{uid}"', f'"{kind}_{which}_{uid}"', 1).replace('"value":200', '"value":450', 1)
 
 
 def driveline(uid):
@@ -47,3 +57,31 @@ def driveline(uid):
             "information": {"authors": "SeZ09", "name": f"{FINAL:.2f} Rear Final Drive (Sport)", "value": 200},
             "slotType": "Camso_finaldrive_rear",
             "rearDiff": {"gearRatio": FINAL}}}
+
+
+def tie_rods(text):
+    """The exported tie rods could hold the weight of a lorry. These bend in a hard hit, and the car then pulls to one side."""
+    text, n = re.subn(r'(//tie rod ends.*?)"beamDeform":[\d.]+,"beamStrength":[\d.]+', r'\1"beamDeform":40000,"beamStrength":130000', text, count=1, flags=re.S)
+    if n != 1:
+        raise SystemExit("patch failed: tie rods")
+    return text
+
+
+# Tyres for loose ground: how the coefficients of the exported road tyre change.
+TYRES = {"gravel": ("Gravel Tyres on White Wheels", {"treadCoef": 0.95, "frictionCoef": 0.90, "softnessCoef": 0.75}, 1.0),
+         "winter": ("Winter Tyres on Steel Wheels", {"treadCoef": 0.85, "frictionCoef": 0.93, "softnessCoef": 0.85}, 1.0)}
+
+
+def tyres(uid, axle, text, which):
+    """text: a wheel part file; returns it with another tyre, under another name."""
+    title, grip, _ = TYRES[which]
+    end = {"F": "front", "R": "rear"}[axle]
+    text, a = re.subn(rf'"Camso_wheels_{end}_\w+"', f'"Camso_wheels_{end}_{which}_{uid}"', text, count=1)
+    text, b = re.subn(r'"name":"[^"]*"', f'"name":"{title}, {end.title()}"', text, count=1)
+    for k, v in grip.items():
+        text, n = re.subn(rf'\{{"{k}":[\d.]+\}}(?=, //)', f'{{"{k}":{v}}}', text)
+        if n != 1:
+            raise SystemExit(f"patch failed: tyres {k} {n}")
+    if (a, b) != (1, 1):
+        raise SystemExit("patch failed: tyres")
+    return text

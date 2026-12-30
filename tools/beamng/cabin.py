@@ -8,6 +8,7 @@ the exported speedometer needle does.
 import json
 import math
 import re
+from types import SimpleNamespace
 
 import accessories
 import bay
@@ -17,15 +18,21 @@ import controls
 import crumple
 import dash
 import doors
+import duty
 import exterior
 import front
 import finish
 import hinges
+import lamps
 import lighting
+import livery
 import mirrors
 import panels
+import rally
+import seats
 import selector
 import solid
+import sunroof
 import surfaces
 import trim as inside
 import wheel
@@ -299,9 +306,12 @@ def build(uid, dae, main, glow):
     for n, (x, y) in WINDOWS.items():
         frames[n] = Frame(uid, n, world((x, y, 43.2)), (-1, 0, 0), REARWARD)
     pivot, axis = wheel_pivot(main, dy, dz)
-    dials = cluster.Looks(glow, looks.vinyl)
+    dials = instruments_looks = cluster.Looks(glow, looks.vinyl)
     tris = {name: body.part(*box) for name, box in PARTS.items()}
-    fixtures = inside.restraints(body, looks) + inside.backs(body, looks) + inside.tunnel(looks) + inside.sills(body, looks)
+    seats.remove(body)
+    chairs = inside.restraints(body, looks) + seats.front(looks) + seats.bench(looks)
+    chairs += seats.fittings(body)
+    fixtures = inside.tunnel(looks) + inside.sills(body, looks)
     head, inner_glass, *inner_view = mirrors.inner(body, looks, world)
     frames["mirror"] = Frame(uid, "mirror", inner_view[0], inner_view[1], RIGHTWARD)
     main, side_mirrors = mirrors.outside(main, outlines, looks, dy, dz)
@@ -402,11 +412,24 @@ def build(uid, dae, main, glow):
     mesh[f"{uid}_wiper"] = frames["wiper"].local(exterior.wiper(outer), world)
     props.append(frames["wiper"].row("scharf_wiper", f"{uid}_wiper", -WIPER_SWEEP, 0, 1))
     main = main.replace(row[0], "", 1)
+    main = exterior.no_fin(main, uid)
+    foot, mast = exterior.aerial(outer)
+    frames["aerial"] = Frame(uid, "aerial", world(exterior.MAST), (1, 0, 0), REARWARD)
+    props.append(add("aerial", "aerial", "scharf_aerial", 1, -12, 12, mast))
+    fixed += foot
     engine_side, bay_side = bay.build(glow, looks, paint)
     flex = {f"{uid}_bay": bay_side, f"{uid}_dashboard": moulding, f"{uid}_inside": fixtures + head, f"{uid}_mirror_int": inner_glass}
     main = hang(main, frames.values(), props)
     main = clickable(uid, main, frames)
     # The outer sheet ahead of the cabin and behind it, in finer pieces: they can bend.
+    painted = [r for r in range(len(body.rows)) if r not in body.gone and "_m_carpaint" in body.rows[r][1] and r not in body.tags]
+    outside = {f"scharf_{n}": t for n, t in skins.items()} | {"CarBody": body.copy(painted)}
+    above = [r for r in painted if min(body.pos[v][2] for v in body.corners[r]) > 112]
+    plug, around = sunroof.cut(body.take(above), sunroof.HOLE)
+    lining, fixed = sunroof.cut(fixed, sunroof.HOLE)
+    if any(m != looks.headliner for m, _ in lining) or len(plug) < 4 or len(lining) < 4:
+        raise SystemExit(f"patch failed: roof {len(plug)}, lining {len(lining)}")
+    fixed += around
     metal = [r for r in range(len(body.rows)) if r not in body.gone and "_m_carpaint" in body.rows[r][1] and r not in body.tags
             and not -140 < sum(body.pos[v][1] for v in body.corners[r]) / 3 < 100]
     sheet = panels.fine(body.take(metal), 13)
@@ -456,12 +479,36 @@ def build(uid, dae, main, glow):
     grille = re.search(rf'^\s*(\["{uid}_efixturetype__eft_grill4\w*", .*\]),?\s*$\n', main, re.M)
     main = main.replace(grille[0], "", 1)
     fronts = old_front, front.build(glow, looks, paint, lamp_glass)
-    options, more, extra = accessories.parts(uid, glow, looks, paint, row[2], world, body_nodes(main), anchors, fronts, grille[1])
+    kit = SimpleNamespace(uid=uid, glow=glow, looks=looks, world=world, Frame=Frame, props=accessories.prop_rows, sheets=livery.Sheets(outside | {"rear": screens["rear"]}),
+                          pedals=tris, chairs=chairs, pads=controls.PADS, hung=controls.HUNG, organ=controls.ORGAN, paint=paint)
+
+    def at_work(extra, structure):
+        kit.structure = structure
+        return duty.parts(kit, duty.Looks(glow, looks, extra, instruments_looks))
+
+    def overhead(extra, structure):
+        kit.structure = structure
+        kit.triggers = lambda rows, links: triggers(rows, links)
+        return sunroof.parts(kit, plug + lining, around)
+
+    def on_gravel(extra, structure):
+        """The cage ties the body's nodes to each other, the guard slides over stones."""
+        kit.structure, shell = structure, body_nodes(main)
+        kit.stiffen = lambda: accessories.braces(shell, [world(p) for p in rally.JOINTS], rally.TIES)
+        kit.skid = lambda: accessories.skid(uid, [world(p) for p in rally.CORNERS], shell, anchors)
+        return rally.parts(kit, rally.Looks(glow, looks, extra, glow.plain("rally_white", diffuseColor=[0.82, 0.82, 0.80, 1], roughnessFactor=0.38)))
+    options, more, extra = accessories.parts(uid, glow, looks, paint, row[2], world, body_nodes(main), anchors, fronts, grille[1], [at_work, on_gravel, overhead])
     mesh |= more
     main, k = re.subn(r'(\["scharf_look", [^\n]*\n)', lambda m: m[1] + accessories.slots(uid), main, count=1)
     if k != 1:
         raise SystemExit("patch failed: parts menu")
-    fresh = [m for m in glow.names() if m not in rename.values()]
+    glow.lamps = lamps.lamp_materials(main, glow)
+    own = lamps.tag(body, glow.lamps)
+    main, around = lamps.sensors(lamps.beams(main), body_nodes(main), world, insert_structure)
+    ahead = world((0, 200, 48))
+    near = sorted(body_nodes(main).items(), key=lambda i: math.dist(i[1], ahead))
+    glow.corners = own, lamps.table(around, [n for n, _ in near[:6]])
+    fresh = [m for m in glow.names() if m not in rename.values()] + sorted(f"{m}_{c}" for m, c in own)
     mesh = {n: looks.wrap([(rename.get(m, m), t) for m, t in g]) for n, g in mesh.items()}
     count |= {"crumple": zones, "dents": len(made), "old plate": plate_size, "old dashboard": old, "trim": added}
     return body.write(rename, fresh), mesh, props, manual, auto, main, count, lua, (look, looks, row[2], skins, exterior.tip(outer)), (options, extra)
@@ -590,16 +637,20 @@ def split_looks(uid, main, body, looks, ranged, opening, trim):
 def clickable(uid, main, frames):
     """Switches that can be clicked. Balls around the pivots, so nothing depends on how a box is measured."""
     zero = {"x": 0, "y": 0, "z": 0}
-    head = ["id", "idRef:", "idX:", "idY:", "type", "size", "baseRotation", "rotation", "translation", "baseTranslation"]
     size = {**dict.fromkeys(ROCKERS, 0.017), **dict.fromkeys(WINDOWS, 0.012), **dict.fromkeys(KNOBS, 0.016), "handbrake": 0.03, "trip_reset": 0.012, "visor_l": 0.06, "visor_r": 0.06, "glovebox": 0.07}
     mesh = {**{n: f"{uid}_switch_{n}" for n in (*ROCKERS, *WINDOWS)}, **{n: f"{uid}_knob_{n}" for n in KNOBS},
             "handbrake": f"{uid}_handbrake", "trip_reset": f"{uid}_trip_reset", "visor_l": f"{uid}_visor_l", "visor_r": f"{uid}_visor_r", "glovebox": f"{uid}_glovebox"}
     rows = [[f"scharf_{n}", *frames[n].nodes(), "sphere", r, zero, zero, zero, zero, {"mesh": mesh[n]}] for n, r in size.items()]
     links = [[f"scharf_{n}", "action0", f"scharf_{n}"] for n in size]
-    out = ""
+    return main.replace('"electrics"', triggers(rows, links) + '"electrics"', 1)
+
+
+def triggers(rows, links):
+    """What can be clicked, and which action each click starts."""
+    out, head = "", ["id", "idRef:", "idX:", "idY:", "type", "size", "baseRotation", "rotation", "translation", "baseTranslation"]
     for section, top, body in (("triggers2", head, rows), ("triggerEventLinks2", ["triggerId:triggers2", "triggerInput", "inputAction"], links)):
         out += f'"{section}": [\n' + "".join(f"\t\t\t{json.dumps(r)},\n" for r in [top, *body]) + "\t\t],\n\n\t\t"
-    return main.replace('"electrics"', out + '"electrics"', 1)
+    return out
 
 
 def handles(uid, main, hinged):
@@ -650,7 +701,7 @@ def interactions():
     acts |= {n: (t, call("press", f"'{n}'")) for n, t in (("ac", "Air conditioning"), ("rear", "Rear window heater"),
                                                           ("seat", "Seat heating"), ("rear_fog", "Rear fog lamps"),
                                                           ("visor_l", "Sun visor, driver"), ("visor_r", "Sun visor, passenger"),
-                                                          ("glovebox", "Glovebox"))}
+                                                          ("glovebox", "Glovebox"), ("sunroof", "Sunroof"))}
     acts |= {n: (t, call("turnKnob", f"'{n}'")) for n, t in (("temperature", "Heater temperature"), ("fan", "Heater fan"),
                                                              ("volume", "Radio"), ("flow", "Air distribution"), ("tuner", "Radio tuning"))}
     acts["lights"] = ("Light switch", "electrics.toggle_lights()")
