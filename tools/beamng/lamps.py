@@ -137,7 +137,7 @@ def sensors(main, nodes, world, insert_structure):
     return insert_structure(main, [], rows), around
 
 
-def table(around, nose):
+def table(around, nose, cowl):
     """For the cabin script."""
     lua = lambda names: "{" + ", ".join(f'"{n}"' for n in names) + "}"
-    return "local CORNERS = {" + ", ".join(f"{c} = {lua(n)}" for c, n in around.items()) + "}\n" + f"local NOSE = {lua(nose)}\n"
+    return "local CORNERS = {" + ", ".join(f"{c} = {lua(n)}" for c, n in around.items()) + "}\n" + f"local NOSE = {lua(nose)}\nlocal COWL = {lua(cowl)}\n"

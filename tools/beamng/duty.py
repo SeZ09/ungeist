@@ -10,6 +10,7 @@ import wave
 import cluster
 import dash
 import finish
+import safety
 import solid
 from dash import Panel
 from solid import case, disc, hose, lathe, loft, rounded
@@ -171,7 +172,7 @@ def parts(kit, k):
         mesh[f"{uid}_{name}"] = f.local(tris, world)
         return f, f.row(func, f"{uid}_{name}", rate, lo, hi)
     mesh[f"{uid}_seats"] = kit.chairs
-    table.append(("scharf_seats", "standard", "Velour Seats", 600, [("seats", "CarBody")], ""))
+    table.append(("scharf_seats", "standard", "Velour Seats", 600, [("seats", "CarBody")], safety.buckles(kit)))
     # Roof.
     mesh[f"{uid}_sign_taxi"] = sign(k, k.taxi, "TAXI", 17.0, 5.6, 11.0, 6.4, 1.25)
     mesh[f"{uid}_sign_school"] = sign(k, k.school, "FAHRSCHULE", 25.0, 5.6, 10.0, 4.6, 0.78)

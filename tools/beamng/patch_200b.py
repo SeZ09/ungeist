@@ -22,6 +22,7 @@ import extras
 import lamps
 import lighting
 import plate
+import safety
 import selector
 import surfaces
 import textures
@@ -268,7 +269,7 @@ def main(src, dst):
     main_file = (main_file[:at] + "".join(f"\t\t\t{json.dumps(k)}:{json.dumps(v)},\n" for k, v in glow.rows.items())
                  + main_file[at:])
     log.append(f"moving parts: {count}")
-    main_file, n = re.subn(r'(\["cefaero"\])', r'\1,\n\t        ["scharfCabin"],\n\t        ["scharfPanels"]', main_file)
+    main_file, n = re.subn(r'(\["cefaero"\])', r'\1,\n\t        ["scharfCabin"],\n\t        ["scharfPanels"],\n\t        ["scharfSafety"]', main_file)
     need(n == 1, "controller list")
     main_file, n = re.subn(r'(\{"node:":)"a54"(\},\s*\["indicatorStart")', rf'\1"{DASH_NODE}"\2', main_file)
     need(n == 1 and f'["{DASH_NODE}", ' in main_file, "indicator sound")
@@ -281,7 +282,10 @@ def main(src, dst):
     put("lua/controller/scharfPanels.lua",
         (Path(__file__).parent / "scharfPanels.lua").read_text().replace("--PANELS--\n", panel_table))
     put("lua/controller/scharfDuty.lua", (Path(__file__).parent / "scharfDuty.lua").read_text())
+    put("lua/controller/scharfSafety.lua", (Path(__file__).parent / "scharfSafety.lua").read_text())
     put("sounds/twotone.wav", duty.two_tone())
+    put("sounds/airbag.wav", safety.bang())
+    put("sounds/cassette.wav", safety.tape())
     put("input_actions_scharf.json", dump(cabin.panel_actions() | duty.ACTIONS | {"scharf_wipers": {
         "order": 1, "title": "Windscreen wiper", "desc": "Off, slow, fast",
         "onDown": "controller.getControllerSafe('scharfCabin').cycleWipers()"}}))

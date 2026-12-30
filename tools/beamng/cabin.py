@@ -30,6 +30,7 @@ import livery
 import mirrors
 import panels
 import rally
+import safety
 import seats
 import selector
 import solid
@@ -312,6 +313,7 @@ def build(uid, dae, main, glow):
     seats.remove(body)
     chairs = inside.restraints(body, looks) + seats.front(looks) + seats.bench(looks)
     chairs += seats.fittings(body)
+    buckle = {s: seats.buckle(chairs, s) for s in (-1, 1)}
     fixtures = inside.tunnel(looks) + inside.sills(body, looks)
     head, inner_glass, *inner_view = mirrors.inner(body, looks, world)
     frames["mirror"] = Frame(uid, "mirror", inner_view[0], inner_view[1], RIGHTWARD)
@@ -329,12 +331,15 @@ def build(uid, dae, main, glow):
         tris[n] = lever
     clock = dash.stack("vents")
     frames["clock"] = Frame(uid, "clock", world(clock.o), world(clock.n, True), RIGHTWARD)
+    tape = dash.stack("radio")
+    frames["cassette"] = Frame(uid, "cassette", world(tape.at(0, -0.25, 0.4)), world(tape.n, True), RIGHTWARD)
     frames["glovebox"] = Frame(uid, "glovebox", world((40, *dash.HINGE[1:])), (-1, 0, 0), REARWARD)
     tris |= rockers(body)
     tris["rear_fog"] += symbol
     tris |= {n: body.part((x - 0.95, y - 1.85, 43.0), (x + 0.95, y + 1.85, 44.0)) for n, (x, y) in WINDOWS.items()}
     trim = {n: body.part(*box) for n, box in TRIM.items()}
     inside.old_pulls(body)
+    looks.belts = safety.Belts(glow, looks)
     opening, fixed, side, skins = panels.cut(body, paint, black, looks)
     trim |= side
     shell = max(body.pieces, key=len)
@@ -342,7 +347,7 @@ def build(uid, dae, main, glow):
     screens = finish.screens(body, shell, looks)
     ends, rest = finish.bumpers(body, shell)
     ends_of = dict(ends)
-    fixed += rest + behind
+    fixed += rest + behind + safety.worn(looks, looks.belts, chairs, buckle)
     trim |= ends
     opening["boot"] += finish.plate_lights(looks) + black_edition.badge(outer.badge, skins["boot"], "200B", -58, high=3.3, edge=outer.black)[0]
     bright = []
@@ -389,7 +394,7 @@ def build(uid, dae, main, glow):
         add("key", "key", "scharf_key", 1, 0, 90, tris["key"]),
     ]
     props += instruments(uid, looks, world, frames, add, dials := cluster.build(dials))
-    main = steering(uid, main, mesh, looks)
+    main = steering(uid, main, mesh, looks, glow)
     for hand in ("h", "m", "s"):
         props.append(add(f"clock_{hand}", "clock", f"scharf_clock_{hand}", -1, 0, 360, hands[hand]))
     props.append(add("glovebox", "glovebox", "scharf_sw_glovebox", dash.OPENS, 0, 1, lid))
@@ -482,10 +487,10 @@ def build(uid, dae, main, glow):
     main = main.replace(grille[0], "", 1)
     fronts = old_front, front.build(glow, looks, paint, lamp_glass)
     kit = SimpleNamespace(uid=uid, glow=glow, looks=looks, world=world, Frame=Frame, props=accessories.prop_rows, sheets=livery.Sheets(outside | {"rear": screens["rear"]} | {f"scharf_trim_{n}": t for n, t in ends_of.items()}),
-                          pedals=tris, chairs=chairs, pads=controls.PADS, hung=controls.HUNG, organ=controls.ORGAN, paint=paint)
+                          pedals=tris, chairs=chairs, buckle=buckle, pads=controls.PADS, hung=controls.HUNG, organ=controls.ORGAN, paint=paint)
 
     def at_work(extra, structure):
-        kit.structure = structure
+        kit.structure, kit.triggers = structure, triggers
         return duty.parts(kit, duty.Looks(glow, looks, extra, instruments_looks))
 
     def overhead(extra, structure):
@@ -509,7 +514,8 @@ def build(uid, dae, main, glow):
     main, around = lamps.sensors(lamps.beams(main), body_nodes(main), world, insert_structure)
     ahead = world((0, 200, 48))
     near = sorted(body_nodes(main).items(), key=lambda i: math.dist(i[1], ahead))
-    glow.corners = own, lamps.table(around, [n for n, _ in near[:6]])
+    cowl = sorted(body_nodes(main).items(), key=lambda i: math.dist(i[1], pivot))
+    glow.corners = own, lamps.table(around, [n for n, _ in near[:6]], [n for n, _ in cowl[:6]])
     fresh = [m for m in glow.names() if m not in rename.values()] + sorted(f"{m}_{c}" for m, c in own)
     mesh = {n: looks.wrap([(rename.get(m, m), t) for m, t in g]) for n, g in mesh.items()}
     count |= {"crumple": zones, "dents": len(made), "old plate": plate_size, "old dashboard": old, "trim": added}
@@ -548,9 +554,9 @@ def instruments(uid, looks, world, frames, add, dials):
     return out
 
 
-def steering(uid, main, mesh, looks):
+def steering(uid, main, mesh, looks, glow):
     """The new wheel turns on the exported one's pivot; the exported needles go."""
-    mesh[f"{uid}_steering_wheel"] = wheel.build(looks)
+    mesh[f"{uid}_steering_wheel"] = wheel.build(looks) + safety.airbag(glow, looks)
     main, a = re.subn(r'(\["steering", )"\w*eft_interior_prop_\d+"', rf'\1"{uid}_steering_wheel"', main)
     main, b = re.subn(r'^\s*\["(?:wheelspeed|rpm)", "\w*eft_interior_prop_\d+",.*\n', "", main, flags=re.M)
     if (a, b) != (1, 2):
@@ -639,9 +645,9 @@ def split_looks(uid, main, body, looks, ranged, opening, trim):
 def clickable(uid, main, frames):
     """Switches that can be clicked. Balls around the pivots, so nothing depends on how a box is measured."""
     zero = {"x": 0, "y": 0, "z": 0}
-    size = {**dict.fromkeys(ROCKERS, 0.017), **dict.fromkeys(WINDOWS, 0.012), **dict.fromkeys(KNOBS, 0.016), "handbrake": 0.03, "trip_reset": 0.012, "visor_l": 0.06, "visor_r": 0.06, "glovebox": 0.07}
+    size = {**dict.fromkeys(ROCKERS, 0.017), **dict.fromkeys(WINDOWS, 0.012), **dict.fromkeys(KNOBS, 0.016), "handbrake": 0.03, "trip_reset": 0.012, "visor_l": 0.06, "visor_r": 0.06, "glovebox": 0.07, "cassette": 0.022}
     mesh = {**{n: f"{uid}_switch_{n}" for n in (*ROCKERS, *WINDOWS)}, **{n: f"{uid}_knob_{n}" for n in KNOBS},
-            "handbrake": f"{uid}_handbrake", "trip_reset": f"{uid}_trip_reset", "visor_l": f"{uid}_visor_l", "visor_r": f"{uid}_visor_r", "glovebox": f"{uid}_glovebox"}
+            "handbrake": f"{uid}_handbrake", "trip_reset": f"{uid}_trip_reset", "visor_l": f"{uid}_visor_l", "visor_r": f"{uid}_visor_r", "glovebox": f"{uid}_glovebox", "cassette": f"{uid}_dashboard"}
     rows = [[f"scharf_{n}", *frames[n].nodes(), "sphere", r, zero, zero, zero, zero, {"mesh": mesh[n]}] for n, r in size.items()]
     links = [[f"scharf_{n}", "action0", f"scharf_{n}"] for n in size]
     return main.replace('"electrics"', triggers(rows, links) + '"electrics"', 1)
@@ -690,6 +696,8 @@ def panel_actions():
     call = lambda f, a="": f"controller.getControllerSafe('scharfPanels').{f}({a})"
     acts = {f"scharf_{n}": (t, call("toggle", f"'{n}'")) for n, t in PANEL_TITLES.items()}
     acts["scharf_all_panels"] = ("Doors, bonnet and boot together", call("toggleAll"))
+    acts["scharf_belts"] = ("Seat belts", "controller.getControllerSafe('scharfSafety').belts()")
+    acts["scharf_tape"] = ("Cassette", "controller.getControllerSafe('scharfSafety').tape()")
     acts["scharf_all_windows"] = ("All windows", "controller.getControllerSafe('scharfCabin').allWindows()")
     return {n: {"order": 50 + i, "title": t, "desc": "Open or close", "onDown": do} for i, (n, (t, do)) in enumerate(acts.items())}
 
@@ -706,6 +714,8 @@ def interactions():
                                                           ("glovebox", "Glovebox"), ("sunroof", "Sunroof"))}
     acts |= {n: (t, call("turnKnob", f"'{n}'")) for n, t in (("temperature", "Heater temperature"), ("fan", "Heater fan"),
                                                              ("volume", "Radio"), ("flow", "Air distribution"), ("tuner", "Radio tuning"))}
+    safe = lambda f, a="": f"controller.getControllerSafe('scharfSafety').{f}({a})"
+    acts |= {"belt_l": ("Seat belt, driver", safe("belt", "'l'")), "belt_r": ("Seat belt, passenger", safe("belt", "'r'")), "cassette": ("Cassette", safe("tape"))}
     acts["lights"] = ("Light switch", "electrics.toggle_lights()")
     out = {f"scharf_{n}": {"order": 10 + i, "title": t, "desc": t, "onDown": do} for i, (n, (t, do)) in enumerate(acts.items())}
     for i, n in enumerate(WINDOWS):

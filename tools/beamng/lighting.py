@@ -82,6 +82,12 @@ class Glow:
                           "materialEmissiveScaling": {"on_max": scale}}
         return key
 
+    def show(self, what, function, there, gone):
+        """A material that is one existing material while a value is set, and another one (glass_gone) otherwise."""
+        key = name(self.uid, what)
+        self.rows[key] = {"simpleFunction": {function: 1}, "off": gone, "on": there}
+        return key
+
     def names(self):
         """Materials as the meshes name them."""
         return [*self.rows, *(m for m in self.new if not re.search(r"_(off|on)$", m))]

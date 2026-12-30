@@ -337,7 +337,15 @@ def fittings(body):
     return body.take([r for p in rest for r in p])
 
 
-def belt(looks, line, s):
+def buckle(chairs, s):
+    """The middle of the red button of a front buckle."""
+    red = [p for m, t in chairs if "_red_" in m for p, _, _ in t if p[0] * s > 0 and p[1] > -30]
+    if not red:
+        raise SystemExit("patch failed: front buckles")
+    return tuple((min(p[i] for p in red) + max(p[i] for p in red)) / 2 for i in (0, 1)) + (max(p[2] for p in red),)
+
+
+def belt(looks, line, s, belts):
     """A front belt at rest: from the reel at the foot of the B-pillar up through the loop at the top and down again
     to its anchor on the sill, the tongue half way. line: the pillar's inner face, from the bottom up."""
     def at(z, off=0.0, y=0.0):
@@ -347,15 +355,18 @@ def belt(looks, line, s):
         return p[0] - s * off, p[1] + y, z
     top, out = min(line[-1][2] - 9, 92.0), []
 
-    def strap(points, wide):
+    cloth, plastic, metal = (belts.mats[s, m, 0] for m in (looks.belt, looks.satin, looks.zinc))
+
+    def strap(points, wide, mat=looks.belt):
         rings = []
         for z, off, y in points:
             (x, c, _), h = at(z, off, y), wide / 2
             ring = [(x, c + h, z), (x - s * 0.13, c + h, z), (x - s * 0.13, c - h, z), (x, c - h, z)]
             rings.append(ring[::s])
-        return loft(looks.belt, rings, smooth=False)
+        return loft(mat, rings, smooth=False)
     out += strap([(36, 1.6, 0.6), (50, 1.1, 0.6), (70, 0.9, 0.4), (top, 1.5, 0)], 4.7)
-    out += strap([(21.4, 2.4, -1.5), (30, 2.7, -1.0), (50, 2.1, -0.4), (70, 1.9, 0), (top, 2.3, 0)], 4.7)
+    out += strap([(21.4, 2.4, -1.5), (30, 2.7, -1.0), (50, 2.1, -0.4), (70, 1.9, 0), (top, 2.3, 0)], 4.7, cloth)
+    belts.ends[s] = at(top - 0.6, 2.3), at(21.4, 2.4, -1.5)
     # the loop: a moulded cover with a slot, on a chrome bolt
     c = at(top + 1.2, 1.7)
     loop = [(c[0], c[1] + 3.6 * math.cos(a), c[2] + 1.6 * math.sin(a) + 0.7 * math.cos(a) ** 2) for a in (2 * math.pi * k / 24 for k in range(24))]
@@ -365,11 +376,11 @@ def belt(looks, line, s):
     # tongue and its stop
     z = 57.0
     c = at(z, 2.4)
-    out += solid.case(looks.satin, (min(c[0] - 0.75, c[0] + 0.75), c[1] - 3.1, z - 1.3), (max(c[0] - 0.75, c[0] + 0.75), c[1] + 3.1, z + 1.0), r=0.6, edge=0.3)
+    out += solid.case(plastic, (min(c[0] - 0.75, c[0] + 0.75), c[1] - 3.1, z - 1.3), (max(c[0] - 0.75, c[0] + 0.75), c[1] + 3.1, z + 1.0), r=0.6, edge=0.3)
     c = at(z - 3.2, 2.5)
-    out += solid.case(looks.zinc, (c[0] - 0.14, c[1] - 1.25, z - 5.0), (c[0] + 0.14, c[1] + 1.25, z - 1.2), r=0.12, edge=0.08)
+    out += solid.case(metal, (c[0] - 0.14, c[1] - 1.25, z - 5.0), (c[0] + 0.14, c[1] + 1.25, z - 1.2), r=0.12, edge=0.08)
     c = at(z - 9, 2.2)
-    out += solid.lathe(looks.satin, c, (-s, 0, 0), [(0.75, 0), (0.7, 0.25), (0, 0.32)], 14)
+    out += solid.lathe(plastic, c, (-s, 0, 0), [(0.75, 0), (0.7, 0.25), (0, 0.32)], 14)
     # reel cover and anchor
     c = at(27.5, 1.5)
     out += solid.case(looks.vinyl, (c[0] - 2.2, c[1] - 3.9, 20.8), (c[0] + 1.6, c[1] + 4.3, 36.6), r=1.2, edge=0.7)

@@ -44,7 +44,8 @@ local econ, econWant, econTime, econFuel, econWay = 0, 0, 0, nil, 0
 local LIMITS = {highbeam = 0.035, lowbeam = 0.05, signal_L = 0.03, signal_R = 0.03, taillight = 0.055, brakelight = 0.045,
                 reverselight = 0.035, rearfog = 0.05}
 local HORN_BENT, HORN_CHANCE, HORN_TIME = 0.065, 0.4, 25
-local corners, lamps, nose = {}, {}, nil
+local WIPER_STIFF, WIPER_STUCK = 0.035, 0.07   -- metres the cowl is bent under the wiper
+local corners, lamps, nose, cowl = {}, {}, nil, nil
 local damageTime, hornTime, hornDone = 0, 0, false
 
 local CLICK, BUTTON, THUMP = "event:>Vehicle>Interior>Light>BM1_On", "event:>Vehicle>Interior>Handbrake_Ratchet>Ratchet_07_Button",
@@ -203,7 +204,7 @@ local function warnings(dt, e, level, coolant)
   local lit = {
     high = (e.highbeam or 0) > 0, low = (e.lowbeam or 0) > 0, bulb = check,
     temp = check or on and hot > 115,
-    fog = rearFog > 0.5, belt = on and beltTime > 0, washer = check,
+    fog = rearFog > 0.5, belt = on and beltTime > 0 and (e.scharf_belt_l or 0) < 0.5, washer = check,
     reserve = check or on and (e.fuel or 1) < RESERVE, door = check or on and ajar,
     oil = stalled, battery = stalled,
     stop = check or on and hot > 122,
@@ -241,6 +242,7 @@ local function damage(dt, e)
     damageTime = 0
     for _, c in ipairs(corners) do c.bent = math.max(c.bent, measured(c.set)) end
     if nose then nose.bent = math.max(nose.bent, measured(nose)) end
+    if cowl then cowl.bent = math.max(cowl.bent, measured(cowl)) end
     for _, l in ipairs(lamps) do
       local much = l.corner.bent / l.limit
       -- Loose for a while before it goes out for good.
@@ -304,7 +306,9 @@ local function updateGFX(dt)
   e.scharf_temp = temp
 
   if wiperMode > 0 or wiperPhase > 0 then      -- always finishes the stroke and parks
-    wiperPhase = wiperPhase + dt / WIPER_TIME[math.max(wiperMode, 1)]
+    -- A bent cowl squeezes the linkage: slower and slower, then it stays where it is.
+    local ease = math.max(0, math.min(1, (WIPER_STUCK - (cowl and cowl.bent or 0)) / (WIPER_STUCK - WIPER_STIFF)))
+    wiperPhase = wiperPhase + ease * dt / WIPER_TIME[math.max(wiperMode, 1)]
     if wiperPhase >= 1 then wiperPhase = wiperMode > 0 and wiperPhase % 1 or 0 end
   end
   e.scharf_wiper = (1 - math.cos(wiperPhase * 2 * math.pi)) / 2
@@ -368,6 +372,7 @@ local function reset()
   for _, c in ipairs(corners) do c.bent = 0 end
   for _, l in ipairs(lamps) do l.on = 1 end
   if nose then nose.bent = 0 end
+  if cowl then cowl.bent = 0 end
   damageTime, hornTime, hornDone = 0, 0, false
   glass, glassWay, lastWay, dome, bootLight = {fl = 0, fr = 0, rl = 0, rr = 0}, {}, {}, 0, 0
   updateGFX(0)
@@ -399,7 +404,7 @@ local function watch()
       lamps[#lamps + 1] = {name = f .. "_filament_" .. c, from = f .. "_filament", corner = one, limit = limit, on = 1}
     end
   end
-  nose = gather(NOSE or {}, all)
+  nose, cowl = gather(NOSE or {}, all), gather(COWL or {}, all)
 end
 
 local function init()

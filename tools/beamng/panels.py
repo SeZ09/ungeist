@@ -453,7 +453,7 @@ def jambs(skins, paint, black, looks):
             a, b = (5.2, 9.6) if p[2] > BELT else (4.8, 8.6)
             return [add(p, (way(p)[0] * i, y, 0)) for i, y in ((a, 5), (a, -5), (b, -5), (b, 5))]
         s = 1 if line[0][0] > 0 else -1
-        out += seats.belt(looks, [tuple(c + (e - c) / 2 for c, e in zip(ring(p)[2], ring(p)[3])) for p in line], s)
+        out += seats.belt(looks, [tuple(c + (e - c) / 2 for c, e in zip(ring(p)[2], ring(p)[3])) for p in line], s, looks.belts)
         for a, b in zip(line, line[1:]):
             ra, rb = ring(a), ring(b)
             for i in range(4):
