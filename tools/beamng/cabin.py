@@ -355,6 +355,9 @@ def build(uid, dae, main, glow):
     opening["boot"] += finish.plate_lights(looks) + black_edition.badge(outer.badge, skins["boot"], "200B", -58, high=3.3, edge=outer.black)[0]
     bright, lip = strips.chrome(looks.chrome, looks.vinyl, body, [r for r, m in body.tags.items() if m == looks.chrome and r not in body.gone])
     fixed += lip
+    for s in (-1, 1):                                       # the ledge between the tail lamp and the plate, half on the lid
+        for group, a, b in ((fixed, 36.6, 39.2), (opening["boot"], 34.6, 36.5)):
+            group += solid.case(looks.vinyl, (min(s * a, s * b), -241.72, 47.9), (max(s * a, s * b), -239.6, 49.25), 0.15, 0.1, 2)
     for glass in screens.values():
         rubber, strip = exterior.gasket(outer, glass)
         fixed += rubber
