@@ -202,15 +202,17 @@ def headliner(body, shell, looks):
             continue
         _, t = body.copy([r])[0]
         c = centre(t)
-        if c[2] < 72 or not -190 < c[1] < 100 or c[1] > 87 - (c[2] - 77) * 0.9:
+        if c[2] < 72 or not -190 < c[1] < 100 or c[1] > 87 - (c[2] - 77) * 0.9 or (c[1] < -148 and c[2] < 80):
             continue
         away = unit((c[0], 0, c[2] - 88))
         if any(dot(n, away) < 0.25 and n[2] < 0.5 for _, n, _ in t):
             continue                                        # the folds of door and glass openings
-        out.append((looks.headliner, [(panels.add(p, n, -0.45), tuple(-k for k in n), (0, 0)) for p, n, _ in reversed(t)]))
+        out.append((looks.headliner, [(panels.add(p, n, -(0.6 + 1.6 * min(1, max(0, (112 - p[2]) / 24)))), tuple(-k for k in n), (0, 0)) for p, n, _ in reversed(t)]))
     if len(out) < 100:
         raise SystemExit(f"patch failed: headliner {len(out)}")
-    return out
+    # As fine as the metal it lies behind, so that both bend alike: the roof is coarse, the pillars are not.
+    roof = [t for t in out if min(p[2] for p, _, _ in t[1]) > 104]
+    return roof + panels.fine([t for t in out if t not in roof], 6)
 
 
 def screens(body, shell, looks):

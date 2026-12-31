@@ -199,7 +199,12 @@ def structure(uid, main, meshes, world, insert, anchors, body_nodes, struts):
         hidden = lambda k: '"collision":false' if n == "bonnet" and k.endswith("i") else ""
         weigh = lambda k: f'"nodeWeight":{PIN}, ' if k in (*h.hinges, *h.latch) else ""
         nodes += [f'\t\t\t{{"group":"{g}"}}, {{"nodeWeight":{weight:.4f}}},']
-        nodes += [f'\t\t\t["{k}", {", ".join(f"{c:.6f}" for c in p)}, {{ {weigh(k)}{hidden(k)} }}],' for k, p in h.nodes.items()]
+        row = lambda k: f'\t\t\t["{k}", {", ".join(f"{c:.6f}" for c in h.nodes[k])}, {{ {weigh(k)}{hidden(k)} }}],'
+        # A lid's skin does not follow its hinges: they stay down when the metal beside them is pushed up.
+        apart = h.hinges if n in ("bonnet", "boot") else []
+        nodes += [row(k) for k in h.nodes if k not in apart]
+        if apart:
+            nodes += ['\t\t\t{"group":""},', *map(row, apart)]
         beams.append(f'\t\t\t{options(beamStrength="FLT_MAX", breakGroup="", breakGroupType=0)},')
         beams += [f'\t\t\t["{a}", "{b}", {{{", ".join(f"{chr(34)}{k}{chr(34)}:{v:.0f}" for k, v in how.items())}}}],' for a, b, how in h.beams()]
         for x in h.hinges:                                  # the hinges pull on the frame, not only on the outer sheet
