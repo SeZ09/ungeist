@@ -24,13 +24,13 @@ from vectors import cross, dot, unit
 # With catalytic converter and unleaded fuel: a few hp less than in 1982, mostly at the top.
 ENGINES = {
     "203": SimpleNamespace(code="G20R6-12N67-B", title="Ungeist 203B", redline=6700, value=6300, boost=None,
-                           gain=((0, 1.0), (1500, 1.0), (3000, 0.99), (4500, 0.98), (5500, 0.97), (6200, 0.965), (6700, 0.95))),
+                           gain=((0, 1.0), (1500, 1.0), (3000, 0.99), (4500, 0.98), (5500, 0.98), (6200, 0.984), (6700, 0.965))),
     "233": SimpleNamespace(code="G23R6-13N66-B", title="Ungeist 233B", redline=6600, value=7400, boost=None,
                            gain=((0, 1.14), (1500, 1.145), (3000, 1.15), (4200, 1.16), (5200, 1.155), (6000, 1.145), (6600, 1.11), (6700, 1.10))),
     "273": SimpleNamespace(code="G27R6-16N62-B", title="Ungeist 273B", redline=6200, value=8600, boost=None,
                            gain=((0, 1.34), (1500, 1.35), (3000, 1.38), (4200, 1.395), (5200, 1.375), (5800, 1.345), (6200, 1.29), (6700, 1.15))),
     "273w": SimpleNamespace(code="G27R6-20N65-B", title="Ungeist 273B Werk", redline=6500, value=11800, boost=None,
-                            gain=((0, 1.31), (1500, 1.33), (2800, 1.39), (4000, 1.46), (5000, 1.55), (6000, 1.60), (6500, 1.58), (6700, 1.54)))}
+                            gain=((0, 1.31), (1500, 1.33), (2800, 1.39), (4000, 1.46), (5000, 1.57), (6000, 1.645), (6500, 1.63), (6700, 1.59)))}
 
 
 # ---------------------------------------------------------------- outside
@@ -84,7 +84,13 @@ def merged(*groups):
     return out
 
 
-WHEELS = {"1986": (("Steel 195/65 R15 with 1986 Wheel Covers", "203B", {"F": 195, "R": 195}, {"F": 0, "R": 0}, 1.0), lambda k, shift: cover_wheel(k, shift))}
+WHEELS = {"1986": (("Steel 195/65 R15 with 1986 Wheel Covers", "203B", {"F": 195, "R": 195}, {"F": 0, "R": 0}, 1.0), lambda k, shift: cover_wheel(k, shift)),
+          "werk": (("Ungeist Alloy 7J x 15 in Anthracite, 215/60 R15", "273B Werk", {"F": 215, "R": 215}, {"F": 0.004, "R": 0.006}, 1.05), lambda k, shift: werk_wheel(k, shift))}
+
+
+def werk_wheel(k, shift):
+    """The house alloy with a dark centre and a bright edge."""
+    return [(k.anthracite if m == k.silver and max(math.hypot(p[1], p[2]) for p, _, _ in t) < 18.0 and min(p[0] for p, _, _ in t) > shift + 2 else m, t) for m, t in editions.blade_wheel(k, shift)]
 
 
 def cover_wheel(k, shift):
@@ -188,7 +194,18 @@ def parts(kit, k):
     table.append(("scharf_front", "1986", "1986 Front with Ellipsoid Lamps", 420, [("front_1986", "CarBody")], ""))
     mesh[f"{uid}_computer"], text = computer(glow, kit)
     table.append(("scharf_computer", "standard", "On-Board Computer", 390, [("computer", "CarBody")], text))
+    # Werk: black line, a rubber lip at the front and on the boot lid.
+    ahead = lambda q: q[1] > 185
+    chin = editions.skirt(k.vinyl, kit.sheets.sheets["scharf_trim_bumper_f"], 160, 11.0, (17.0, 163.0), [(-2.0, 11.6), (0.4, 11.2), (0.7, 10.4), (1.2, 6.0), (2.3, 1.6), (2.4, 0.9), (1.9, 0.6), (-1.5, 1.8), (-3.0, 6.0)], ahead, fade=6.0)
+    table.append(("scharf_kit", "werk", "Werk Bumpers with Front Lip and Boot Lip", 1350, add("werk_kit", merged(
+        aprons(kit, k.paint), moulding(kit, kit.rubber, k.black), {"scharf_trim_bumper_f": chin, "scharf_boot": editions.boot_lip(k.vinyl, kit.sheets, 2.8)})), ""))
+    dark, _ = standard_front(glow, looks, k.paint, shell=k.black)
+    mesh[f"{uid}_front_werk"] = dark
+    table.append(("scharf_front", "werk", "Werk Front: Black Grille, Ellipsoid Lamps", 460, [("front_werk", "CarBody")], ""))
     lid = kit.skins["boot"]
+    word = kit.sheets.text(kit.edge, "scharf_boot", "rear", "WERK", 49.5, 68.3, 3.0, 0.86, lift=0.18, gap=.36) + kit.sheets.text(k.chrome, "scharf_boot", "rear", "WERK", 49.5, 68.3, 3.0, 0.50, lift=0.3, gap=.36)
+    table.append(("scharf_badge", "273w", "Badge: 273B Werk", 40, add("badge_273w", {
+        "scharf_boot": black.badge(kit.badge, lid, "273B", -58, high=3.3, edge=kit.edge)[0] + word, "CarBody": dash.script(k.chrome, "273B") + bay.type_text(k.black, "SCHARF 273B", "G27R6 WERK")}), ""))
     for name in ("203B", "233B", "273B", "233TB", "273TB"):
         table.append(("scharf_badge", name.lower(), f"Badge: {name}", 20, add(f"badge_{name.lower()}", {
             "scharf_boot": black.badge(kit.badge, lid, name, -58, high=3.3, edge=kit.edge)[0], "CarBody": dash.script(k.chrome, name) + bay.type_text(k.black, f"SCHARF {name}", f"G{name[:2]}R6")}), ""))

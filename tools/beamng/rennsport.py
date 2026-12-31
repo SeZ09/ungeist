@@ -24,7 +24,7 @@ from vectors import unit
 
 # Twenty-four valves, six throttles, 86 x 86 mm. A target until the engine is built in Automation.
 ENGINES = {"s30": SimpleNamespace(code="SH30R6-28N72-A", title="Ungeist S30B", redline=7200, value=24500, boost=None,
-                                  gain=((0, 1.40), (1500, 1.42), (2500, 1.48), (3500, 1.60), (4500, 1.75), (5200, 1.90), (6000, 2.11), (6600, 2.315), (6900, 2.42), (7200, 2.44)))}
+                                  gain=((0, 1.40), (1500, 1.42), (2500, 1.48), (3500, 1.60), (4500, 1.75), (5200, 1.93), (6000, 2.035), (6600, 2.28), (6900, 2.44), (7200, 2.46)))}
 FINAL = 4.90                                                # 248 km/h at 7,200 rpm in fifth
 VARS = {"$swayBarStiffness_F": 1900, "$swayBarStiffness_R": 1150, "$steeringWheelLock": 400, "$BrakePowerFront": 1.25, "$BrakePowerRear": 1.2}
 
@@ -234,7 +234,7 @@ def parts(kit, cars):
     boot = black.badge(kit.badge, lid, "S30B", -51.6, high=3.3, edge=kit.edge)[0]
     for m, o in zip((k.blue, k.grey, k.black), slants(-58.0, 66.6, 1.25, 3.3, 0.28, 0.85)):
         boot += sheets.shape(m, "scharf_boot", "rear", [o], 0.32)
-    boot += sheets.text(k.chrome, "scharf_boot", "rear", "RENNSPORT", 46.0, 68.2, 2.6, 0.44, lift=0.3, gap=.36)
+    boot += sheets.text(kit.edge, "scharf_boot", "rear", "RENNSPORT", 46.0, 68.2, 2.6, 0.78, lift=0.18, gap=.36) + sheets.text(k.chrome, "scharf_boot", "rear", "RENNSPORT", 46.0, 68.2, 2.6, 0.44, lift=0.3, gap=.36)
     table.append(("scharf_badge", "s30b", "Badge: S30B", 60, add("badge_s30b", {"scharf_boot": boot, "CarBody": dash.script(k.chrome, "S30B") + bay.type_text(k.black, "S30B", "SH30R6")}), ""))
     mesh[f"{uid}_rennsport_wheel"] = kit.steer + emblem(k, looks)
     b = bay.Looks(glow, looks)

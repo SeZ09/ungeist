@@ -216,7 +216,7 @@ def own_names(name, data, folder, uid):
 
 
 # Which number plate a car carries, where it is not the 200B's.
-PLATES = {"230b": "230", "230tb": "230", "270b": "270", "270tb": "270", "203b": "203", "273b": "273", "273tb": "273", "s30b": "s30", "rally": "rally", "sperber": "sperber", "rauhfeld": "rauhfeld",
+PLATES = {"230b": "230", "230tb": "230", "270b": "270", "270tb": "270", "203b": "203", "273b": "273", "273tb": "273", "273w": "273", "s30b": "s30", "rally": "rally", "sperber": "sperber", "rauhfeld": "rauhfeld",
           "sturm": "sturm", "taxi": "taxi", "taxi86": "taxi", "police": "police", "police86": "police", "aged": "aged"}
 
 
@@ -499,8 +499,12 @@ def main(src, dst):
              lazy | engined("203") | part("scharf_badge", "203b") | mopf | if_sedan | part("scharf_sign", "taxi") | part("scharf_equipment", "taximeter") | part("scharf_livery", "taxi") | seats("black_leather") | feet("steel") | legs("comfort"), "Elfenbein",
              told("203") | {"Transmission": "Automatic", "0-100 km/h": 11.0, "Top Speed": 54.7, "Weight": base["Weight"] + 55}),
             ("police86", "233B Polizei", "Patrol car from 1986 on: 2.3 with 138 hp, blue beacon with two-tone horn.", 16900,
-             engined("233") | part("scharf_badge", "233b") | mopf | if_sedan | part("scharf_dials", "6600") | part("scharf_sign", "beacon") | part("scharf_livery", "police") | seats("black_cloth") | feet("1986") | legs("comfort") | abs_on, "Polarweiß",
+             engined("233") | part("scharf_badge", "233b") | mopf | if_sedan | part("scharf_dials", "6600") | part("scharf_sign", "beacon") | part("scharf_livery", "police") | seats("black_cloth") | feet("1986") | legs("comfort"), "Polarweiß",
              told("233") | {"0-100 km/h": 9.5, "Top Speed": 58.3, "Weight": base["Weight"] + 45}),
+            ("273w", "273B Werk", "The sharper 273B: 200 hp and a 6,500 rpm red line, limited-slip differential, lowered sport suspension, bigger brakes, black trim, sport seats.", 25400,
+             engined("273w") | part("scharf_badge", "273w") | part("scharf_kit", "werk") | part("scharf_front", "werk") | part("scharf_look", "rennsport") | part("scharf_dials", "6500") | part("scharf_computer", "standard") | part("scharf_seats", "sport")
+             | feet("werk") | legs("sport") | long_axle | abs_on | seats("werk_cloth"), "Polarweiß",
+             told("273w") | {"0-100 km/h": 7.4, "Top Speed": 63.9, "Weight": base["Weight"] + 70, "vars": {"$BrakePowerFront": 1.12, "$BrakePowerRear": 1.1}}),
             ("s30b", "S30B", "Hand-built by Ungeist Rennsport. 3.0 with four valves per cylinder and six throttles, 280 hp at 6,900 rpm, limited-slip differential, ABS, lowered sport suspension, 16-inch wheels.", 41500,
              engined("s30") | part("scharf_sound", "rennsport") | part("scharf_dress", "s30") | part("scharf_badge", "s30b") | part("scharf_kit", "rennsport") | part("scharf_front", "rennsport") | part("scharf_look", "rennsport") | part("scharf_dials", "s30b")
              | part("scharf_computer", "standard") | part("scharf_wheel", "rennsport") | part("scharf_seats", "sport") | feet("s30") | legs("sport") | {f"Camso_swaybar_{s}": f"Camso_swaybar_{s}_race_{uid}" for s in ("F_strut", "R_doublewishbone")}
@@ -522,7 +526,7 @@ def main(src, dst):
         values = more.pop("vars", {})
         row = dict(base, **{"Configuration": name, "Description": text, "Value": value, "defaultPaintName1": colour}, **more)
         row["Config Type"] = {"police": "Police", "police86": "Police", "rally": "Race"}.get(key, "Custom" if key in ("sperber", "sturm", "rauhfeld", "handling", "front") else "Factory")
-        first, last = {"rally": (1983, 1985), "sturm": (1983, 1985), "sperber": (1984, 1985), "rauhfeld": (1984, 1985), "aged": (1996, 1996), "270tb": (1985, 1985), "230tb": (1985, 1985), **{k: (1986, 1989) for k in ("203b", "273b", "273tb", "taxi86", "police86", "s30b")}}.get(key, (1982, 1985))
+        first, last = {"rally": (1983, 1985), "sturm": (1983, 1985), "sperber": (1984, 1985), "rauhfeld": (1984, 1985), "aged": (1996, 1996), "270tb": (1985, 1985), "230tb": (1985, 1985), **{k: (1986, 1989) for k in ("203b", "273b", "273tb", "taxi86", "police86", "s30b", "273w")}}.get(key, (1982, 1985))
         row["Years"] = {"min": first, "max": last}
         row["Weight/Power"] = round(row["Weight"] / row["Power"], 4)
         put(f"info_{uid}_{key}.json", dump(row))

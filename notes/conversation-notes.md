@@ -52,7 +52,10 @@ These were built before the lore existed; badges and figures are wrong by design
 - **Handling test:** if the owner likes "200B Handling Test" better than the standard car, its anti-roll bars, dampers and steering ratio are the values to rebuild in Automation.
 - **Press photos, brochure, rally poster and magazine test** (`media/press/`): rendered from the BeamNG version. The wording and the magazine *Kurve* are proposals.
 
-- Rennsport visual identity: colours (Adlerblau is the motorsport colour), badges, wheels.
+- **Rennsport visual identity (proposed, version 13):** three slanted stripes in blue, grey and black before the model code, on the grille, the boot lid, the steering wheel and the engine cover (light instead of black on dark ground); two-piece wheels with a dark centre; black interior with blue houndstooth. Tried on the S30B in BeamNG, see `builds/1986-B.md`. The owner has not confirmed it.
+- **S30B power:** 280 hp from 3.0 litres with a catalytic converter in 1986 is ambitious (93 hp per litre); 260 hp would be the safe figure. Left at 280 as agreed.
+- **1986 Modellpflege look (proposed):** body-colour lower bumpers, broad side mouldings, ellipsoid lamps, ribbed tail lamps, closed wheel covers, on-board computer.
+- **Number plates in BeamNG:** UN for works cars, UR for Rennsport; the tuners' and the taxi's letters are made up.
 - Rauhfeld and Wolfrath cars in detail (Rauhfeld engine codes like `RF65-520`; Wolfrath word names like Nachtwolf, Sturm).
 - Market lore beyond build counts (prices, sales).
 - Race and time-trial versions of every homologation car.

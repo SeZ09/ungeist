@@ -81,6 +81,21 @@ The first car, and the base for all the others.
 | ![200B Taxi](media/press/200B-1982-press-taxi.jpg) | ![200B Polizei](media/press/200B-1982-press-polizei.jpg) |
 | **200B Taxi** · Elfenbein, black leather, one million kilometres to go | **200B Polizei** · the last thing you see in the mirror |
 
+### 1986
+
+![The B of 1986](media/press/B-1986-press-family.jpg)
+
+![S30B, sales brochure of 1986](media/press/S30B-1986-brochure.jpg)
+
+| | |
+|:---:|:---:|
+| ![S30B, engine](media/press/S30B-1986-press-engine.jpg) | ![S30B, rear](media/press/S30B-1986-press-rear.jpg) |
+| **S30B** · 24 valves, six throttles, 280 hp | **Built by hand** · at Ungeist Rennsport, in Signalrot |
+| ![273B](media/press/273B-1986-press.jpg) | ![273B Werk](media/press/273B-Werk-1986-press.jpg) |
+| **273B** · new lamps, new sides, a computer where the clock was | **273B Werk** · lower, darker, 200 hp |
+| ![203B](media/press/203B-1986-press.jpg) | ![273TB](media/press/273TB-1986-press.jpg) |
+| **203B** · the sensible one | **273TB** · the sensible one with a dog |
+
 ### After hours
 
 | | |
@@ -118,7 +133,7 @@ The first car, and the base for all the others.
 | **The cars** | [Lineup](docs/lineup.md) · [Every model](docs/models.md) · [Model timeline](docs/model-timeline.md) · [Chassis](docs/chassis.md) · [Naming](docs/naming.md) |
 | **The engineering** | [Engines](docs/engines.md) · [Technology](docs/technology.md) |
 | **The fast people** | [Motorsport](docs/motorsport.md) · [Tuners](docs/tuners.md) |
-| **The workshop** | [Build log: 200B](builds/200B.md) · [Build log: 270B](builds/270B.md) · [Trial: 270TB](builds/270TB.md) · [Roadmap](ROADMAP.md) |
+| **The workshop** | [Build log: 200B](builds/200B.md) · [Build log: 270B](builds/270B.md) · [Trial: 270TB](builds/270TB.md) · [Trial: the B of 1986](builds/1986-B.md) · [Roadmap](ROADMAP.md) |
 
 ---
 

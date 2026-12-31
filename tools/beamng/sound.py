@@ -3,9 +3,13 @@
 Every sample is a whole number of engine cycles and all filters are applied to the closed loop, so it repeats without a
 click. Levels follow the exported samples, so the two sets are equally loud.
 """
+import hashlib
 import json
+import os
+import pickle
 import re
 import struct
+from pathlib import Path
 from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
@@ -101,7 +105,12 @@ def wave(sound):
 
 def files(old, NAME=NAME, SPEEDS=SPEEDS, race=False):
     """{path: data}. old: the exported samples {(engine speed, under load): data}. race: open throttles and less silencing"""
-    out, table = {}, []
+    out, table, kept = {}, [], None
+    if os.environ.get("TEXTURES"):                          # like the textures: kept between two builds
+        mark = hashlib.sha1(Path(__file__).read_bytes() + NAME.encode() + b"".join(old[k] for k in sorted(old))).hexdigest()
+        kept = Path(os.environ["TEXTURES"]) / f"{mark}.sound"
+        if kept.exists():
+            return pickle.loads(kept.read_bytes())
     with ProcessPoolExecutor() as pool:
         tones = dict(zip([(p, i) for p in (False, True) for i in range(len(SPEEDS))],
                          pool.map(sample, SPEEDS * 2, [False] * len(SPEEDS) + [True] * len(SPEEDS), [*range(len(SPEEDS)), *range(1000, 1000 + len(SPEEDS))], [race] * 2 * len(SPEEDS))))
@@ -117,6 +126,8 @@ def files(old, NAME=NAME, SPEEDS=SPEEDS, race=False):
             rows.append([rel, rpm])
         table.append(rows)
     out[f"art/sound/blends/{NAME}.sfxBlend2D.json"] = (json.dumps({"header": {"version": 1}, "eventName": "event:>Engine>default", "samples": table}, indent=1) + "\n").encode()
+    if kept:
+        kept.write_bytes(pickle.dumps(out))
     return out
 
 

@@ -91,6 +91,10 @@ From 1986 every engine runs with a catalytic converter on unleaded fuel; carried
 | G23R4-13N60-A | 2.3 I4, ~130 hp | 230A | Target |
 | G25R6-15N63-A | 2.5 I6, ~150 hp | 250A | Target |
 | G27R6-16N62-A | 2.7 I6, ~165 hp | 270B | Target |
+| G20R6-12N67-B | 2.0 I6, ~120 hp | 203B | Target (estimate in the BeamNG version) |
+| G23R6-13N66-B | 2.3 I6, ~138 hp | 233B, 230XB | Target (estimate in the BeamNG version) |
+| G27R6-16N62-B | 2.7 I6, ~160 hp | 273B, 273TB | Target (estimate in the BeamNG version) |
+| G27R6-20N65-B | 2.7 I6, ~200 hp | 273B Werk | Target (estimate in the BeamNG version) |
 | H16R4-15T65-A | 1.6 I4 turbo, ~150 hp | 1985 concept | Target |
 | H20R4-14N65-A | 2.0 I4 16v, ~140 hp | 205A | Target |
 | H23R4-19N75-A | 2.3 I4 16v, ~195 hp | S230A | Target |
@@ -118,7 +122,7 @@ From 1986 every engine runs with a catalytic converter on unleaded fuel; carried
 | Z55V10-55N82-A | 5.5 V10, ~550 hp | S550CK | Target |
 | Z55V10-60N85-B | 5.5 V10, ~600 hp | S555CK | Target |
 | H15R4-19N125-HB | 1.5 I4, forged, ~190 hp, 12,500 rpm | Ungeist Scharf Typ 1 | Target |
-| SH30R6-28N72-A | 3.0 I6 S, ~280 hp | S30B, S30CK | Target |
+| SH30R6-28N72-A | 3.0 I6 S, ~280 hp | S30B, S30CK | Target (estimate in the BeamNG version) |
 | SH25R4-23N80-A | 2.5 I4 S, ~230 hp | S25CA | Target |
 | SH32R6-32N73-A | 3.2 I6 S, ~320 hp (93 × 78.5 mm) | S32CA | Target |
 | SU56V8-40N68-A | 5.6 V8 S, ~400 hp | S56B, S56CK | Target |

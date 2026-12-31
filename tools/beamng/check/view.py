@@ -3,7 +3,8 @@
     python3 view.py mod.zip picture.png [-c columns] [-s 900x600] job job ...
 
 A job is  car|eye|at|angle|options , all lengths in metres, x to the car's left, y to the rear:
-    "sturm|3.4,-4.4,1.7|0,-0.6,0.65|36|open=door_fl,boot hide=seat on=highbeam_filament"
+    "sturm|3.4,-4.4,1.7|0,-0.6,0.65|36|open=door_fl,boot hide=seat on=highbeam_filament studio=grey"
+The menu pictures of the cars:  python3 view.py mod.zip folder --menu [car ...]
 Needs numpy, Pillow, moderngl and a software OpenGL (Mesa).
 """
 import argparse
@@ -27,7 +28,7 @@ SHADOW = ("#version 330\nin vec3 p; in vec4 t; uniform mat4 vp; uniform bool sec
 FRAGMENT = """
 #version 330
 in vec3 P; in vec3 N; in vec2 T; in vec2 T2; in vec4 L; out vec4 O;
-uniform vec3 eye, base, glow; uniform float rough, metal, coat, alpha, cut, bump, night; uniform vec4 has; uniform bool soft;
+uniform vec3 eye, base, glow; uniform float rough, metal, coat, alpha, cut, bump, night, dim; uniform vec4 has; uniform bool soft;
 uniform sampler2D cm, nm, rm, om; uniform sampler2DShadow sh;
 const vec3 S=normalize(vec3(.45,-.55,.75));
 vec3 lin(vec3 c){return pow(c,vec3(2.2));}
@@ -36,7 +37,7 @@ vec3 sky(vec3 d,float r){                                       // a bright hall
   vec3 c=mix(vec3(.20,.20,.205),vec3(.52,.56,.62),smoothstep(-k,k,h));
   c=mix(c,vec3(.95,.97,1.),smoothstep(.25-k,.75+k,h)*.65);
   float w=smoothstep(.62-k,.62+k,h)*(1.-smoothstep(.90-k,.90+k,h));
-  return c+vec3(1.25)*w*(1.-r*.75);}
+  return c*dim+vec3(1.25)*w*(1.-r*.75);}
 float ggx(float nh,float r){float a=r*r;a*=a;float d=nh*nh*(a-1.)+1.;return a/(3.1416*d*d);}
 void main(){
   float a=alpha; vec4 tex=vec4(1);
@@ -51,12 +52,34 @@ void main(){
   vec3 q=L.xyz*.5+.5; float s=0; for(int i=-1;i<2;i++)for(int j=-1;j<2;j++)s+=texture(sh,vec3(q.xy+vec2(i,j)/2048.,q.z-.0012)); s/=9.;
   float nl=max(dot(n,S),0)*s; vec3 h=normalize(S+v);
   vec3 F=f0+(max(vec3(1.-r),f0)-f0)*pow(1.-nv,5.);
-  vec3 amb=mix(vec3(.30,.30,.31),vec3(.62,.65,.70),n.z*.5+.5)*(.62+.38*s);
+  vec3 amb=mix(vec3(.30,.30,.31),vec3(.62,.65,.70),n.z*.5+.5)*(.62+.38*s)*mix(1.,dim,.55);
   vec3 col=(1.-metal)*c*(amb*.75+nl*1.35)+sky(reflect(-v,n),r)*F*(.55+.45*s)+min(ggx(max(dot(n,h),0),max(r,.12)),30.)*F*nl*.25;
   if(coat>0){float cf=.04+.96*pow(1.-max(dot(flat_,v),0),5.);col=col*(1.-cf)+sky(reflect(-v,flat_),.02)*cf;}
   col*=mix(1.,.06,night); col+=glow;
   col=col*(2.51*col+.03)/(col*(2.43*col+.59)+.14); O=vec4(pow(clamp(col,0,1),vec3(1/2.2)),a);}
 """
+
+# The studio: a backdrop that depends on the height in the picture alone, and a floor of the same colour that takes shadows.
+WALL = """
+#version 330
+in vec2 q; out vec2 s; void main(){s=q;gl_Position=vec4(q,.999999,1);}
+""", """
+#version 330
+in vec2 s; out vec4 O; uniform vec3 high, low; void main(){O=vec4(mix(low,high,smoothstep(-.75,.95,s.y)),1);}
+"""
+FLOOR = """
+#version 330
+in vec3 p; uniform mat4 vp; uniform mat4 lit; uniform float wide; out vec4 C; out vec4 L; out vec2 F; void main(){F=vec2(p.x/6./wide+.5,p.y/9./wide+.5);L=lit*vec4(p,1);C=vp*vec4(p,1);gl_Position=C;}
+""", """
+#version 330
+in vec4 C; in vec4 L; in vec2 F; out vec4 O; uniform vec3 high, low; uniform float mirror; uniform sampler2D near; uniform sampler2DShadow sh;
+void main(){
+  vec3 q=L.xyz*.5+.5; float s=0; for(int i=-4;i<5;i++)for(int j=-4;j<5;j++)s+=texture(sh,vec3(q.xy+vec2(i,j)*2.2/2048.,q.z-.002)); s/=81.;
+  if(any(greaterThan(abs(q.xy-.5),vec2(.49))))s=1.;
+  float a=any(greaterThan(abs(F-.5),vec2(.5)))?1.:1.-texture(near,F).r;
+  O=vec4(mix(low,high,smoothstep(-.75,.95,C.y/C.w))*(.62+.38*s)*a,1.-mirror*a);}
+"""
+STUDIOS = {"grey": ((.34, .34, .35), (.93, .93, .93)), "dark": ((.035, .036, .04), (.20, .205, .22)), "warm": ((.42, .36, .30), (.90, .86, .80)), "blue": ((.10, .14, .22), (.62, .68, .76))}
 
 
 def look(eye, at, up=(0, 0, 1)):
@@ -81,6 +104,7 @@ class Studio:
         self.gl = moderngl.create_standalone_context(backend="egl")
         self.prog = self.gl.program(vertex_shader=VERTEX, fragment_shader=FRAGMENT)
         self.dark = self.gl.program(vertex_shader=SHADOW[0], fragment_shader=SHADOW[1])
+        self.wall, self.floor = (self.gl.program(vertex_shader=v, fragment_shader=f) for v, f in (WALL, FLOOR))
         self.parts, self.mats, self.meshes = mod.parts(), mod.materials(), mod.meshes()
         self.textures, self.files = {}, {}
         for n in mod.names:
@@ -194,27 +218,36 @@ class Studio:
                 out.append((mat, p, n, t))
         return out
 
-    def shoot(self, key, eye, at, fov, opened=(), hide=None, on=None, night=0.0, override=None):
-        car = Car(self.mod, key, self.parts, override)
-        self.lamps = car.glow()
+    def shoot(self, key, eye, at, fov, opened=(), hide=None, on=None, night=0.0, override=None, studio=None, also=()):
+        """also: more cars as (key, metres to the left, metres to the rear, degrees)"""
         on = on or {}
-        by = {}
-        for mat, p, n, t in self.gather(car, opened, hide, on):
-            by.setdefault(mat, []).append(np.hstack([p, n, t]).astype("f4"))
+        by, sorts = {}, {}
+        for i, (name, dx, dy, turned) in enumerate(((key, 0, 0, 0), *also)):
+            car = Car(self.mod, name, self.parts, override if not i else None)
+            self.lamps = car.glow()
+            c, s = math.cos(math.radians(turned)), math.sin(math.radians(turned))
+            spin = np.array([[c, s, 0], [-s, c, 0], [0, 0, 1]])
+            for mat, p, n, t in self.gather(car, opened if not i else (), hide, on):
+                if (i, mat) not in sorts:
+                    sorts[i, mat] = self.material(mat, car, on)
+                by.setdefault((i, mat), []).append(np.hstack([p @ spin + (dx, dy, 0), n @ spin, t]).astype("f4"))
         gl, w, h = self.gl, *self.size
         batches = []
-        for mat, chunks in by.items():
+        size = 2.9 + 1.02 * max([math.hypot(a[1], a[2]) for a in also], default=0)
+        ground = min(c[:, 2].min() for (_, m), cs in by.items() if "tyre" in m for c in cs)
+        blot = self.contact(by, ground, size / 2.9) if studio else None
+        for (i, mat), chunks in by.items():
             data = np.concatenate(chunks)
-            m = self.material(mat, car, on)
+            m = sorts[i, mat]
             if m["missing"] and self.mod.uid in mat:
                 print("no material", mat)
             buf = gl.buffer(data.tobytes())
             batches.append((m, gl.vertex_array(self.prog, [(buf, "3f 3f 4f", "p", "n", "t")]),
                             gl.vertex_array(self.dark, [(buf, "3f 12x 4f", "p", "t")]), np.linalg.norm(data[:, :3].mean(0) - eye), buf))
         batches.sort(key=lambda b: (b[0]["clear"], -b[3] if b[0]["clear"] else 0))
-        lit = np.diag([1 / 2.9, 1 / 2.9, -1 / 6, 1]) @ look(np.array([.45, -.55, .75]) * 6 / 1.03, (0, 0, .5))
+        lit = np.diag([1 / size, 1 / size, -1 / 6, 1]) @ look(np.array([.45, -.55, .75]) * 6 / 1.03, (0, 0, .5))
         lit[2, 3] -= 0
-        lit[2] = (np.array([0, 0, -1 / 6, -1]) @ look(np.array([.45, -.55, .75]) * 6 / 1.03, (0, 0, .5)))
+        lit[2] = (np.array([0, 0, -1 / 6 / (size / 2.9), -1]) @ look(np.array([.45, -.55, .75]) * 6 / 1.03, (0, 0, .5)))
         self.shade.use()
         self.shade.clear(depth=1)
         gl.enable(moderngl.DEPTH_TEST)
@@ -227,17 +260,59 @@ class Studio:
                 om and om.use(3)
                 vao.render()
         self.many.use()
-        ground = (.72, .76, .82) if not night else (.02, .022, .028)
-        self.many.clear(*ground, 1, depth=1)
+        self.many.clear(*((.72, .76, .82) if not night else (.02, .022, .028)), 1, depth=1)
         gl.enable(moderngl.BLEND)
         gl.blend_func = moderngl.SRC_ALPHA, moderngl.ONE_MINUS_SRC_ALPHA, moderngl.ONE, moderngl.ONE
         P = self.prog
         P["vp"].write((lens(fov, w / h) @ look(eye, at)).T.astype("f4").tobytes())
         P["lit"].write(lit.T.astype("f4").tobytes())
-        P["eye"], P["night"] = tuple(eye), night
+        P["eye"], P["night"], P["dim"] = tuple(eye), night, {"dark": .30, "blue": .6}.get(studio, 1.0)
         for k, u in (("cm", 0), ("nm", 1), ("rm", 2), ("om", 3), ("sh", 4)):
             P[k] = u
         self.shadow.use(4)
+        if studio:
+            top, low = STUDIOS[studio]
+            P["vp"].write((lens(fov, w / h) @ look(eye, at) @ np.array([[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, -1, 2 * ground], [0, 0, 0, 1]])).T.astype("f4").tobytes())
+            square = gl.buffer(np.array([-1, -1, 1, -1, -1, 1, 1, 1], "f4").tobytes())
+            wall = gl.vertex_array(self.wall, [(square, "2f", "q")])
+            flat = gl.buffer(np.array([[x, y, ground] for x, y in ((-30, -30), (30, -30), (-30, 30), (30, 30))], "f4").tobytes())
+            floor = gl.vertex_array(self.floor, [(flat, "3f", "p")])
+            for q in (self.wall, self.floor):
+                q["high"], q["low"] = top, low
+            self.many.depth_mask = False
+            wall.render(moderngl.TRIANGLE_STRIP)
+            self.many.depth_mask = True
+            self.draw(batches)                              # upside down under the floor
+            self.floor["vp"].write((lens(fov, w / h) @ look(eye, at)).T.astype("f4").tobytes())
+            self.floor["lit"].write(lit.T.astype("f4").tobytes())
+            self.floor["mirror"], self.floor["near"], self.floor["sh"] = .13, 5, 4
+            self.floor["wide"] = size / 2.9
+            blot.use(5)
+            floor.render(moderngl.TRIANGLE_STRIP)
+            P["vp"].write((lens(fov, w / h) @ look(eye, at)).T.astype("f4").tobytes())
+        self.draw(batches)
+        gl.copy_framebuffer(self.one, self.many)
+        im = Image.frombytes("RGB", self.size, self.one.read(components=3)).transpose(Image.FLIP_TOP_BOTTOM)
+        for _, a, b, _, buf in batches:
+            a.release(), b.release(), buf.release()
+        return im
+
+    def contact(self, by, ground, wide):
+        """How dark the floor is close under the car: what hangs low, smeared."""
+        from scipy.ndimage import gaussian_filter
+        p = np.concatenate([c[:, :3] for m, cs in by.items() for c in cs])
+        p = np.concatenate([p, (p[0::3] + p[1::3] + p[2::3]) / 3])
+        out = np.zeros((288, 192))
+        for reach, blur, dark in ((.05, 1.6, .75), (.45, 7, .62)):
+            q = p[p[:, 2] < ground + reach]
+            hit, _, _ = np.histogram2d(q[:, 1], q[:, 0], (288, 192), ((-4.5 * wide, 4.5 * wide), (-3 * wide, 3 * wide)))
+            out = 1 - (1 - out) * (1 - dark * np.clip(gaussian_filter(gaussian_filter((hit > 0).astype(float), 1.2) > .12, blur / wide, output=float) * 1.25, 0, 1))
+        tex = self.gl.texture((192, 288), 1, (out * 255).astype("u1").tobytes(), alignment=1)
+        tex.repeat_x = tex.repeat_y = False
+        return tex
+
+    def draw(self, batches):
+        P = self.prog
         for m, vao, *_ in batches:
             maps = [m[k] and self.texture(m[k]) for k in ("cm", "nm", "rm", "om")]
             for i, x in enumerate(maps):
@@ -251,11 +326,6 @@ class Studio:
             self.many.depth_mask = not m["clear"]
             vao.render()
         self.many.depth_mask = True
-        gl.copy_framebuffer(self.one, self.many)
-        im = Image.frombytes("RGB", self.size, self.one.read(components=3)).transpose(Image.FLIP_TOP_BOTTOM)
-        for _, a, b, _, buf in batches:
-            a.release(), b.release(), buf.release()
-        return im
 
 
 def options(text):
@@ -268,6 +338,8 @@ def options(text):
             out["on"] = {n.split(":")[0]: float((n + ":1").split(":")[1]) for n in v.split(",")}
         elif k == "with":                               # another part: with=slot:part
             out["override"] = dict(p.split(":") for p in v.split(","))
+        elif k == "also":                               # also=273tb:3.1:0.5:0,... : key, metres left, metres back, degrees
+            out["also"] = [(q[0], *map(float, q[1:])) for q in (p.split(":") for p in v.split(","))]
         elif k == "night":
             out["night"] = float(v or 1)
         else:
@@ -275,11 +347,23 @@ def options(text):
     return out
 
 
+def menu(mod, folder, keys):
+    """The pictures of the vehicle menu, drawn four times as large and shrunk."""
+    studio = Studio(mod, (2000, 1124))
+    for key in keys or [{mod.uid: "base"}.get(n, n.removeprefix(f"{mod.uid}_")) for n in mod.configs]:
+        eye, at, fov = (4.55, -5.55, 1.62), (0.05, -0.12, 0.93), 24
+        if key.endswith("tb"):
+            eye, at, fov = (-4.6, 5.6, 1.9), (-0.02, 0.05, 0.95), 24
+        studio.shoot("" if key == "base" else key, eye, at, fov, studio="grey").resize((500, 281), Image.LANCZOS).save(f"{folder}/menu_{key or 'base'}.png", optimize=True)
+
+
 def main():
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    a.add_argument("mod"), a.add_argument("out"), a.add_argument("jobs", nargs="+")
-    a.add_argument("-c", type=int, default=2), a.add_argument("-s", default="900x600")
+    a.add_argument("mod"), a.add_argument("out"), a.add_argument("jobs", nargs="*")
+    a.add_argument("-c", type=int, default=2), a.add_argument("-s", default="900x600"), a.add_argument("--menu", action="store_true")
     a = a.parse_args()
+    if a.menu:
+        return menu(Mod(a.mod), a.out, a.jobs)
     size = tuple(map(int, a.s.split("x")))
     studio, shots = Studio(Mod(a.mod), size), []
     for job in a.jobs:
