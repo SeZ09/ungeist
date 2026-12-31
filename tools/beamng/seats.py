@@ -87,7 +87,7 @@ def skin(grid, mats, uvs):
             if volume < 0:
                 q = q[::-1]
             for t in ((q[0], q[1], q[2]), (q[0], q[2], q[3])):
-                if np.linalg.norm(np.cross(np.subtract(t[1][0], t[0][0]), np.subtract(t[2][0], t[0][0]))) > 1e-6:
+                if math.hypot(*cross(solid.sub(t[1][0], t[0][0]), solid.sub(t[2][0], t[0][0]))) > 1e-6:
                     out.append((mats(i, k % m), list(t)))
     return out
 

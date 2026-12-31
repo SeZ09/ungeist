@@ -25,9 +25,10 @@ SPEED, REVS = (MID - 5.70, 6.98), (MID + 5.70, 6.98)
 FUEL, TEMP = (3.80, 8.55), (WIDE - 3.80, 8.55)
 
 START = -132                            # both big needles rest here; degrees, clockwise from the top
-PER_KMH, TOP_KMH = 1.2, 220
+FULL = 264                                              # degrees from nothing to the end of either scale
 PER_RPM, TOP_RPM = 0.03, 8000
-REDLINE = {"standard": 6700, "black": 7000}
+# Speedometer's last figure and the red line, by the part's name.
+FACES = {"standard": (220, 6700), "7000": (220, 7000), "6600": (220, 6600), "6200": (240, 6200), "6500": (240, 6500), "sperber": (260, 6500), "tuned": (260, 6200), "s30b": (280, 7200)}
 SWING = 58                              # the small needles, to either side
 COLD, HOT = 50, 130
 ECON, ECON_R, ECON_SWING, ECON_TOP = (REVS[0], REVS[1] - 4.35), 1.75, 52, 20    # litres per 100 km
@@ -211,16 +212,17 @@ def peg(looks):
     return loft(looks.hub, [p and ring(circle(*RESET, p[0], 20), p[1]) for p in rings])
 
 
-def scales(looks):
-    """Everything printed on the dials. Returns the printing and what differs by red line."""
+def scales(looks, fastest, red):
+    """What is printed on the two big dials."""
     out, W = [], looks.white
     r = BIG
-    speed = lambda k: START + k * PER_KMH
-    for k in range(0, TOP_KMH + 1, 5):
+    small = fastest > 240                                   # the figures stand closer together
+    speed = lambda k: START + k * FULL / fastest
+    for k in range(0, fastest + 1, 5):
         big, mid = k % 20 == 0, k % 10 == 0
         out += tick(W, SPEED, r - (.78 if big else .60 if mid else .42), r - .16, speed(k), .13 if big else .085 if mid else .05)
         if big:
-            out += text(W, str(k), *polar(SPEED, r - (1.42 if k < 100 or k > 140 else 1.32), speed(k)), .60, .105)
+            out += text(W, str(k), *polar(SPEED, r - (1.42 if k < 100 or k > 140 else 1.32), speed(k)), .50 if small else .60, .09 if small else .105)
     out += text(W, "km/h", SPEED[0], SPEED[1] + 1.95, .40, .065)
     out += text(W, "UNGEIST", SPEED[0], SPEED[1] - .98, .20, .036)
     revs = lambda k: START + k * PER_RPM
@@ -230,11 +232,14 @@ def scales(looks):
         if big:
             out += text(W, str(k // 1000), *polar(REVS, r - 1.40, revs(k)), .74, .13)
     out += text(W, "x1000/min", REVS[0], REVS[1] + 1.95, .34, .056)
-    out += band(looks.red, REVS, r - .155, r - .05, revs(REDLINE["black"]), revs(TOP_RPM))
-    out += band(looks.red, REVS, r - .92, r - .80, revs(REDLINE["black"]), revs(TOP_RPM))
-    ranged = band(looks.red, REVS, r - .155, r - .05, revs(REDLINE["standard"]), revs(REDLINE["black"]))
-    ranged += band(looks.red, REVS, r - .92, r - .80, revs(REDLINE["standard"]), revs(REDLINE["black"]))
-    s = SMALL
+    for far, near in ((.05, .155), (.80, .92)):
+        out += band(looks.red, REVS, r - near, r - far, revs(red), revs(TOP_RPM))
+    return out
+
+
+def small_scales(looks):
+    """Fuel, temperature and consumption."""
+    out, W, s = [], looks.white, SMALL
     for i in range(9):
         a = -SWING + 2 * SWING * i / 8
         for c in (FUEL, TEMP):
@@ -255,7 +260,7 @@ def scales(looks):
     out += text(W, "l/100 km", REVS[0], REVS[1] - 1.42, .21, .036)
     cover = [(ECON[0] + x, ECON[1] + y) for x, y in solid.A(0, -.28, .62, .62, 5, 175, 16)]
     out += loft(looks.gloss, [ring(cover, DIAL), ring(cover, DIAL + .30), None, ring([(ECON[0], ECON[1] - .22)] * len(cover), DIAL + .30)], closed=False)
-    return out, ranged
+    return out
 
 
 # ---------------------------------------------------------------- what moves
@@ -298,16 +303,16 @@ def drum(looks, c, tenths=False):
 
 
 def build(looks):
-    """(what stays, the part of the red zone only the standard car has, {needle: (centre, triangles)}, the same for the counters, the peg)"""
+    """(what stays, {part: printing of the big dials}, {needle: (centre, triangles)}, the same for the counters, the peg)"""
     fixed = housing(looks)
     lamps(looks, fixed)
-    ink, ranged = scales(looks)
-    fixed += ink
+    fixed += small_scales(looks)
+    faces = {n: scales(looks, *f) for n, f in FACES.items()}
     dials = {"speed": (SPEED, needle(looks, SPEED, START, BIG - .55, .74)), "revs": (REVS, needle(looks, REVS, START, BIG - .55, .74)),
              "fuel": (FUEL, needle(looks, FUEL, -SWING, SMALL - .42, .42, wide=.13)), "temp": (TEMP, needle(looks, TEMP, -SWING, SMALL - .42, .42, wide=.13)),
              "econ": (ECON, needle(looks, ECON, -ECON_SWING, ECON_R - .02, .16, wide=.09, base=DIAL - .12))}
     drums = {f"odo_{i}": (c, drum(looks, c)) for i, c in enumerate(ODOMETER)} | {f"trip_{i}": (c, drum(looks, c, i == 3)) for i, c in enumerate(TRIP)}
-    return fixed, ranged, dials, drums, peg(looks)
+    return fixed, faces, dials, drums, peg(looks)
 
 
 def clear(body):

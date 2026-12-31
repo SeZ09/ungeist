@@ -528,7 +528,7 @@ LIMP = {"beamSpring": 60000, "beamDamp": 26, "beamDeform": 900}
 STIFF = {"beamSpring": 110000, "beamDamp": 34, "beamDeform": 1900}
 PILLAR = {"beamSpring": 120000, "beamDamp": 36, "beamDeform": 2300}
 KG = 0.62
-UNFIT = ("scharf_rack", "scharf_kit", "scharf_livery", "scharf_dirt", "scharf_roof")      # made for the sedan's roof and lid
+UNFIT = ("scharf_rack", "scharf_livery", "scharf_dirt", "scharf_roof")      # made for the sedan's roof and lid
 
 
 def shared(a, b):
@@ -582,6 +582,7 @@ def variant(uid, whole, estate, looks, tools):
         n += k
     if n != 1 + len(UNFIT):
         raise SystemExit("patch failed: estate slots")
+    swap('["scharf_kit", ', '["scharf_kit_touring", ')
     main = main.replace(f'"scharf_look", "scharf_look_standard_{uid}"', f'"scharf_look_touring", "scharf_look_touring_{uid}"')
     # What hung on the old lid goes, and so does the aerial on the wing.
     gone = r'"scharf_(?:boot_[a-z]{1,2}|strut_boot_\w+|plate_lamp_\d\w*|aerial\w*)"'
@@ -680,11 +681,14 @@ def variant(uid, whole, estate, looks, tools):
 
 
 def look(uid, text):
-    """The trim package of the estate: the sedan's, with chrome around other windows."""
-    at = text.index(f'"scharf_look_standard_{uid}"')
-    part = text[at:text.index("\n\t}", at) + 3]
-    for a, b in ((f"scharf_look_standard_{uid}", f"scharf_look_touring_{uid}"), ('"slotType": "scharf_look"', '"slotType": "scharf_look_touring"'), (f'"{uid}_look_CarBody"', f'"{uid}_look_CarBody_touring"')):
-        if part.count(a) != 1:
-            raise SystemExit(f"patch failed: estate trim, {a}")
-        part = part.replace(a, b)
-    return "{\n\t" + part + "\n}\n"
+    """The trim packages of the estate: the sedan's, with chrome around other windows."""
+    out = []
+    for kind, name in (("standard", "touring"), ("1986", "touring_1986")):
+        at = text.index(f'"scharf_look_{kind}_{uid}"')
+        part = text[at:text.index("\n\t}", at) + 3]
+        for a, b in ((f"scharf_look_{kind}_{uid}", f"scharf_look_{name}_{uid}"), ('"slotType": "scharf_look"', '"slotType": "scharf_look_touring"'), (f'"{uid}_look_CarBody"', f'"{uid}_look_CarBody_touring"')):
+            if part.count(a) != 1:
+                raise SystemExit(f"patch failed: estate trim, {a}")
+            part = part.replace(a, b)
+        out.append(part)
+    return "{\n\t" + ",\n\t".join(out) + "\n}\n"

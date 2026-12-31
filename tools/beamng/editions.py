@@ -11,6 +11,7 @@ import numpy as np
 
 import black
 import cluster
+import bay
 import dash
 import livery
 import panels
@@ -176,11 +177,12 @@ def dish_wheel(k, shift):
     return [(m, [((p[0] + shift, *p[1:]), n, uv) for p, n, uv in t]) for m, t in out]
 
 
-def wheels(uid, k, texts):
-    """Part files like the exported ones, with another wheel, wider tyres and the wheel further out."""
+def wheels(uid, k, texts, more={}):
+    """Part files like the exported ones, with another wheel, wider tyres and the wheel further out.
+    more: {key: (the row of WHEELS, function that draws the wheel)}"""
     import re
-    draw, out, mesh = {"270": blade_wheel, "sperber": spoke_wheel, "rauhfeld": disc_wheel, "sturm": dish_wheel}, {}, {}
-    for key, (title, maker, wide, apart, grip) in WHEELS.items():
+    draw, out, mesh = {"270": blade_wheel, "sperber": spoke_wheel, "rauhfeld": disc_wheel, "sturm": dish_wheel} | {n: d for n, (_, d) in more.items()}, {}, {}
+    for key, (title, maker, wide, apart, grip) in (WHEELS | {n: w for n, (w, _) in more.items()}).items():
         for axle, text in texts.items():
             name, end = re.search(rf'"({uid}_wheel_\w+)"', text)[1], {"F": "front", "R": "rear"}[axle]
             mesh[f"{uid}_wheel_{key}_{axle}"] = draw[key](k, {"F": 0, "R": 0.5}[axle])
@@ -191,8 +193,8 @@ def wheels(uid, k, texts):
             text, d = re.subn(r'\{"frictionCoef":([\d.]+)\}(?=, //)', lambda m: f'{{"frictionCoef":{float(m[1]) * grip:.4f}}}', text)
             out_by = apart[axle]
             push = lambda v: f"{float(v) + math.copysign(out_by, float(v)):.6f}"
-            text, e = re.subn(r'(\["[fr]w1\w+", )(-?[\d.]+)', lambda m: m[1] + push(m[2]), text)
-            text, f = re.subn(r'("pos":\{"x":)(-?[\d.]+)', lambda m: m[1] + push(m[2]), text)
+            text, e = re.subn(r'(\["[fr]w1\w+", )(-?[\d.]+)', (lambda m: m[1] + push(m[2])) if out_by else (lambda m: m[0]), text)
+            text, f = re.subn(r'("pos":\{"x":)(-?[\d.]+)', (lambda m: m[1] + push(m[2])) if out_by else (lambda m: m[0]), text)
             if (a, b, c, d) != (1, 2, 2, 1) or e < 4 or f != 4:
                 raise SystemExit(f"patch failed: wheels {key} {axle} {(a, b, c, d, e, f)}")
             out[key, axle] = text
@@ -210,7 +212,7 @@ def smooth(t):
     return t * t * (3 - 2 * t)
 
 
-def flares(paint, sheets):
+def flares(paint, sheets, wide=WIDE):
     """Wider arches: the wings' own metal around the wheel, drawn outwards. {group: triangles}"""
     out = {}
     for end, (y, z) in AXLES.items():
@@ -224,7 +226,7 @@ def flares(paint, sheets):
                 continue
             some = panels.clip(panels.fine(some, 1.7), lambda p: inner + FLARE - r(p))[0]
             some = panels.clip(some, lambda p: p[2] - 0.5)[0]
-            grow = lambda p: 0.12 + WIDE[end] * smooth(1 - (r(p) - inner - 1.5) / (FLARE - 1.5)) ** 0.8
+            grow = lambda p: 0.12 + wide[end] * smooth(1 - (r(p) - inner - 1.5) / (FLARE - 1.5)) ** 0.8
             move = lambda p: (p[0] + math.copysign(grow(p), p[0]), *p[1:])
             edges = [e for e in panels.border(some).values() if max(map(r, e)) < inner + 1.6]
             skin = panels.soften([(paint, [(move(p), n, uv) for p, n, uv in t]) for _, t in some], 50)
@@ -372,6 +374,7 @@ class Looks:
         self.shadow = glow.plain("alloy_shadow", diffuseColor=[0.16, 0.16, 0.165, 1], roughnessFactor=0.5, metallicFactor=0.5)
         self.gold = glow.plain("alloy_gold", diffuseColor=[0.62, 0.42, 0.13, 1], roughnessFactor=0.28, metallicFactor=0.8)
         self.graphite = glow.plain("alloy_graphite", diffuseColor=[0.050, 0.050, 0.054, 1], roughnessFactor=0.30, metallicFactor=0.5)
+        self.anthracite = glow.plain("alloy_anthracite", diffuseColor=[0.17, 0.17, 0.18, 1], roughnessFactor=0.34, metallicFactor=0.75)
         self.steel, self.vinyl, self.red = looks.steel, looks.vinyl, looks.red
         self.wood = {n: glow.plain(n, diffuseMap=f"scharf_{n}_d.dds", normalMap=f"scharf_{n}_n.dds", diffuseColor=[*tint, 1], roughnessFactor=0.30, clearCoatFactor=1, clearCoatRoughnessFactor=0.06)
                      for n, tint in (("walnut", (0.62, 0.55, 0.50)), ("burr", (1.0, 0.92, 0.82)))}
@@ -436,7 +439,7 @@ def parts(kit, k):
     for key, title, text, mat, more in (("standard", "200B", "200B", kit.badge, []), ("black", "200B, Black", "200B", k.black, []), ("270b", "270B", "270B", kit.badge, []), ("270tb", "270TB", "270TB", kit.badge, []), ("230b", "230B", "230B", kit.badge, []), ("230tb", "230TB", "230TB", kit.badge, []),
                                         ("b2", "Sperber B2 2.8", "B2 2.8", k.chrome, sheets.text(k.chrome, "scharf_boot", "rear", "SPERBER", 47.0, 68.6, 2.9, 0.46, lift=0.3, gap=.36))):
         table.append(("scharf_badge", key, f"Badge: {title}", 20, add(f"badge_{key}", {"scharf_boot": black.badge(mat, lid, text, -58, high=3.3, edge=kit.edge)[0] + more,
-                                                                                "CarBody": dash.script(k.chrome, text) if key != "b2" else []}), ""))
+                                                                                "CarBody": (dash.script(k.chrome, text) if key != "b2" else []) + bay.type_text(k.black, f"SCHARF {text}" if key != "b2" else "SPERBER B2", {"2": "G20R6", "7": "G27R6", "3": "G23R6"}[text[1] if text[1] in "73" else "2"] if key != "b2" else "G28R6")}), ""))
     # Boost gauge, and Sperber's plaque.
     pod, needle, centre, axis = gauge(k)
     across = unit(cross(axis, (0, 0, 1)))

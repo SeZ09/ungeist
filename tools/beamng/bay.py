@@ -268,10 +268,13 @@ def plates(k, paint):
     out = lathe(k.zinc, (0, 192.0, 59.4), (0, 0, 1), [(2.4, 0), (2.4, 0.9), (1.5, 0.9), (1.5, 0.3), (0, 0.3)], 24)
     plate = Panel((17.5, 192.6, 60.3), (-1, 0, 0), (0, -1, 0))
     out += solid.raised(k.alloy, plate.face(k.alloy, rounded(-6.2, -2.7, 6.2, 2.7, 0.4, 3), 0.1), plate.n, 0.1)
-    out += plate.text(k.black, "UNGEIST", 0, 1.35, 1.2, 0.18, 0.14)
-    for v, a in ((-0.1, "SCHARF 200B"), (-1.5, "G20R6")):
-        out += plate.text(k.black, a, 0, v, 0.85, 0.12, 0.14)
-    return out
+    return out + plate.text(k.black, "UNGEIST", 0, 1.35, 1.2, 0.18, 0.14)
+
+
+def type_text(mat, model, engine):
+    """The two lines on the type plate that differ from car to car."""
+    plate = Panel((17.5, 192.6, 60.3), (-1, 0, 0), (0, -1, 0))
+    return [t for v, a in ((-0.1, model), (-1.5, engine)) for t in plate.text(mat, a, 0, v, 0.85, 0.12, 0.14)]
 
 
 def tray(k, paint):

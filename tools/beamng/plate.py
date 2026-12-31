@@ -1,12 +1,17 @@
 """Draw the 1980s number plate: black on white, no country strip. Needs numpy and Pillow."""
 import io
+import json
 import math
 import struct
+from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 TEXT = ("KB", "UN 200")
+# The other cars' plates: UN is the works' own series, UR Rennsport's; authorities have a number alone.
+OTHERS = {"230": "UN 230", "270": "UN 270", "203": "UN 203", "273": "UN 273", "s30": "UR 30", "rally": "UR 3", "black": "UN 143", "sperber": "SP 28", "rauhfeld": "RF 34",
+          "sturm": "WS 1", "taxi": "TX 412", "police": "3021", "aged": "HE 527"}
 W, H = 2048, 512                    # texture; the plate itself is 520 x 110 mm
 MM = (W / 520, H / 110)
 HIGH, WIDE, PEN = 75, 41, 9.5       # letters, mm
@@ -20,12 +25,27 @@ LETTERS = {
     "B": [[(0, 0), (0, 1), *A(0.55, 0.76, 0.4, 0.24, 90, -90), (0, 0.52)], [(0.5, 0.52), *A(0.55, 0.26, 0.45, 0.26, 90, -90), (0, 0)]],
     "U": [[(0, 1), *A(0.5, 0.26, 0.5, 0.26, 180, 360), (1, 1)]],
     "N": [[(0, 0), (0, 1), (1, 0), (1, 1)]],
+    "R": [[(0, 0), (0, 1), *A(0.55, 0.74, 0.42, 0.26, 90, -90), (0, 0.48)], [(0.5, 0.48), (1, 0)]],
+    "P": [[(0, 0), (0, 1), *A(0.55, 0.74, 0.42, 0.26, 90, -90), (0, 0.48)]],
+    "S": [[*A(0.5, 0.75, 0.46, 0.25, 25, 270), *A(0.5, 0.25, 0.48, 0.25, 90, -155)]],
+    "F": [[(0, 0), (0, 1), (0.92, 1)], [(0, 0.52), (0.78, 0.52)]],
+    "E": [[(0.95, 0), (0, 0), (0, 1), (0.92, 1)], [(0, 0.52), (0.78, 0.52)]],
+    "H": [[(0, 0), (0, 1)], [(1, 0), (1, 1)], [(0, 0.52), (1, 0.52)]],
+    "T": [[(0, 1), (1, 1)], [(0.5, 1), (0.5, 0)]],
+    "W": [[(0, 1), (0.24, 0), (0.5, 0.8), (0.76, 0), (1, 1)]],
+    "X": [[(0, 0), (1, 1)], [(0, 1), (1, 0)]],
+    "1": [[(0.22, 0.74), (0.62, 1), (0.62, 0)]],
+    "3": [[*A(0.48, 0.75, 0.44, 0.25, 160, -90), *A(0.5, 0.25, 0.48, 0.27, 90, -160)]],
+    "4": [[(0.74, 0), (0.74, 1), (0, 0.26), (1, 0.26)]],
+    "5": [[(0.92, 1), (0.14, 1), (0.05, 0.52), *A(0.48, 0.31, 0.5, 0.31, 130, -155)]],
+    "7": [[(0, 1), (1, 1), (0.36, 0)]],
+    "8": [[*A(0.5, 0.76, 0.42, 0.24, -90, 270)], [*A(0.5, 0.26, 0.5, 0.26, -90, 270)]],
     "2": [[*A(0.5, 0.74, 0.47, 0.26, 170, -25), (0.03, 0), (1, 0)]],
     "0": [[(0, 0.27), *A(0.5, 0.73, 0.5, 0.27, 180, 0), *A(0.5, 0.27, 0.5, 0.27, 0, -180)]],
 }
 
 
-def draw():
+def draw(TEXT=TEXT):
     size = (W * SCALE, H * SCALE)
     k = (MM[0] * SCALE, MM[1] * SCALE)
     ink, relief = Image.new("L", size, 0), Image.new("L", size, 0)
@@ -100,3 +120,27 @@ def dds(image, fmt, code, levels=10):
 def textures():
     colour, normal = draw()
     return dds(colour, "DXT1", b"DXT1"), dds(normal, "BC5", b"ATI2")
+
+
+def other(key):
+    """The same at half the size for another car."""
+    half = lambda image: image.resize((W // 2, H // 2), Image.BOX)
+    colour, normal = map(half, draw(("KB", OTHERS[key])))
+    return dds(colour, "DXT1", b"DXT1", 9), dds(normal, "BC5", b"ATI2", 9)
+
+
+def skins(uid, materials):
+    """The other plates as skins. Returns (parts, materials, {file: data})"""
+    name = next(m for m in materials if "numberplate_germany" in m)
+    parts, new, files = {}, {}, {}
+    with ProcessPoolExecutor(3) as pool:
+        drawn = dict(zip(OTHERS, pool.map(other, OTHERS)))
+    for key, text in OTHERS.items():
+        skin = f"scharf_plate_{key}"
+        parts[f"skin_plate_{key}_{uid}"] = {"information": {"authors": "SeZ09", "name": f"KB {text}", "value": 0}, "slotType": "skin_plate", "skinName": skin}
+        mat = json.loads(json.dumps(materials[name]))
+        mat["name"] = mat["mapTo"] = f"{name}.skin_plate.{skin}"
+        mat["Stages"][0].update(diffuseMap=f"{skin}_d.dds", normalMap=f"{skin}_n.dds")
+        new[mat["name"]] = mat
+        files[f"{skin}_d.dds"], files[f"{skin}_n.dds"] = drawn[key]
+    return parts, new, files

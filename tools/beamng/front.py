@@ -66,7 +66,7 @@ class Looks:
         self.house = glow.plain("front_house", diffuseColor=[0.045, 0.045, 0.048, 1], roughnessFactor=0.4)
         self.glass = glow.add("front_glass", GLASS, {"lowbeam_filament": 1, "highbeam_filament": 1}, [0.10, 0.075, 0.045],
                               opacityFactor=0.22, diffuseColor=[0.80, 0.82, 0.82, 0.22], normalMap="scharf_flutes_n.dds", normalMapStrength=0.45)
-        self.mirror, self.bulb = {}, {}
+        self.mirror, self.bulb, self.projector = {}, {}, None
         for n, values in (("low", {"lowbeam_filament": 1}), ("high", {"highbeam_filament": 1})):
             self.mirror[n] = glow.add(f"front_mirror_{n}", "chromefixture", values, [0.95, 0.70, 0.38], diffuseColor=[0.92, 0.92, 0.92, 1], roughnessFactor=0.06, metallicFactor=1)
             self.bulb[n] = glow.add(f"front_bulb_{n}", "mi_plastic_matte_white", values, [1, 0.88, 0.62], diffuseColor=[0.55, 0.56, 0.58, 1], roughnessFactor=0.1)
@@ -249,6 +249,9 @@ def lamps(k, glass, cells=CELLS, edges=(34.5, 51.45, DIVIDE), radius=REFLECTOR):
                 out += panels.face(k.house, *(quad if s > 0 else quad[::-1]))
             m = (s * c, y, 50)
             bowl = [(1.5, -8.0)] + [(r, -8.0 + 8.0 * (r / radius) ** 2) for r in (0.3 * radius, 0.43 * radius, 0.56 * radius, 0.69 * radius, 0.81 * radius, 0.91 * radius, radius)]
+            if beam == "low" and k.projector:
+                out += k.projector(k, m, beam, radius)
+                continue
             out += inside_out(lathe(k.mirror[beam], m, ahead, bowl, 40))
             out += lathe(k.chrome, m, ahead, [(radius + 0.35, 0.0), (radius + 0.30, 0.45), (radius + 0.05, 0.55), (radius - 0.25, 0.30), (radius - 0.25, -0.3)], 40)
             out += lathe(k.black, m, ahead, [(1.9, -7.9), (1.9, -7.3), (0.9, -7.2)], 20)

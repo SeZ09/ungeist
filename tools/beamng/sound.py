@@ -17,6 +17,7 @@ FIRING = (0, 4, 2, 5, 1, 3)                                 # 1-5-3-6-2-4
 PRIMARY = (0.50, 0.43, 0.40, 0.41, 0.45, 0.52)              # metres from the valves to the collector
 DOWN = (1.04, 1.30)                                         # two pipes, one for each three cylinders
 SPEEDS = [round(780 * 1.0735 ** i) for i in range(32)]
+RACE, FAST = "scharf_rennsport_six", [round(780 * 1.0768 ** i) for i in range(32)]     # to 7,700
 
 
 def level(raw):
@@ -37,7 +38,7 @@ def pulses(angle, shape, sizes, late):
     return shape(here - late[cycle]) * sizes[cycle] + shape(here + 720 - late[before]) * sizes[before]
 
 
-def sample(rpm, load, seed):
+def sample(rpm, load, seed, race=False):
     rng = np.random.default_rng(seed)
     cycles = max(6, round(LONG * rpm / 120))
     n = round(cycles * 120 / rpm * RATE)
@@ -66,14 +67,14 @@ def sample(rpm, load, seed):
     # Two silencers and the tail pipe.
     k = lambda metres: 2 * np.pi * f * metres / 430
     total /= 1 + 0.38 * np.exp(-f / 330) * away(2 * 3.3, 430)
-    total /= np.sqrt(1 + (1.5 * np.sin(k(0.55))) ** 2) * (1 + (f / 620) ** 2) ** 0.42 * np.sqrt(1 + (0.8 * np.sin(k(0.31))) ** 2)
+    total /= np.sqrt(1 + ((1.0 if race else 1.5) * np.sin(k(0.55))) ** 2) * (1 + (f / (980 if race else 620)) ** 2) ** (0.36 if race else 0.42) * np.sqrt(1 + (0.8 * np.sin(k(0.31))) ** 2)
     total /= 1 + 0.45 * np.exp(-f / 900) * away(2 * 1.15, 400)
     total *= w / (1 + w / (2 * np.pi * 260))                # the opening radiates the change of flow
     total *= f ** 2 / (f ** 2 + 45 ** 2)
     out = np.fft.irfft(total, n)
     out /= out.std()
     if load:                                                # steep fronts of strong waves: a little rasp higher up
-        k = 0.16 + 0.22 * min(1, rpm / 6000)
+        k = (0.22 if race else 0.16) + (0.32 if race else 0.22) * min(1, rpm / 6000)
         out = np.tanh(k * out + 0.35 * k * k * out ** 2) / k
         out -= out.mean()
     # Rushing gas, louder while a valve is open.
@@ -83,8 +84,8 @@ def sample(rpm, load, seed):
     # Air going in: a deep note from the filter box, with the throttle open.
     breath = pulses(angle % 120, lambda d: np.where((d > 0) & (d < 120), np.sin(np.pi * d / 120) ** 2, 0), np.ones(1), np.zeros(1))
     box = lambda at, narrow: 1 / (1 + 1j * narrow * (f / at - at / np.maximum(f, 1)))
-    note = np.fft.irfft(np.fft.rfft(breath * (1 + 0.05 * np.sin(np.radians(angle / 2)))) * w * (box(135, 1.6) + 0.55 * box(410, 2.4)) / (1 + f / 900), n)
-    out += (0.30 if load else 0.05) * note / max(note.std(), 1e-9)
+    note = np.fft.irfft(np.fft.rfft(breath * (1 + 0.05 * np.sin(np.radians(angle / 2)))) * w * (0.8 * box(230, 1.3) + 0.9 * box(690, 1.9) if race else box(135, 1.6) + 0.55 * box(410, 2.4)) / (1 + f / (1500 if race else 900)), n)
+    out += ((0.52 if race else 0.30) if load else 0.05) * note / max(note.std(), 1e-9)
     # Tappets and timing chain: twelve small ticks a cycle.
     tick = np.exp(-((angle % 60) / 60 * 60 / (rpm * 6)) / 0.0011) * rng.standard_normal(n)
     tick = np.fft.irfft(np.fft.rfft(tick) * (f / 2600) ** 2 / (1 + (f / 2600) ** 2) / (1 + (f / 7000) ** 4), n)
@@ -98,12 +99,12 @@ def wave(sound):
     return head + b"data" + struct.pack("<I", len(data)) + data
 
 
-def files(old):
-    """{path: data}. old: the exported samples {(engine speed, under load): data}"""
+def files(old, NAME=NAME, SPEEDS=SPEEDS, race=False):
+    """{path: data}. old: the exported samples {(engine speed, under load): data}. race: open throttles and less silencing"""
     out, table = {}, []
     with ProcessPoolExecutor() as pool:
         tones = dict(zip([(p, i) for p in (False, True) for i in range(len(SPEEDS))],
-                         pool.map(sample, SPEEDS * 2, [False] * len(SPEEDS) + [True] * len(SPEEDS), [*range(len(SPEEDS)), *range(1000, 1000 + len(SPEEDS))])))
+                         pool.map(sample, SPEEDS * 2, [False] * len(SPEEDS) + [True] * len(SPEEDS), [*range(len(SPEEDS)), *range(1000, 1000 + len(SPEEDS))], [race] * 2 * len(SPEEDS))))
     for load in (False, True):
         speeds = sorted(r for r, p in old if p == load)
         loud = np.log([level(old[r, load]) for r in speeds])
@@ -132,6 +133,6 @@ def exported(names, read):
 
 
 def part(uid):
-    return {f"scharf_sound_six_{uid}": {
-        "information": {"authors": "SeZ09", "name": "Straight-Six Sound, Second Version", "value": 0}, "slotType": "scharf_sound",
-        "soundConfigExhaust": {"sampleName": NAME}}}
+    return {f"scharf_sound_{key}_{uid}": {
+        "information": {"authors": "SeZ09", "name": title, "value": 0}, "slotType": "scharf_sound",
+        "soundConfigExhaust": {"sampleName": name}} for key, title, name in (("six", "Straight-Six Sound, Second Version", NAME), ("rennsport", "Rennsport Six with Open Throttles", RACE))}

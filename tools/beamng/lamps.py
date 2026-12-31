@@ -8,7 +8,9 @@ import json
 import math
 import re
 
+import panels
 from finish import fuses
+from vectors import cross, dot, unit
 
 FUNCTIONS = ("lowbeam_filament", "highbeam_filament", "taillight_filament", "brakelight_filament", "reverselight_filament",
              "signal_L_filament", "signal_R_filament", "rearfog_filament")
@@ -134,6 +136,34 @@ def sensors(main, nodes, world, insert_structure):
         pairs = [(a, b) for i, a in enumerate(near) for b in near[i + 1:] if math.dist(nodes[a], nodes[b]) > 0.10]
         rows += [r.replace('"deformationTriggerRatio":0.02', f'"deformationTriggerRatio":{BEND}') for r in fuses(pairs, f"scharf_lamp_{c}")]
     return insert_structure(main, [], rows), around
+
+
+PITCH, DEEP = 1.62, 0.34                                    # ribs of the tail lamps
+
+
+def apart(a, b):
+    return tuple(p - q for p, q in zip(a, b))
+
+
+def ribbed(tris):
+    """Horizontal ribs on the tail lamps: rain runs along them, and dirt stays in the hollows. The glass itself is folded."""
+    out, faces = [], []
+    for m, t in tris:
+        n = cross(apart(t[1][0], t[0][0]), apart(t[2][0], t[0][0]))
+        behind = "glass" in m and dot(n, n) > 1e-12 and unit(n)[1] < -0.55
+        (faces if behind else out).append((m, t))
+    spots = sorted({round(p[2], 1) for _, t in faces for p, _, _ in t})
+    lo, hi = spots[0], spots[-1]
+    for i in range(math.ceil((hi - lo) / PITCH * 2)):
+        a, b = lo + i * PITCH / 2, lo + (i + 1) * PITCH / 2
+        some = panels.clip([f for f in faces if min(p[2] for p, _, _ in f[1]) < b and max(p[2] for p, _, _ in f[1]) > a], lambda p: p[2] - a)[0]
+        some = panels.clip(some, lambda p: b - p[2])[0]
+        up = i % 2 == 0                                     # rises towards the ridge, falls away above it
+        rise = lambda z: DEEP * ((z - a) if up else (b - z)) / (b - a)
+        lean = 2 * DEEP / PITCH * (-1 if up else 1)
+        for m, t in some:
+            out.append((m, [((p[0], p[1] - rise(p[2]), p[2]), unit((n[0], n[1], n[2] + lean)), uv) for p, n, uv in t]))
+    return out
 
 
 def table(around, nose, cowl):

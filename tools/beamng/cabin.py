@@ -23,6 +23,7 @@ import doors
 import duty
 import editions
 import exterior
+import facelift
 import front
 import finish
 import hinges
@@ -33,6 +34,7 @@ import mirrors
 import strips
 import panels
 import rally
+import rennsport
 import safety
 import seats
 import selector
@@ -505,7 +507,7 @@ def build(uid, dae, main, glow):
     flex[f"{uid}_openings"], flex[f"{uid}_saloon_tail"], estate.skin = touring.shared(flex[f"{uid}_openings"], estate.skin + estate.close)
     behind_skin, saloon_inner, estate.inner = touring.shared(behind_skin, estate.inner)
     flex[f"{uid}_cluster"] = dials[0]
-    main, look = split_looks(uid, main, body, looks, dials[1], opening, trim)
+    main, look = split_looks(uid, main, body, looks, opening, trim)
     look["CarBody"] += bright + line
     mesh |= screen_mesh
     mesh |= flex | {f"{uid}_{n}": t for n, t in opening.items()} | {f"{uid}_trim_{n}": t for n, t in trim.items()}
@@ -519,7 +521,6 @@ def build(uid, dae, main, glow):
              f"{uid}_look_quarter": estate.bright} | {f"{uid}_glass_q{s}": t for s, t in estate.side.items()}
     rows += [f'["{uid}_{n}", ["{nets.GROUP}"], [], {row[2]}],' for n in ("inner", "saloon_inner")]
     rows = [r.replace('"CarBody"', f'"{nets.GROUP}"') if f'"{uid}_bay"' in r else r for r in rows]
-    rows.append(f'["{uid}_engine_dress", ["engine"], [], {row[2]}],')
     rows += [f'["{uid}_{n}", ["scharf_{n}"], [], {row[2]}],' for n in opening]
     rows += [f'["{uid}_trim_{n}", ["scharf_trim_{n}"], [], {row[2]}],' for n in trim]
     for s, (glass, bezel, *_) in side_mirrors.items():
@@ -537,7 +538,7 @@ def build(uid, dae, main, glow):
     fronts = old_front, *front.build(glow, looks, paint, *lamp_glass)
     kit = SimpleNamespace(uid=uid, glow=glow, looks=looks, world=world, Frame=Frame, props=accessories.prop_rows, strips=moulded,
                           sheets=livery.Sheets(outside | {"rear": screens["rear"]} | {f"scharf_trim_{n}": t for n, t in ends_of.items()}),
-                          pedals=tris, chairs=chairs, seats={"seats": chairs_front, "seats_rear": rear_seats, "seats_sport": sport_seats}, buckle=buckle, pads=controls.PADS, hung=controls.HUNG, organ=controls.ORGAN, paint=paint)
+                          pedals=tris, chairs=chairs, seats={"seats": chairs_front, "seats_rear": rear_seats, "seats_sport": sport_seats}, buckle=buckle, pads=controls.PADS, hung=controls.HUNG, organ=controls.ORGAN, paint=paint, steer=mesh[f"{uid}_steering_wheel"])
 
     def at_work(extra, structure):
         kit.structure, kit.triggers = structure, triggers
@@ -562,7 +563,9 @@ def build(uid, dae, main, glow):
         kit.skid = lambda: accessories.skid(uid, [world(p) for p in rally.CORNERS], shell, anchors)
         return rally.parts(kit, rally.Looks(glow, looks, extra, glow.plain("rally_white", diffuseColor=[0.82, 0.82, 0.80, 1], roughnessFactor=0.38)))
     main, wheels = wheel_parts(uid, main)
-    options, more, extra = accessories.parts(uid, glow, looks, paint, row[2], world, body_nodes(main), anchors, fronts, grille_row, [wheels, at_work, on_gravel, overhead, in_town, lambda extra, structure: dirt.parts(kit)])
+    options, more, extra = accessories.parts(uid, glow, looks, paint, row[2], world, body_nodes(main), anchors, fronts, grille_row, [
+        wheels, dial_parts(uid, frames["dial_speed"], dials), at_work, on_gravel, overhead, in_town, lambda extra, structure: facelift.parts(kit, extra.cars), lambda extra, structure: rennsport.parts(kit, extra.cars),
+        lambda extra, structure: ([("scharf_dress", "standard", "G Engine", 0, [("engine_dress", "engine")], "")], {}), lambda extra, structure: dirt.parts(kit)])
     mesh |= more
     main, k = re.subn(r'(\["scharf_look", [^\n]*\n)', lambda m: m[1] + accessories.slots(uid), main, count=1)
     if k != 1:
@@ -595,7 +598,7 @@ def instruments(uid, looks, world, frames, add, dials):
     """Needles, counters and the reset peg. Clockwise is negative around an axis that points at the driver."""
     _, _, needles, drums, peg = dials
     base = cluster.DIAL
-    drive = {"speed": ("wheelspeed", -3.6 * cluster.PER_KMH, 0, (cluster.TOP_KMH + 8) / 3.6),
+    drive = {"speed": ("wheelspeed", -3.6 * cluster.FULL / cluster.FACES["standard"][0], 0, 100),
              "revs": ("scharf_revs", -cluster.PER_RPM, 0, cluster.TOP_RPM + 200),
              "fuel": ("scharf_fuel", -2 * cluster.SWING, 0, 1),
              "temp": ("scharf_temp", -2 * cluster.SWING / (cluster.HOT - cluster.COLD), cluster.COLD, cluster.HOT),
@@ -604,13 +607,26 @@ def instruments(uid, looks, world, frames, add, dials):
     for n, (func, rate, lo, hi) in drive.items():
         c, tris = needles[n]
         frames[f"dial_{n}"] = Frame(uid, f"dial_{n}", world(cluster.at(*c, base)), cluster.FACE, RIGHTWARD)
-        out.append(add(f"needle_{n}", f"dial_{n}", func, rate, lo, hi, tris, -rate * lo))
+        row = add(f"needle_{n}", f"dial_{n}", func, rate, lo, hi, tris, -rate * lo)
+        if n != "speed":                                    # comes with the scale it belongs to
+            out.append(row)
     for n, (c, tris) in drums.items():                      # the next digit comes up from below
         frames[n] = Frame(uid, n, world(cluster.at(*c, base - 0.10 - cluster.DRUM)), (1, 0, 0), UP)
         out.append(add(f"drum_{n}", n, f"scharf_{n}", 36, 0, 10, tris))
     frames["trip_reset"] = Frame(uid, "trip_reset", world(cluster.at(*cluster.RESET, cluster.BOARD + 1.0)), cluster.FACE, RIGHTWARD)
     out.append(add("trip_reset", "trip_reset", "scharf_sw_trip", 15, 0, 1, peg))
     return out
+
+
+def dial_parts(uid, frame, dials):
+    """The big dials' printing as a part: how far the speedometer reaches and where the red zone begins."""
+    table, mesh = [], {}
+    for n, (fastest, red) in cluster.FACES.items():
+        mesh[f"{uid}_dials_{n}"] = dials[1][n]
+        rate = -3.6 * cluster.FULL / fastest
+        row = frame.row("wheelspeed", f"{uid}_needle_speed", rate, 0, (fastest + 8) / 3.6)
+        table.append(("scharf_dials", n, f"{fastest} km/h, Red from {red}", 0, [(f"dials_{n}", "CarBody")], accessories.prop_rows([row])))
+    return lambda extra, structure: (table, mesh)
 
 
 def steering(uid, main, mesh, looks, glow):
@@ -636,6 +652,7 @@ def wheel_parts(uid, main):
     first = next(r for r in rows if f"{uid}_steering_wheel" in r)
     table = [("scharf_wheel", "standard", "Standard Wheel with Airbag", 0, [], head + "".join(rows) + "\t\t],\n"),
              ("scharf_wheel", "sport", "Three-Spoke Sport Wheel", 240, [], '\t\t"scharfWheel": {"airbag":false},\n' + head + first.replace("_steering_wheel", "_sport_wheel") + "\t\t],\n")]
+    table.append(("scharf_wheel", "rennsport", "Rennsport Wheel with Airbag", 320, [], head + "".join(rows).replace("_steering_wheel", "_rennsport_wheel") + "\t\t],\n"))
     return main, lambda extra, structure: (table, {})
 
 
@@ -696,7 +713,7 @@ def windows(uid, main, world, hinged, panes, screens, wires, looks):
 LENSES = ("fixtureglass_brakelight_009", "fixtureglass_indicatorlight_005", "fixtureglass_reversinglight_007")
 
 
-def split_looks(uid, main, body, looks, ranged, opening, trim):
+def split_looks(uid, main, body, looks, opening, trim):
     """Chrome and tail lamp glasses go into their own meshes, so that a trim package can swap them."""
     left = [r for r, m in body.tags.items() if m == looks.chrome and r not in body.gone]
     look = {"CarBody": body.take(left)}
@@ -705,7 +722,6 @@ def split_looks(uid, main, body, looks, ranged, opening, trim):
     look["lampframe"] = body.take([r for r in body.select((-90, -245, 28), (90, -200, 64), "_mi_plastic_matte") if r not in body.gone])
     if len(look["lampframe"]) < 1000:
         raise SystemExit("patch failed: tail lamp frames")
-    look["redline"] = ranged                                # the Black Edition revs 300 further
     for prefix, group in (("scharf_", opening), ("scharf_trim_", trim)):
         for n in group:
             bright, group[n] = finish.split(group[n], lambda t: t[0] == looks.chrome)
@@ -783,7 +799,8 @@ def interactions():
     call = lambda f, *a: f"controller.getControllerSafe('scharfCabin').{f}({', '.join(a)})"
     acts = {"hazard": ("Hazard lights", "electrics.toggle_warn_signal()"),
             "handbrake": ("Handbrake", "input.toggleEvent('parkingbrake')"),
-            "front_wiper": ("Windscreen wiper", call("cycleWipers")), "trip_reset": ("Reset trip counter", call("resetTrip"))}
+            "front_wiper": ("Windscreen wiper", call("cycleWipers")), "trip_reset": ("Reset trip counter", call("resetTrip")),
+            "computer": ("On-board computer", call("nextMode"))}
     acts |= {n: (t, call("press", f"'{n}'")) for n, t in (("ac", "Air conditioning"), ("rear", "Rear window heater"),
                                                           ("seat", "Seat heating"), ("rear_fog", "Rear fog lamps"),
                                                           ("visor_l", "Sun visor, driver"), ("visor_r", "Sun visor, passenger"),

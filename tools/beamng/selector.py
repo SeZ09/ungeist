@@ -3,6 +3,7 @@
 All coordinates are the body mesh's own: centimetres, x right, y forward, z up.
 """
 import math
+import multiprocessing
 
 LEVER_BOX = ((-6.0, 39.9, 42.7), (6.0, 51.8, 58.3))     # manual lever and gaiter
 PIVOT = (0.0, 45.8, 33.5)
@@ -108,6 +109,46 @@ def lever():
     return s.tris
 
 
+def shape(name):
+    """One mesh as (geometry, node)."""
+    meshes, full = shape.work
+    tris, out = meshes[name], []
+    by_mat = {}
+    for m, t in tris:
+        by_mat.setdefault(full(m), []).extend(t)
+    # Corners that agree in everything are written once: a small file, and fewer points for the game to move when the car bends.
+    number, shared, faces = {}, [], {}
+    three = lambda c: "%.5g %.5g %.5g" % tuple(c)
+    two = lambda c: "%.5g %.5g" % tuple(c)
+    for m, vs in by_mat.items():
+        for v in vs:
+            k = three(v[0]), three(v[1]), two(v[2][:2]), two(v[2][2:]) if len(v[2]) > 2 else "0 0"
+            if k not in number:
+                number[k] = len(shared)
+                shared.append(k)
+            faces.setdefault(m, []).append(number[k])
+    out.append(f'<geometry id="{name}-lib" name="{name}Mesh"><mesh>')
+    for src, k, axes in (("POSITION", 0, "XYZ"), ("Normal0", 1, "XYZ"), ("UV0", 2, "ST"), ("UV1", 3, "ST")):
+        params = "".join(f'<param name="{a}" type="float"/>' for a in axes)
+        out.append(f'<source id="{name}-{src}"><float_array id="{name}-{src}-array" count="{len(shared) * len(axes)}">'
+                   f'{" ".join(v[k] for v in shared)}</float_array><technique_common><accessor source="#{name}-{src}-array" count="{len(shared)}" '
+                   f'stride="{len(axes)}">{params}</accessor></technique_common></source>')
+    out.append(f'<vertices id="{name}-VERTEX"><input semantic="POSITION" source="#{name}-POSITION"/></vertices>')
+    for m, vs in faces.items():
+        p = " ".join(f"{k} {k} {k} {k}" for k in vs)
+        out.append(f'<triangles count="{len(vs) // 3}" material="{m}">'
+                   f'<input semantic="VERTEX" offset="0" source="#{name}-VERTEX"/>'
+                   f'<input semantic="NORMAL" offset="1" source="#{name}-Normal0"/>'
+                   f'<input semantic="TEXCOORD" offset="2" set="0" source="#{name}-UV0"/>'
+                   f'<input semantic="TEXCOORD" offset="3" set="0" source="#{name}-UV1"/><p>{p}</p></triangles>')
+    out.append("</mesh></geometry>")
+    binds = "".join(f'<instance_material symbol="{m}" target="#{m}"/>' for m in by_mat)
+    node = (f'<node name="{name}" id="{name}" sid="{name}"><matrix sid="matrix">1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 1</matrix>'
+                 f'<instance_geometry url="#{name}-lib"><bind_material><technique_common>{binds}</technique_common>'
+                 f'</bind_material></instance_geometry></node>')
+    return "\n".join(out), node
+
+
 def write_dae(meshes, materials):
     """meshes: {name: triangles}; materials: short name -> full name in this export"""
     full = lambda m: materials.get(m, m)
@@ -120,41 +161,11 @@ def write_dae(meshes, materials):
     out += [f'<effect id="{m}-fx" name="{m}"><profile_COMMON><technique sid="standard"></technique></profile_COMMON></effect>'
             for m in used]
     out += ["</library_effects>", "<library_geometries>"]
-    nodes = []
-    for name, tris in meshes.items():
-        by_mat = {}
-        for m, t in tris:
-            by_mat.setdefault(full(m), []).extend(t)
-        # Corners that agree in everything are written once: a small file, and fewer points for the game to move when the car bends.
-        number, shared, faces = {}, [], {}
-        three = lambda c: "%.5g %.5g %.5g" % tuple(c)
-        two = lambda c: "%.5g %.5g" % tuple(c)
-        for m, vs in by_mat.items():
-            for v in vs:
-                k = three(v[0]), three(v[1]), two(v[2][:2]), two(v[2][2:]) if len(v[2]) > 2 else "0 0"
-                if k not in number:
-                    number[k] = len(shared)
-                    shared.append(k)
-                faces.setdefault(m, []).append(number[k])
-        out.append(f'<geometry id="{name}-lib" name="{name}Mesh"><mesh>')
-        for src, k, axes in (("POSITION", 0, "XYZ"), ("Normal0", 1, "XYZ"), ("UV0", 2, "ST"), ("UV1", 3, "ST")):
-            params = "".join(f'<param name="{a}" type="float"/>' for a in axes)
-            out.append(f'<source id="{name}-{src}"><float_array id="{name}-{src}-array" count="{len(shared) * len(axes)}">'
-                       f'{" ".join(v[k] for v in shared)}</float_array><technique_common><accessor source="#{name}-{src}-array" count="{len(shared)}" '
-                       f'stride="{len(axes)}">{params}</accessor></technique_common></source>')
-        out.append(f'<vertices id="{name}-VERTEX"><input semantic="POSITION" source="#{name}-POSITION"/></vertices>')
-        for m, vs in faces.items():
-            p = " ".join(f"{k} {k} {k} {k}" for k in vs)
-            out.append(f'<triangles count="{len(vs) // 3}" material="{m}">'
-                       f'<input semantic="VERTEX" offset="0" source="#{name}-VERTEX"/>'
-                       f'<input semantic="NORMAL" offset="1" source="#{name}-Normal0"/>'
-                       f'<input semantic="TEXCOORD" offset="2" set="0" source="#{name}-UV0"/>'
-                       f'<input semantic="TEXCOORD" offset="3" set="0" source="#{name}-UV1"/><p>{p}</p></triangles>')
-        out.append("</mesh></geometry>")
-        binds = "".join(f'<instance_material symbol="{m}" target="#{m}"/>' for m in by_mat)
-        nodes.append(f'<node name="{name}" id="{name}" sid="{name}"><matrix sid="matrix">1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 1</matrix>'
-                     f'<instance_geometry url="#{name}-lib"><bind_material><technique_common>{binds}</technique_common>'
-                     f'</bind_material></instance_geometry></node>')
+    shape.work = meshes, full
+    with multiprocessing.get_context("fork").Pool(3) as pool:   # the copies see the meshes without a parcel
+        made = dict(zip(sorted(meshes, key=lambda n: -len(meshes[n])), pool.map(shape, sorted(meshes, key=lambda n: -len(meshes[n])), 1)))
+    out += [made[n][0] for n in meshes]
+    nodes = [made[n][1] for n in meshes]
     out += ["</library_geometries>", '<library_visual_scenes><visual_scene id="scene" name="scene">', *nodes,
             "</visual_scene></library_visual_scenes>", '<scene><instance_visual_scene url="#scene"/></scene>', "</COLLADA>"]
     return "\n".join(out) + "\n"

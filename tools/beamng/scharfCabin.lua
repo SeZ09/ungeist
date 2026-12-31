@@ -280,6 +280,73 @@ local function swayAerial(dt, e)
   e.scharf_aerial = math.max(-12, math.min(12, sway.at))
 end
 
+-- The on-board computer: time, outside temperature, average consumption, average speed, range. Every bar of
+-- every figure is a lamp, and only what changes is written.
+local BARS = {["0"] = "abcdef", ["1"] = "bc", ["2"] = "abged", ["3"] = "abgcd", ["4"] = "fgbc", ["5"] = "afgcd", ["6"] = "afgedc",
+              ["7"] = "abc", ["8"] = "abcdefg", ["9"] = "abcdfg", ["-"] = "g"}
+local MODES = {"time", "temp", "used", "speed", "range"}
+local board = {fitted = false, mode = 1, time = 0, way = 0, moving = 0, used = 0, fuel = nil, shown = {}}
+
+local function show(e, name, value)
+  if board.shown[name] ~= value then
+    board.shown[name] = value
+    e["scharf_obc_" .. name] = value
+  end
+end
+
+-- Four places, filled from the right.
+local function display(e, text, point, colon)
+  text = string.rep(" ", 4 - #text) .. text
+  for i = 0, 3 do
+    local on = BARS[text:sub(i + 1, i + 1)] or ""
+    for s in ("abcdefg"):gmatch(".") do show(e, i .. s, on:find(s, 1, true) and 1 or 0) end
+  end
+  show(e, "point", point and 1 or 0)
+  show(e, "colon", colon and 1 or 0)
+end
+
+local function outside()
+  local ok, kelvin = pcall(function() return obj:getEnvTemperature() end)
+  return ok and type(kelvin) == "number" and kelvin > 150 and kelvin - 273.15 or 20
+end
+
+local function compute(dt, e, level)
+  if not board.fitted then return end
+  local speed = math.abs(e.wheelspeed or 0)
+  local litres = (e.fuel or 0) * TANK
+  board.used = board.used + math.max(0, math.min(0.5, (board.fuel or litres) - litres))
+  board.fuel = litres
+  board.way = board.way + speed * dt
+  if level >= 2 then board.moving = board.moving + dt end
+  board.time = board.time + dt
+  if board.time < 0.25 then return end
+  board.time = 0
+  local mode = MODES[board.mode]
+  for _, m in ipairs(MODES) do show(e, m, level >= 1 and m == mode and 1 or 0) end
+  local average = board.way > 300 and board.used / board.way * 100000 or nil
+  if level < 1 then
+    display(e, "")
+  elseif mode == "time" then
+    local ok, now = pcall(os.date, "*t")
+    if ok and type(now) == "table" then display(e, string.format("%d%02d", now.hour, now.min), false, now.sec % 2 == 0) end
+  elseif mode == "temp" then
+    display(e, string.format("%d", math.floor(outside() * 10 + 0.5)):gsub("^(-?)(%d)$", "%10%2"), true)
+  elseif mode == "used" then
+    if average then display(e, string.format("%03d", math.floor(math.min(99.9, average) * 10 + 0.5)):gsub("^0(%d%d)", "%1"), true) else display(e, "--") end
+  elseif mode == "speed" then
+    display(e, board.moving > 5 and string.format("%d", math.floor(board.way / board.moving * 3.6 + 0.5)) or "--")
+  else
+    display(e, string.format("%d", math.floor(litres / math.max(4, average or 10) * 10) * 10))
+  end
+end
+
+local function nextMode()
+  if not board.fitted then return end
+  board.mode = board.mode % #MODES + 1
+  board.time = 1
+  sound(BUTTON, 0.4)
+end
+
 local function updateGFX(dt)
   local e = electrics.values
   damage(dt, e)
@@ -298,6 +365,7 @@ local function updateGFX(dt)
   warnings(dt, e, level, coolant)
   gauges(dt, e, level)
   counters(dt, e)
+  compute(dt, e, level)
   moveSwitches(dt, e, level >= 2)
   moveGlass(dt, e)
   courtesy(dt, e)
@@ -369,6 +437,7 @@ local function reset()
   moving, checkTime, radio, climate = {}, BULB_CHECK, 0, 0
   beltTime, revs, fuel, tripPeg, rearFog = BELT_REMINDER, 0, 0, 0, 0
   econ, econWant, econTime, econFuel, econWay = 0, 0, 0, nil, 0
+  board.time, board.way, board.moving, board.used, board.fuel, board.shown = 1, 0, 0, 0, nil, {}
   for _, c in ipairs(corners) do c.bent = 0 end
   for _, l in ipairs(lamps) do l.on = 1 end
   if nose then nose.bent = 0 end
@@ -413,6 +482,7 @@ local function init()
   sequential = gearbox ~= nil and gearbox.type == "sequentialGearbox"
   engine = powertrain and powertrain.getDevice("mainEngine")
   frontFogs = false
+  board.fitted = v and v.data and v.data.scharfComputer ~= nil or false
   for _, n in pairs(v and v.data and v.data.nodes or {}) do
     local name = n.name or ""
     if name:find("^scharf_hazard_%w+_0$") then dashNode = n.cid end
@@ -430,5 +500,6 @@ M.window = window
 M.allWindows = allWindows
 M.turnKnob = turnKnob
 M.resetTrip = resetTrip
+M.nextMode = nextMode
 
 return M

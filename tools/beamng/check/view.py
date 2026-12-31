@@ -113,9 +113,7 @@ class Studio:
         return self.textures[name]
 
     def material(self, name, car, on):
-        skin = car.skin
-        if skin and f"{name}.skin_interior.{skin}" in self.mats:
-            name = f"{name}.skin_interior.{skin}"
+        name = next((full for full in (f"{name}.{slot}.{skin}" for slot, skin in car.skins.items()) if full in self.mats), name)
         k, row = 0, self.lamps.get(name)
         if row:
             total = sum(on.get(f, 0) * w for f, w in row["simpleFunction"].items()) if isinstance(row["simpleFunction"], dict) else on.get(row["simpleFunction"], 0)

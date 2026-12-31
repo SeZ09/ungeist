@@ -212,10 +212,9 @@ class Car:
                 yield n, r, o
 
     @property
-    def skin(self):
-        for n, _ in self.used:
-            if self.all[n].get("skinName"):
-                return self.all[n]["skinName"]
+    def skins(self):
+        """{slot: skin} of the parts that repaint materials"""
+        return {self.all[n]["slotType"]: self.all[n]["skinName"] for n, _ in self.used if self.all[n].get("skinName")}
 
     def flexbodies(self):
         """(mesh, groups, 3 × 4 matrix, options)"""

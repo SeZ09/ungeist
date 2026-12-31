@@ -8,6 +8,7 @@ import re
 from types import SimpleNamespace
 
 import finish
+import lamps
 import panels
 import solid
 from skins import GROUP
@@ -263,7 +264,7 @@ def wheels(uid, body, texts, glow, looks):
 
 def packages(uid, look, looks, place, skins, tip, glow):
     """The trim packages: chrome, or black with smoked lamps and twin pipes, with the Black Edition's badge or without."""
-    glass, dial = smoked(uid, glow), f"scharf_cluster_dial_{uid}"
+    glass = smoked(uid, glow)
     letters, end = badge(looks.chrome, skins["boot"])
     if end > 61:
         raise SystemExit(f"patch failed: badge ends at {end}")
@@ -277,9 +278,9 @@ def packages(uid, look, looks, place, skins, tip, glow):
                 return new
         return m
     for host, tris in look.items():
-        group = "CarBody" if host in ("lens", "lampframe", "redline") else host
+        group = "CarBody" if host in ("lens", "lampframe") else host
         mesh[f"{uid}_look_{host}"] = tris
-        mesh[f"{uid}_black_{host}"] = [(looks.dark if host == "lampframe" else dial if host == "redline" else swap(m, t), t) for m, t in tris]
+        mesh[f"{uid}_black_{host}"] = [(looks.dark if host == "lampframe" else swap(m, t), t) for m, t in tris]
         for kind, prefix in (("standard", "look"), ("black", "black")):
             rows[kind].append(f'\t\t\t["{uid}_{prefix}_{host}", ["{group}"], [], {place}],')
     mesh[f"{uid}_black_badge"] = letters
@@ -288,8 +289,12 @@ def packages(uid, look, looks, place, skins, tip, glow):
     rows["black"] += [f'\t\t\t["{uid}_black_badge", ["scharf_boot"], [], {place}],',
                       f'\t\t\t["{uid}_black_exhaust", ["{GROUP}"], [], {place}],']
     rows["shadow"] = [r for r in rows["black"] if "_black_badge" not in r]
+    mesh[f"{uid}_ribbed_lens"] = lamps.ribbed(look["lens"])
+    for kind, base in (("1986", "standard"), ("rennsport", "shadow")):     # ribbed glass in its usual colours
+        rows[kind] = [r.replace(f"{uid}_look_lens", f"{uid}_ribbed_lens").replace(f"{uid}_black_lens", f"{uid}_ribbed_lens") for r in rows[base]]
     text = ",\n".join(
         f'\t"scharf_look_{kind}_{uid}": {{\n\t\t"information": {{"authors":"SeZ09", "name":"{name}", "value":{value}}},\n\t\t"slotType": "scharf_look",\n'
         f'\t\t"flexbodies": [\n\t\t\t["mesh", "[group]:", "nonFlexMaterials"],\n' + "\n".join(rows[kind]) + "\n\t\t]\n\t}"
-        for kind, name, value in (("standard", "Standard Trim, Chrome", 300), ("black", "Black Edition Trim", 900), ("shadow", "Black Trim without Badge", 860)))
+        for kind, name, value in (("standard", "Standard Trim, Chrome", 300), ("black", "Black Edition Trim", 900), ("shadow", "Black Trim without Badge", 860),
+                                  ("1986", "1986 Trim, Chrome and Ribbed Tail Lamps", 340), ("rennsport", "Rennsport Trim, Black with Ribbed Tail Lamps", 980)))
     return "{\n" + text + "\n}\n", mesh
