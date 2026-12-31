@@ -7,7 +7,9 @@ The folder is the one holding `art/` and `vehicles/`. It is not modified; the
 patched copy goes into the zip. Lamps are found by position, not by name, so
 the script can be run again on a fresh export of the same car.
 """
+import gc
 import json
+import os
 import re
 import sys
 import zipfile
@@ -24,6 +26,7 @@ import lighting
 import plate
 import safety
 import selector
+import skins
 import surfaces
 import textures
 
@@ -282,6 +285,9 @@ def main(src, dst):
     put(f"{uid}/{uid}_bodymesh.dae", body)
     engine, dropped = bay.bare((car / uid / f"{uid}_mesh.dae").read_text(), (car / uid / f"camso_engine_structure_{uid}.jbeam").read_text())
     put(f"{uid}/{uid}_mesh.dae", engine)
+    pipes, n = re.subn(rf'(\["{uid}_mainexhaustmesh\w*", \[)"CarBody"', rf'\1"{skins.GROUP}"', (car / uid / f"camso_engine_structure_{uid}.jbeam").read_text())
+    need(n == 1, "exhaust")
+    put(f"{uid}/camso_engine_structure_{uid}.jbeam", pipes)
     log.append(f"engine: {dropped} triangles removed")
     put("lua/controller/scharfCabin.lua", (Path(__file__).parent / "scharfCabin.lua").read_text().replace("--LAMPS--\n", table))
     put("lua/controller/scharfPanels.lua",
@@ -427,7 +433,7 @@ def main(src, dst):
         put(f"{uid}_{key}.pc", dump(pc))
         put(f"{uid}_{key}.png", picture(key))
 
-    with zipfile.ZipFile(dst, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as z:
+    with zipfile.ZipFile(dst, "w", zipfile.ZIP_DEFLATED, compresslevel=int(os.environ.get("SQUEEZE", 6))) as z:
         for p in sorted(src.rglob("*")):
             rel = p.relative_to(src).as_posix()
             if p.is_file() and rel not in new:
@@ -438,5 +444,6 @@ def main(src, dst):
 
 
 if __name__ == "__main__":
+    gc.disable()                                            # millions of small tuples, no cycles worth looking for
     need(len(sys.argv) == 3, __doc__)
     main(*sys.argv[1:])

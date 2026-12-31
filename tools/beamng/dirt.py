@@ -103,7 +103,7 @@ def layer(mat, tris, lift=LIFT):
 def parts(kit):
     """[(slot, key, title, value, [(mesh, group)], jbeam text)], meshes"""
     table, meshes = [], {}
-    sheets = {g: kit.sheets.sheets[g] for g in GROUPS} | {g: [t for t in tris if max(p[2] for p, _, _ in t[1]) - min(p[2] for p, _, _ in t[1]) < 14] for g, tris in kit.strips.items()}
+    sheets = {g: kit.sheets.sheets[g] + [t for t in kit.strips.get(g, []) if max(p[2] for p, _, _ in t[1]) - min(p[2] for p, _, _ in t[1]) < 14] for g in GROUPS}
     short = lambda g: g.replace("scharf_", "").replace(f"{kit.uid}_EFixtureType::EFT_", "").lower()
     for key, title, tint, thick in (("road", "Winter Road Grime", (0.34, 0.325, 0.30), 0.80), ("gravel", "Gravel Dust and Mud", (0.375, 0.300, 0.215), 0.86)):
         mat = kit.looks.film(f"dirt_{key}", "scharf_dirt_o.dds", tint, thick)

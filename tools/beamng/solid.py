@@ -27,10 +27,17 @@ def loft(mat, rings, closed=True, smooth=True):
                 a, b, c, d = run[i][0][k], run[i][0][j], run[i + 1][0][j], run[i + 1][0][k]
                 n = cross(sub(c, a), sub(d, b))
                 faces[i, k] = n if dot(n, n) > 1e-16 else None
+        known = {}
+
         def normal(i, k):
+            if (i, k) not in known:
+                known[i, k] = corner(i, k)
+            return known[i, k]
+
+        def corner(i, k):
             near = [(i - di, (k - dk) % count if closed else k - dk) for di in (0, 1) for dk in (0, 1)]
             got = [unit(faces[f]) for f in near if faces.get(f)]
-            total = tuple(sum(c) for c in zip(*got)) if got else (0, 0, 1)
+            total = (sum(g[0] for g in got), sum(g[1] for g in got), sum(g[2] for g in got)) if got else (0, 0, 1)
             return unit(total) if dot(total, total) > 1e-12 else got[0]
         for (i, k), n in faces.items():
             if not n:

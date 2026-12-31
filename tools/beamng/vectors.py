@@ -3,6 +3,8 @@ import math
 
 
 def dot(a, b):
+    if len(a) == 3:
+        return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
     return sum(p * q for p, q in zip(a, b))
 
 
@@ -12,7 +14,7 @@ def cross(a, b):
 
 def unit(v):
     n = math.sqrt(dot(v, v))
-    return tuple(c / n for c in v)
+    return (v[0] / n, v[1] / n, v[2] / n) if len(v) == 3 else tuple(c / n for c in v)
 
 
 def turned(v, axis, degrees):

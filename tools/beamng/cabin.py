@@ -16,6 +16,7 @@ import black as black_edition
 import cluster
 import controls
 import crumple
+import skins as nets
 import dash
 import dirt
 import doors
@@ -378,6 +379,11 @@ def build(uid, dae, main, glow):
         if not want * 0.7 < count[n] < want * 1.3:
             raise SystemExit(f"patch failed: {n} has {count[n]} triangles, expected about {want}")
     strips.nose(rubber_mat, trim)
+    moulded = {"scharf_trim_bumper_f": [t for n in ("bumper_strip", "bumper_strip_l", "bumper_strip_r") for t in trim[n]], "scharf_trim_bumper_r": [t for b in rubber_line.values() for t in b]}
+    trim["bumper_f"] = [t for n in ("bumper_f", *TRIM) for t in trim.pop(n)]
+    trim["bumper_r"] = trim["bumper_r"] + moulded["scharf_trim_bumper_r"]
+    for n in ends:
+        trim[n] = panels.fine(trim[n], 9)
 
     # The manual's plate stays put; the gaiter follows the stick half way.
     whole = tris.pop("stick")
@@ -448,25 +454,28 @@ def build(uid, dae, main, glow):
     fixed += around
     metal = [r for r in range(len(body.rows)) if r not in body.gone and "_m_carpaint" in body.rows[r][1] and r not in body.tags
             and not -140 < sum(body.pos[v][1] for v in body.corners[r]) / 3 < 100]
-    sheet = panels.fine(body.take(metal), 13)
+    faces = [t for r in range(len(body.rows)) if r not in body.gone and body.pos[body.corners[r][0]][1] > 185 and min(body.pos[v][2] for v in body.corners[r]) > 38 for t in body.copy([r])]
+    sheet = panels.fine(body.take(metal), 7)
     fixed += sheet
     for n in ("bonnet", "boot"):
-        opening[n] = panels.fine(opening[n], 13)
+        opening[n] = panels.fine(opening[n], 8)
     main, zones = crumple.tune(main, body_nodes(main))
     main, hinged, lua = hinges.structure(uid, main, opening, world, insert_structure, anchors, body_nodes, finish.STRUTS)
-    main, made = crumple.dents(main, body_nodes(main), {world(p) for _, t in sheet for p, _, _ in t}, insert_structure)
+    main, made = nets.structure(main, body_nodes(main), outside["CarBody"], faces + outside["CarBody"], world, insert_structure, anchors)
     for some in (lambda p: p[1] < 0, lambda p: p[1] > 0):
         part = {n: p for n, p in made.items() if some(p)}
-        main = hinges.lighten(main, {"dents": (part, crumple.WEIGHT * len(part))}, body_nodes(main))
+        main = hinges.lighten(main, {"skin": (part, sum(nets.CORE_WEIGHT if "core" in n else nets.WEIGHT for n in part))}, body_nodes(main))
     for fixture, n in (("EFT_AERIAL0", "bonnet"), ("EFT_MIRROR1", "door_fr"), ("EFT_MIRROR2", "door_fl")):
         main = hinges.rehang(main, fixture, hinged[n].nodes)
-    main, ends = breakaway(uid, main, {n: trim[n] for n in ends}, world, {}, BUMPER)
-    main = hinges.lighten(main, {n: (c, 8 * BUMPER["weight"]) for n, c in ends.items()}, body_nodes(main))
+    for fixture, many in (("EFT_GRILL4", (40, 110)), *((f"EFT_BUMPER_BAR{i}", (40, 110)) for i in range(6, 15))):
+        main = nets.drop(main, uid, fixture, many)
+    hung = {}
+    for n in ends:
+        main, hung[n] = nets.bumper(main, n, trim[n], body_nodes(main), world, insert_structure, anchors)
+    main = hinges.lighten(main, {"bumper_f": (hung["bumper_f"], nets.BUMPER["weight"] * len(hung["bumper_f"]))}, body_nodes(main))
+    ends = hung
     main = hinges.rehang(main, "EFT_NUMBER_PLATE5", ends["bumper_f"])
-    for i in range(6, 15):
-        main = hinges.rehang(main, f"EFT_BUMPER_BAR{i}", ends["bumper_r"])
     hosts = {f"side_{d}": hinged[f"door_{d}"].nodes for d in panels.DOORS}
-    hosts |= {n: ends["bumper_f"] for n in TRIM}
     main, _ = breakaway(uid, main, {n: t for n, t in trim.items() if n not in ends}, world, hosts)
     main = fittings(uid, main, world, hinged, panes, looks, mesh)
     main, glazing, screen_mesh = windows(uid, main, world, hinged, panes, screens, lighting.rear_heater(body, glow), looks)
@@ -476,7 +485,7 @@ def build(uid, dae, main, glow):
                            + [(f"{uid}_mirror_int", tuple(frames["mirror"].nodes()), *inner_view, "mirrorInteriorMiddle")])
     # The chrome line's ends on the wings belong to the trim package like the rest of it.
     line, fixed = finish.split(fixed, lambda t: t[0] == looks.chrome and abs(t[1][0][0][0]) > 82 and 35 < t[1][0][0][2] < 40)
-    flex[f"{uid}_openings"] = fixed
+    flex[f"{uid}_openings"], behind_skin = nets.split(fixed, sheet)
     flex[f"{uid}_cluster"] = dials[0]
     main, look = split_looks(uid, main, body, looks, dials[1], opening, trim)
     look["CarBody"] += bright + line
@@ -484,9 +493,11 @@ def build(uid, dae, main, glow):
     mesh |= flex | {f"{uid}_{n}": t for n, t in opening.items()} | {f"{uid}_trim_{n}": t for n, t in trim.items()}
     row = re.search(r'^(\s*)\["\w*_body0", \["CarBody"\], \[\], (\{"pos".*?\}\})\],$', main, re.M)
     rows = [f'["{n}", ["CarBody"], [], {row[2]}],' for n in flex]
-    main = strips.fit(main, uid, row[2])
-    mesh |= {f"{uid}_moulding_{i}": t for i, t in rubber_line.items()}
+    main = strips.fit(main, uid)
     mesh[f"{uid}_engine_dress"] = engine_side
+    mesh[f"{uid}_inner"] = behind_skin
+    rows.append(f'["{uid}_inner", ["{nets.GROUP}"], [], {row[2]}],')
+    rows = [r.replace('"CarBody"', f'"{nets.GROUP}"') if f'"{uid}_bay"' in r else r for r in rows]
     rows.append(f'["{uid}_engine_dress", ["engine"], [], {row[2]}],')
     rows += [f'["{uid}_{n}", ["scharf_{n}"], [], {row[2]}],' for n in opening]
     rows += [f'["{uid}_trim_{n}", ["scharf_trim_{n}"], [], {row[2]}],' for n in trim]
@@ -496,10 +507,14 @@ def build(uid, dae, main, glow):
             rows.append(f'["{n}", ["{uid}_EFixtureType::{mirrors.FIXTURE[s]}"], [], {row[2]}],')
     rows += [finish.breaking_row(*g, row[2]) for g in glazing]
     main = main[:row.end()] + "".join(f"{row[1]}{r}" for r in rows) + main[row.end():]
+    main, k = re.subn(rf'(\["{uid}_chassis1", \[)"CarBody"', rf'\1"{nets.GROUP}"', main)
+    if k != 1:
+        raise SystemExit("patch failed: chassis")
     grille = re.search(rf'^\s*(\["{uid}_efixturetype__eft_grill4\w*", .*\]),?\s*$\n', main, re.M)
     main = main.replace(grille[0], "", 1)
+    grille_row = re.sub(r"\"[^\"]*EFT_GRILL4\"", '"CarBody"', grille[1])
     fronts = old_front, front.build(glow, looks, paint, lamp_glass)
-    kit = SimpleNamespace(uid=uid, glow=glow, looks=looks, world=world, Frame=Frame, props=accessories.prop_rows, strips={f"scharf_trim_{n}": trim[n] for n in ("bumper_strip", "bumper_strip_l", "bumper_strip_r")} | {f"{uid}_EFixtureType::EFT_BUMPER_BAR{i}": t for i, t in rubber_line.items()},
+    kit = SimpleNamespace(uid=uid, glow=glow, looks=looks, world=world, Frame=Frame, props=accessories.prop_rows, strips=moulded,
                           sheets=livery.Sheets(outside | {"rear": screens["rear"]} | {f"scharf_trim_{n}": t for n, t in ends_of.items()}),
                           pedals=tris, chairs=chairs, buckle=buckle, pads=controls.PADS, hung=controls.HUNG, organ=controls.ORGAN, paint=paint)
 
@@ -518,7 +533,7 @@ def build(uid, dae, main, glow):
         kit.stiffen = lambda: accessories.braces(shell, [world(p) for p in rally.JOINTS], rally.TIES)
         kit.skid = lambda: accessories.skid(uid, [world(p) for p in rally.CORNERS], shell, anchors)
         return rally.parts(kit, rally.Looks(glow, looks, extra, glow.plain("rally_white", diffuseColor=[0.82, 0.82, 0.80, 1], roughnessFactor=0.38)))
-    options, more, extra = accessories.parts(uid, glow, looks, paint, row[2], world, body_nodes(main), anchors, fronts, grille[1], [at_work, on_gravel, overhead, lambda extra, structure: dirt.parts(kit)])
+    options, more, extra = accessories.parts(uid, glow, looks, paint, row[2], world, body_nodes(main), anchors, fronts, grille_row, [at_work, on_gravel, overhead, lambda extra, structure: dirt.parts(kit)])
     mesh |= more
     main, k = re.subn(r'(\["scharf_look", [^\n]*\n)', lambda m: m[1] + accessories.slots(uid), main, count=1)
     if k != 1:

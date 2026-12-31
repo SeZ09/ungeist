@@ -127,10 +127,11 @@ def write_dae(meshes, materials):
             by_mat.setdefault(full(m), []).extend(t)
         # Corners that agree in everything are written once: a small file, and fewer points for the game to move when the car bends.
         number, shared, faces = {}, [], {}
-        text = lambda cs: " ".join(f"{c:.5g}" for c in cs)
+        three = lambda c: "%.5g %.5g %.5g" % tuple(c)
+        two = lambda c: "%.5g %.5g" % tuple(c)
         for m, vs in by_mat.items():
             for v in vs:
-                k = text(v[0]), text(v[1]), text(v[2][:2]), text(v[2][2:] or (0, 0))
+                k = three(v[0]), three(v[1]), two(v[2][:2]), two(v[2][2:]) if len(v[2]) > 2 else "0 0"
                 if k not in number:
                     number[k] = len(shared)
                     shared.append(k)

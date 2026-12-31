@@ -9,6 +9,7 @@ import re
 import finish
 import panels
 import solid
+from skins import GROUP
 from solid import sub
 from vectors import cross, unit
 
@@ -262,9 +263,9 @@ def packages(uid, look, looks, place, skins, tip, glow):
             rows[kind].append(f'\t\t\t["{uid}_{prefix}_{host}", ["{group}"], [], {place}],')
     mesh[f"{uid}_black_badge"] = letters
     mesh[f"{uid}_black_exhaust"], mesh[f"{uid}_look_exhaust"] = exhaust(looks), tip
-    rows["standard"].append(f'\t\t\t["{uid}_look_exhaust", ["exhaust"], [], {place}],')
+    rows["standard"].append(f'\t\t\t["{uid}_look_exhaust", ["{GROUP}"], [], {place}],')
     rows["black"] += [f'\t\t\t["{uid}_black_badge", ["scharf_boot"], [], {place}],',
-                      f'\t\t\t["{uid}_black_exhaust", ["exhaust"], [], {place}],']
+                      f'\t\t\t["{uid}_black_exhaust", ["{GROUP}"], [], {place}],']
     text = ",\n".join(
         f'\t"scharf_look_{kind}_{uid}": {{\n\t\t"information": {{"authors":"SeZ09", "name":"{name}", "value":{value}}},\n\t\t"slotType": "scharf_look",\n'
         f'\t\t"flexbodies": [\n\t\t\t["mesh", "[group]:", "nonFlexMaterials"],\n' + "\n".join(rows[kind]) + "\n\t\t]\n\t}"

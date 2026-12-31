@@ -214,10 +214,9 @@ def nose(mat, trim):
     trim.update(out)
 
 
-def fit(main, uid, place):
-    """The nine blocks show the new moulding, which is drawn in the body's own coordinates."""
-    main, n = re.subn(rf'\["{uid}_efixturetype__eft_bumper_bar(\d+)0\d\d", (\["[^"]*"\]), \[\], \{{"pos".*?\}}\}}\]',
-                      lambda m: f'["{uid}_moulding_{m[1]}", {m[2]}, [], {place}]' if 6 <= int(m[1]) <= 14 else m[0], main)
+def fit(main, uid):
+    """The exported blocks go: the new moulding is part of the bumper."""
+    main, n = re.subn(rf'^\s*\["{uid}_efixturetype__eft_bumper_bar(?:[6-9]|1[0-4])0\d\d", .*\n', "", main, flags=re.M)
     if n < 9:
         raise SystemExit(f"patch failed: bumper blocks {n}")
     return main
