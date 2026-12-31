@@ -43,6 +43,29 @@ def swage(mat, x, y0, y1, height, wide=2.6, deep=0.8, steps=14):
     return facing(loft(mat, rings, closed=False), (0, 0, -1))
 
 
+TRAY = [(213.0, 4.6), (209.5, 4.4), (190.0, 5.2), (150.0, 5.6), (112.0, 5.8), (106.0, 7.0), (104.8, 8.2)]
+
+
+def tray(mat, looks):
+    """The splash tray under the engine: a thin panel with ribs, a stiff edge and air slots under the sump."""
+    height = lambda y: next(za + (zb - za) * (a - y) / (a - b) for (a, za), (b, zb) in zip(TRAY, TRAY[1:]) if a >= y >= b)
+    line = lambda up: [(y, z + up) for y, z in TRAY]
+    wide = [-33.5, -20, 0, 20, 33.5]
+    out = sheet(mat, line(0), wide, (0, 0, -1)) + sheet(mat, line(0.35), wide, (0, 0, 1))
+    for s in (-1, 1):
+        out += facing(loft(mat, [[(s * 33.5, y, z), (s * 33.8, y, z + 1.6), (s * 33.5, y, z + 1.7), (s * 33.2, y, z + 0.35)] for y, z in TRAY], closed=False, smooth=False), (s, 0, 0))
+        for x in (13, 26):
+            out += swage(mat, s * x, 204, 114, height, 1.6, 0.7)
+        for y in (200, 160, 118):
+            out += solid.disc(looks.zinc, [(s * 31 + 0.8 * a, y + 0.8 * b, height(y) - 0.12) for a, b in solid.circle(0, 0, 1, 10)][::-1])
+    for i in range(6):                                      # each slot has a lid that faces backwards
+        y = 172 - 6.5 * i
+        z = height(y)
+        out += facing(solid.flat(looks.gap, [(-7.5, y, z - 0.04), (7.5, y, z - 0.04), (7.5, y - 2.6, z - 0.04), (-7.5, y - 2.6, z - 0.04)], (0, 0, -1)), (0, 0, -1))
+        out += sheet(mat, [(y + 0.4, z - 0.02), (y - 0.8, z - 0.9), (y - 2.2, z - 1.1)], [-8, 0, 8], (0, 0, -1))
+    return out
+
+
 def build(glow, looks):
     seal = glow.plain("underseal", diffuseColor=[0.040, 0.040, 0.041, 1], roughnessFactor=0.78, normalMap="scharf_grain_n.dds", normalMapStrength=0.8)
     looks.repeat[seal] = 10
@@ -50,8 +73,9 @@ def build(glow, looks):
     y0, y1, half, z = TUNNEL
     ys = [y1 + (y0 - y1) * i / 16 for i in range(17)]
     arch = [(-half, 0), (-half * 0.8, 0), (-6, 0), (-5, 0.0), (5, 0.0), (6, 0), (half * 0.8, 0), (half, 0)]
+    out = tray(looks.vinyl, looks)
     tunnel = loft(seal, [[(x, y, z + (0.0 if abs(x) > 5.5 else -0.35 * (i % 2))) for x, _ in arch] for i, y in enumerate(ys)], closed=False, smooth=False)
-    out = facing(tunnel, down)
+    out += facing(tunnel, down)
     # The step up under the rear bench, and the rear panel.
     out += sheet(seal, [(-91.5, 8.4), (-98.5, 20.6), (-104.8, 20.9)], [-56, -30, 0, 30, 56], down)
     out += sheet(seal, [(-104.6, 20.9), (-105.2, 32)], [-56, -30, 0, 30, 56], (0, 1, -0.05))

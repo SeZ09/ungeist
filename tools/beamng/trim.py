@@ -78,6 +78,9 @@ def sills(body, looks):
         for z0, z1 in ((13.0, 24.0), (24.0, 35.0), (35.0, 46.0), (46.0, 54.0), (54.0, 62.0)):
             kick = [(s * x, 72.0 + (2 + 0.21 * (z - 15) if x > 70 else 0), z) for x, z in ((56.6, z0), (81.6, z0), (81.6, z1), (56.6, z1))]
             out += panels.face(looks.vinyl, *kick[::-s])
+        # Ahead of it the footwell is closed sideways as far as the toe board.
+        wall = [(s * 56.8, y, z) for y, z in ((71.8, 13.0), (97.0, 13.0), (97.0, 66.0), (71.8, 66.0))]
+        out += panels.face(looks.carpet, *wall[::s])
         rings = [[(s * x, y, z) for x, z in line][::s] for y in (72.5, -101)]
         out += loft(looks.vinyl, rings, closed=False)
         out += loft(looks.zinc, [[(s * x, y, SILL + z) for x, z in ((64.0, 0.15), (63.9, 0.4), (60.8, 0.4), (60.7, 0.15))][::s] for y in (62, -22)], closed=False)

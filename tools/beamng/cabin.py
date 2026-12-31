@@ -28,6 +28,7 @@ import lamps
 import lighting
 import livery
 import mirrors
+import strips
 import panels
 import rally
 import safety
@@ -348,10 +349,12 @@ def build(uid, dae, main, glow):
     screens = finish.screens(body, shell, looks)
     ends, rest = finish.bumpers(body, shell)
     ends_of = dict(ends)
+    rubber_line = strips.build(glow.plain("moulding", diffuseColor=[0.034, 0.034, 0.035, 1], roughnessFactor=0.60, normalMap="scharf_grain_n.dds", normalMapStrength=0.6), ends["bumper_r"] + rest)
     fixed += rest + behind + underside.build(glow, looks) + safety.worn(looks, looks.belts, chairs, buckle)
     trim |= ends
     opening["boot"] += finish.plate_lights(looks) + black_edition.badge(outer.badge, skins["boot"], "200B", -58, high=3.3, edge=outer.black)[0]
-    bright = []
+    bright, lip = strips.chrome(looks.chrome, looks.vinyl, body, [r for r, m in body.tags.items() if m == looks.chrome and r not in body.gone])
+    fixed += lip
     for glass in screens.values():
         rubber, strip = exterior.gasket(outer, glass)
         fixed += rubber
@@ -476,6 +479,8 @@ def build(uid, dae, main, glow):
     mesh |= flex | {f"{uid}_{n}": t for n, t in opening.items()} | {f"{uid}_trim_{n}": t for n, t in trim.items()}
     row = re.search(r'^(\s*)\["\w*_body0", \["CarBody"\], \[\], (\{"pos".*?\}\})\],$', main, re.M)
     rows = [f'["{n}", ["CarBody"], [], {row[2]}],' for n in flex]
+    main = strips.fit(main, uid, row[2])
+    mesh |= {f"{uid}_moulding_{i}": t for i, t in rubber_line.items()}
     mesh[f"{uid}_engine_dress"] = engine_side
     rows.append(f'["{uid}_engine_dress", ["engine"], [], {row[2]}],')
     rows += [f'["{uid}_{n}", ["scharf_{n}"], [], {row[2]}],' for n in opening]
