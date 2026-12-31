@@ -97,7 +97,49 @@ def back(main):
     return main
 
 
-def outside(main, outlines, looks, dy, dz):
+SAIL = [(60.6, 73.9), (61.6, 76.2), (58.9, 79.0), (55.3, 82.2), (52.6, 84.0), (50.6, 84.2), (50.0, 83.4), (50.0, 74.6), (50.7, 73.9)]    # corner of the door (y, z)
+SKIN = lambda z: 81.0 - 0.386 * (z - 74)                     # its surface there
+
+
+def housing(looks, paint, p, wide, high, inward):
+    """A rounded shell in body colour behind the glass, on a black arm from the corner of the door."""
+    def ring(grow, n):
+        t = max(0, -n) / 8.8
+        w, h = wide + grow, high + grow
+        out = []
+        for u, v in rounded(-w, -h, w, h, min(2.7 + 0.8 * t, h - 0.001), 10):
+            out.append((u + inward * 1.6 * t ** 1.6 + 0.35 * t, v - 0.7 * t ** 1.5 - 0.03 * inward * u * max(0, v / h) * max(0, 1 - t)))
+        return p.ring(out, n)
+    rim = loft(looks.vinyl, [ring(g, n) for g, n in ((-0.55, 0.05), (-0.38, 0.40), (-0.05, 0.55), (0.35, 0.55), (0.52, 0.42), (0.52, 0.15))])
+    shell = [(0.52, 0.20), (0.74, 0.32), (0.98, 0.24), (1.12, -0.05)]
+    end = high - 0.30
+    for i in range(18):                                     # a quarter of an oval, down to a line in the middle
+        a = math.pi / 2 * i / 17
+        shell.append((-end + (end + 1.2) * math.cos(a) ** 0.8, -0.7 - 8.0 * math.sin(a)))
+    shell.append((0.002 - high, shell[-1][1] - 0.01))
+    out = rim + loft(paint, [ring(*q) for q in shell]) + solid.disc(paint, ring(*shell[-1])[::-1])
+    # The arm: oval, thicker at the door.
+    side = 1 if p.o[0] > 0 else -1
+    start, end = (side * SKIN(77.6), 55.4, 77.4), p.at(inward * (wide - 1.6), -1.1, -3.6)
+    rows = []
+    for i in range(9):
+        t = i / 8
+        q = tuple(a + (b - a) * t for a, b in zip(start, end))
+        flare = (1 - t) ** 4
+        ry, rz = 2.9 + 1.0 * flare - 0.5 * t, 1.75 + 0.9 * flare - 0.15 * t
+        rows.append([(q[0] - (side * 0.386 * rz * math.sin(a) * (1 - t)), q[1] + ry * math.cos(a), q[2] + rz * math.sin(a)) for a in (2 * math.pi * k / 36 for k in range(36))])
+    arm = solid.outward(loft(looks.vinyl, rows) + solid.disc(looks.vinyl, rows[0]) + solid.disc(looks.vinyl, rows[-1][::-1]))
+    # A black plate fills the corner of the door.
+    line = solid.curve(SAIL + SAIL[:1], 3)[:-1]
+    c = [sum(k) / len(line) for k in zip(*line)]
+    at = lambda k, lift: [(side * (SKIN(c[1] + (z - c[1]) * k) + lift), c[0] + (y - c[0]) * k, c[1] + (z - c[1]) * k) for y, z in line]
+    plate = loft(looks.vinyl, [at(1.0, -0.2), at(1.0, 0.16), at(0.965, 0.32), at(0.90, 0.36)])
+    plate += [t for t in solid.disc(looks.vinyl, at(0.90, 0.36))]
+    plate = [t if sum(n[0] for _, n, _ in t[1]) * side > 0 or abs(sum(n[0] for _, n, _ in t[1])) < 0.6 else (t[0], [(q, tuple(-k for k in n), uv) for q, n, uv in reversed(t[1])]) for t in plate]
+    return out + arm + plate
+
+
+def outside(main, outlines, looks, paint, dy, dz):
     """Glass and bezel of the door mirrors, in the body mesh's coordinates. Returns (main, {side: (glass, bezel, centre, normal)})."""
     out = {}
     for side, fixture in FIXTURE.items():
@@ -114,9 +156,15 @@ def outside(main, outlines, looks, dy, dz):
         flat_ = [(dot(tuple(a - b for a, b in zip(q, p.o)), p.r), dot(tuple(a - b for a, b in zip(q, p.o)), p.u)) for q in ring]
         if sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(flat_, flat_[1:] + flat_[:1])) < 0:
             ring, flat_ = ring[::-1], flat_[::-1]
-        grown = lambda f, d: [(u - math.copysign(min(abs(u), d), u) * 1.0, v - math.copysign(min(abs(v), d), v)) if f else (u, v) for u, v in flat_]
-        bezel = loft(looks.vinyl, [ring, p.ring(grown(1, 0.35), 0.35), p.ring(grown(1, 0.65), 0.40), p.ring(grown(1, 0.80), 0.05)])
-        out[side] = pane(grown(1, 0.75), Panel(p.at(0, 0, 0.10), p.r, p.u)), bezel, middle, normal
+        lo, hi = ([f(q[k] for q in flat_) for k in (0, 1)] for f in (min, max))
+        p = Panel(p.at((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, 0), p.r, p.u)
+        wide, high = (hi[0] - lo[0]) / 2 - 0.1, (hi[1] - lo[1]) / 2 - 0.1
+        edge = rounded(-wide + 0.5, -high + 0.5, wide - 0.5, high - 0.5, 2.2, 10)
+        out[side] = pane(edge, Panel(p.at(0, 0, 0.10), p.r, p.u)), housing(looks, paint, p, wide, high, 1 if side == "L" else -1), middle, normal
+    for fixture in FIXTURE.values():                        # the export's own housings
+        main, n = re.subn(rf'^\s*\["\w+_{fixture.lower()}\w*", \["[^"]*"\], \[\], .*\n', "", main, flags=re.M)
+        if n != 1:
+            raise SystemExit(f"patch failed: mirror housing {n}")
     return main, out
 
 

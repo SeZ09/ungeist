@@ -322,7 +322,7 @@ def build(uid, dae, main, glow):
     head, inner_glass, *inner_view = mirrors.inner(body, looks, world)
     frames["mirror"] = Frame(uid, "mirror", inner_view[0], inner_view[1], RIGHTWARD)
     main = mirrors.back(main)
-    main, side_mirrors = mirrors.outside(main, outlines, looks, dy, dz)
+    main, side_mirrors = mirrors.outside(main, outlines, looks, paint, dy, dz)
     old = dash.clear(body)
     outer = exterior.Looks(glow, looks)
     exterior.clear(body)
@@ -461,6 +461,9 @@ def build(uid, dae, main, glow):
             and not -140 < sum(body.pos[v][1] for v in body.corners[r]) / 3 < 100]
     faces = [t for r in range(len(body.rows)) if r not in body.gone and body.pos[body.corners[r][0]][1] > 185 and min(body.pos[v][2] for v in body.corners[r]) > 38 for t in body.copy([r])]
     sheet = panels.fine(body.take(metal), 7)
+    # The rest of the paint joins it, and all of it is knitted together without cracks.
+    edges, fixed = finish.split(fixed, lambda t: "m_carpaint" in t[0])
+    sheet = panels.knit(sheet + body.take([r for r in painted if r not in body.gone]) + edges)
     fixed += sheet
     for n in ("bonnet", "boot"):
         opening[n] = panels.fine(opening[n], 8)

@@ -202,7 +202,7 @@ def headliner(body, shell, looks):
             continue
         _, t = body.copy([r])[0]
         c = centre(t)
-        if c[2] < 72 or not -190 < c[1] < 100 or c[1] > 87 - (c[2] - 77) * 0.9 or (c[1] < -148 and c[2] < 80):
+        if c[2] < 72 or not -190 < c[1] < 100 or c[1] > 87 - (c[2] - 77) * 0.9 or (c[1] < -148 and c[2] < 80) or (c[1] > 62 and c[2] < 86):
             continue
         away = unit((c[0], 0, c[2] - 88))
         if any(dot(n, away) < 0.25 and n[2] < 0.5 for _, n, _ in t):

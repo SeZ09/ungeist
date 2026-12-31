@@ -164,6 +164,49 @@ def fine(tris, size):
     return out
 
 
+def knit(tris, reach=0.05, cell=6.0):
+    """Close hairline cracks: where a corner lies on another triangle's open edge, that edge gets the corner too."""
+    spot = lambda v: tuple(round(c, 3) for c in v[0])
+    for _ in range(4):
+        open_ = {}
+        for i, (_, t) in enumerate(tris):
+            q = [spot(v) for v in t]
+            for k in range(3):
+                e = frozenset((q[k], q[(k + 1) % 3]))
+                if len(e) == 2:
+                    open_.setdefault(e, []).append((i, k))
+        open_ = {e: w[0] for e, w in open_.items() if len(w) == 1}
+        grid = {}
+        for p in {p for e in open_ for p in e}:
+            grid.setdefault(tuple(int(c // cell) for c in p), []).append(p)
+        cuts = {}
+        for e, (i, k) in open_.items():
+            a, b = spot(tris[i][1][k]), spot(tris[i][1][(k + 1) % 3])
+            d = tuple(q - p for p, q in zip(a, b))
+            size = math.sqrt(dot(d, d))
+            lo, hi = ([int((f(p, q) + g) // cell) for p, q in zip(a, b)] for f, g in ((min, -reach), (max, reach)))
+            for x in range(lo[0], hi[0] + 1):
+                for y in range(lo[1], hi[1] + 1):
+                    for z in range(lo[2], hi[2] + 1):
+                        for p in grid.get((x, y, z), ()):
+                            s = dot(tuple(m - n for m, n in zip(p, a)), d) / size ** 2
+                            if p not in e and 0.01 < s < 0.99 and math.dist(p, tuple(m + s * n for m, n in zip(a, d))) < min(reach, 0.1 * size, 0.5 * size * min(s, 1 - s)):
+                                cuts.setdefault(i, {}).setdefault(k, []).append((s, p))
+        if not cuts:
+            break
+        out = []
+        for i, (m, t) in enumerate(tris):
+            if i not in cuts:
+                out.append((m, t))
+                continue
+            k, points = max(cuts[i].items(), key=lambda c: len(c[1]))       # one edge at a time, the others in the next round
+            a, b, c = t[k], t[(k + 1) % 3], t[(k + 2) % 3]
+            line = [a] + [(p, unit(tuple(m_ + s * (n_ - m_) for m_, n_ in zip(a[1], b[1]))), tuple(m_ + s * (n_ - m_) for m_, n_ in zip(a[2], b[2]))) for s, p in sorted(points)] + [b]
+            out += [(m, [p, q, c]) for p, q in zip(line, line[1:]) if spot(p) != spot(q)]
+        tris = out
+    return tris
+
+
 def box(material, lo, hi):
     x, y, z = zip(lo, hi)
     c = lambda i, j, k: (x[i], y[j], z[k])
