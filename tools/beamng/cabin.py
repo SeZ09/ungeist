@@ -466,10 +466,12 @@ def build(uid, dae, main, glow):
     corners = {s: mirrors.corner(main, s) for s in side_mirrors}
     main = mirrors.section(main, uid, [(f"{uid}_mirror_{s}", corners[s], *side_mirrors[s][2:], icon) for s, icon in (("L", "mirrorLeftDefault"), ("R", "mirrorRightDefault"))]
                            + [(f"{uid}_mirror_int", tuple(frames["mirror"].nodes()), *inner_view, "mirrorInteriorMiddle")])
+    # The chrome line's ends on the wings belong to the trim package like the rest of it.
+    line, fixed = finish.split(fixed, lambda t: t[0] == looks.chrome and abs(t[1][0][0][0]) > 82 and 35 < t[1][0][0][2] < 40)
     flex[f"{uid}_openings"] = fixed
     flex[f"{uid}_cluster"] = dials[0]
     main, look = split_looks(uid, main, body, looks, dials[1], opening, trim)
-    look["CarBody"] += bright
+    look["CarBody"] += bright + line
     mesh |= screen_mesh
     mesh |= flex | {f"{uid}_{n}": t for n, t in opening.items()} | {f"{uid}_trim_{n}": t for n, t in trim.items()}
     row = re.search(r'^(\s*)\["\w*_body0", \["CarBody"\], \[\], (\{"pos".*?\}\})\],$', main, re.M)

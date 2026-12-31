@@ -262,16 +262,16 @@ def foils(k, sheets):
         g = f"scharf_door_f{d}"
         u = s * 22.0
         put(g, sheets.shape(k.white, g, view, [rounded(u - 24, 40.5, u + 24, 71, 2, 4)], 0.2) + sheets.shape(k.ink, g, view, [rounded(u - 24, 66.4, u + 24, 71, 2, 4)], 0.26)
-            + sheets.text(k.ink, g, view, "14", u, 53.6, 20.0, 3.4, lift=0.28) + sheets.text(k.white, g, view, "UNGEIST RENNSPORT", u, 68.6, 2.5, 0.42, lift=0.32))
+            + sheets.text(k.ink, g, view, "14", u, 53.6, 20.0, 3.4, lift=0.28, gap=.34) + sheets.text(k.white, g, view, "UNGEIST RENNSPORT", u, 68.6, 2.5, 0.42, lift=0.32, gap=.31))
         r = f"scharf_door_r{d}"
-        put(r, sheets.text(k.ink, r, view, "UNGEIST", s * -72, 55.0, 7.4, 1.3, lift=0.22))
+        put(r, sheets.text(k.ink, r, view, "UNGEIST", s * -72, 55.0, 7.4, 1.25, lift=0.22, gap=.36))
     for i, mat in enumerate(k.stripe):
         x0, x1 = -52 + 9.6 * i, -52 + 9.6 * i + 8.2
         for group, view, y0, y1 in (("scharf_bonnet", "bonnet", -210, -84), ("scharf_boot", "roof", -243, -170)):
             f = 1 if view == "roof" else -1
             a, b = sorted((f * x0, f * x1))
             put(group, sheets.shape(mat, group, view, [[(a, y0), (b, y0), (b, y1), (a, y1)]]))
-    put("scharf_bonnet", sheets.text(k.ink, "scharf_bonnet", "bonnet", "UNGEIST", -8, -168, 9.0, 1.65, lift=0.22))
+    put("scharf_bonnet", sheets.text(k.ink, "scharf_bonnet", "bonnet", "UNGEIST", -8, -168, 9.0, 1.55, lift=0.22, gap=.36))
     return out
 
 

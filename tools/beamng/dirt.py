@@ -103,7 +103,7 @@ def layer(mat, tris, lift=LIFT):
 def parts(kit):
     """[(slot, key, title, value, [(mesh, group)], jbeam text)], meshes"""
     table, meshes = [], {}
-    for key, title, tint, thick in (("road", "Winter Road Grime", (0.34, 0.325, 0.30), 0.80), ("gravel", "Gravel Dust and Mud", (0.40, 0.285, 0.175), 1.0)):
+    for key, title, tint, thick in (("road", "Winter Road Grime", (0.34, 0.325, 0.30), 0.80), ("gravel", "Gravel Dust and Mud", (0.375, 0.300, 0.215), 0.86)):
         mat = kit.looks.film(f"dirt_{key}", "scharf_dirt_o.dds", tint, thick)
         rows = []
         for g in GROUPS:
