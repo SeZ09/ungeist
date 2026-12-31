@@ -15,7 +15,7 @@ local sway = {at = 0, rate = 0, time = 0}
 local wiperMode, wiperPhase = 0, 0
 local sequential, engine
 
-local LAMPS = {"low", "fog", "bulb", "reserve", "door", "belt", "oil", "battery", "brake", "temp", "stop", "washer", "left", "high", "right"}
+local LAMPS = {"low", "fog", "bulb", "reserve", "door", "belt", "oil", "battery", "brake", "temp", "stop", "washer", "abs", "left", "high", "right"}
 local BELT_REMINDER = 6                  -- seconds after switching on
 local TANK, RESERVE = 60, 0.12           -- litres, share of the tank
 local ECON_TOP, ECON_STEP = 20, 0.4      -- litres per 100 km at the end of the scale, seconds per reading
@@ -202,7 +202,7 @@ local function warnings(dt, e, level, coolant)
   local stalled = on and (e.rpm or 0) < 350
   local hot = coolant or 0
   local lit = {
-    high = (e.highbeam or 0) > 0, low = (e.lowbeam or 0) > 0, bulb = check,
+    high = (e.highbeam or 0) > 0, low = (e.lowbeam or 0) > 0, bulb = check, abs = check,
     temp = check or on and hot > 115,
     fog = rearFog > 0.5, belt = on and beltTime > 0 and (e.scharf_belt_l or 0) < 0.5, washer = check,
     reserve = check or on and (e.fuel or 1) < RESERVE, door = check or on and ajar,

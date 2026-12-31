@@ -289,7 +289,7 @@ def main(src, dst):
         put(f"{uid}/scharf_engine_{key}_{uid}.jbeam", text)
         (hp, at), (nm, low) = figures[key]
         log.append(f"{spec.title}, {spec.code}: {hp:.1f} hp at {at:.0f}, {nm:.0f} Nm at {low:.0f}")
-    kits = editions.turbocharger(uid, code) | editions.abs_part(uid) | sound.part(uid)
+    kits = editions.turbocharger(uid, code) | sound.part(uid)
     for name, data in textures.files().items():
         put(name, data)
     at = main_file.index("\n", main_file.index('"glowMap"')) + 1

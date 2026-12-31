@@ -10,6 +10,7 @@ from types import SimpleNamespace
 import numpy as np
 
 import black
+import cluster
 import dash
 import livery
 import panels
@@ -58,12 +59,6 @@ def turbine_led(text):
     if text.count(old) != 1 or text.count(start) != 1:
         raise SystemExit("patch failed: engine code")
     return text.replace(old, f"    if not device.turbineLed then\n    {old}    end\n").replace(start, start + "        device.turbineLed = jbeamData.turbineLed\n")
-
-
-def abs_part(uid):
-    return {f"Camso_ABS_scharf_{uid}": {
-        "information": {"authors": "SeZ09", "name": "Anti-Lock Braking System", "value": 1900}, "slotType": "Camso_ABS",
-        "pressureWheels": [["name", "hubGroup", "group", "node1:", "node2:", "nodeS", "nodeArm:", "wheelDir"], {"enableABS": True}, {"absHz": 60}]}}
 
 
 # ---------------------------------------------------------------- wheels
@@ -381,7 +376,7 @@ class Looks:
         looks.repeat |= {self.wood["walnut"]: 22, self.wood["burr"]: 16}
         self.face = next(m for m in glow.names() if "dash_face" in m)
         self.line = glow.plain("pinstripe", diffuseColor=[0.70, 0.56, 0.30, 1], roughnessFactor=0.35, metallicFactor=0.4)
-        self.lit = instruments.white
+        self.lit, self.instruments = instruments.white, instruments
         self.needle = instruments.needle
 
 
@@ -448,6 +443,9 @@ def parts(kit, k):
     row = f.row("turboBoost", f"{uid}_boost_needle", -16.55, 0, 14.5)
     table.append(("scharf_equipment", "boost", "Wolfrath Boost Gauge", 190, [("boost_pod", "CarBody")],
                   kit.structure(f.nodes(), {"weight": 0.1, "spring": 20000, "damp": 10, "deform": 4000, "strength": 9000}) + kit.props([row])))
+    mesh[f"{uid}_abs_lamp"] = cluster.abs_lamp(k.instruments)
+    table.append(("Camso_ABS", "scharf", "Anti-Lock Braking System", 1900, [("abs_lamp", "CarBody")],
+                  '\t\t"pressureWheels": [\n\t\t\t["name", "hubGroup", "group", "node1:", "node2:", "nodeS", "nodeArm:", "wheelDir"],\n\t\t\t{"enableABS":true}, {"absHz":60},\n\t\t],\n'))
     mesh[f"{uid}_plaque"] = plaque(k)
     table.append(("scharf_equipment", "plaque", "Sperber Plaque No. 028", 60, [("plaque", "CarBody")], ""))
     for n, title in (("walnut", "Walnut"), ("burr", "Burr Walnut")):
@@ -456,8 +454,16 @@ def parts(kit, k):
 
 
 def veneer(mat, face, tris):
-    """Wood on the dashboard's flat facings, with all their openings."""
-    return [(mat, [(panels.add(p, unit(n), 0.05), n, uv) for p, n, uv in t]) for m, t in tris if m == face]
+    """Wood on the dashboard's flat facings, with all their openings. The clock and the heater keep their printed faces."""
+    clock, heater = dash.stack("vents"), dash.stack("heater")
+    flat = lambda p, q: [dot(solid.sub(q, p.o), w) for w in (p.r, p.u)]
+    beside = lambda q: max(abs(flat(heater, q)[0]) - 9.45, abs(flat(heater, q)[1]) - 3.55)
+    around = lambda q: math.hypot(*flat(clock, q)) - 2.6
+    wood = [(m, t) for m, t in tris if m == face]
+    wood = [t for t in wood if min(beside(q) for q, _, _ in t[1]) > -0.02]
+    near = [t for t in wood if min(math.dist(q, clock.o) for q, _, _ in panels.fine([t], 2.0)[0][1]) < 14 or max(math.dist(q, clock.o) for q, _, _ in t[1]) < 30]
+    wood = [t for t in wood if t not in near] + panels.clip(panels.fine(near, 0.8), around)[0]
+    return [(mat, [(panels.add(p, unit(n), 0.05), n, uv) for p, n, uv in t]) for _, t in wood]
 
 
 def plaque(k):

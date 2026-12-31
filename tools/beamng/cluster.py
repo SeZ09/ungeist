@@ -42,10 +42,11 @@ LAMPS = {
     "reserve": (FUEL[0] - 1.72, 2.25), "door": (FUEL[0], 2.25), "belt": (FUEL[0] + 1.72, 2.25),
     "oil": (TEMP[0] - 1.72, 4.1), "battery": (TEMP[0], 4.1), "brake": (TEMP[0] + 1.72, 4.1),
     "temp": (TEMP[0] - 1.72, 2.25), "stop": (TEMP[0], 2.25), "washer": (TEMP[0] + 1.72, 2.25),
+    "abs": (MID, 3.05),                                     # only cars that have it
     "left": (MID - 1.40, 11.85), "high": (MID, 11.75), "right": (MID + 1.40, 11.85),
 }
 COLOUR = {"low": lighting.GREEN, "left": lighting.GREEN, "right": lighting.GREEN, "high": lighting.BLUE,
-          "fog": lighting.AMBER, "bulb": lighting.AMBER, "reserve": lighting.AMBER, "washer": lighting.AMBER}
+          "fog": lighting.AMBER, "bulb": lighting.AMBER, "reserve": lighting.AMBER, "washer": lighting.AMBER, "abs": lighting.AMBER}
 
 
 def at(u, v, n=0.0):
@@ -138,8 +139,14 @@ def icon(name):
     }[name]
 
 
+def abs_lamp(looks):
+    return write(looks.lamp["abs"], "ABS", *LAMPS["abs"], .40, .09, printed(BOARD + 0.02), OUT)
+
+
 def lamps(looks, tris):
     for name, (u, v) in LAMPS.items():
+        if name == "abs":
+            continue
         mat = looks.lamp[name]
         put = printed(BOARD + 0.02)
         if name in ("left", "right"):
