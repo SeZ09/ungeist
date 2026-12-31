@@ -18,6 +18,7 @@ EYE = (0.332, 0.202, 1.4726)                                # the driver's, in t
 FIXTURE = {"L": "EFT_MIRROR2", "R": "EFT_MIRROR1"}
 TURN = {"L": 0, "R": -10}                                   # the housing on the far side looks more towards the driver
 CHROME = "chromefixture"
+BACK = 0.075                                                # m, towards the rear
 INSIDE = (0.7, 29.2, 107.0)                                 # the inner mirror's glass
 OLD_HEAD = ((-14, 28, 102), (15.5, 35, 111.8))
 WIDE, HIGH = 23.4, 5.9
@@ -84,6 +85,16 @@ def plane(at, normal):
     """A panel seen from behind the car: u to the right, v up."""
     right = unit(cross((0, 0, 1), normal))
     return Panel(at, right, cross(normal, right))
+
+
+def back(main):
+    """Both housings further back, clear of the panel in the corner of the door that hid half the glass."""
+    for fixture in FIXTURE.values():
+        main, n = re.subn(rf'^(\s*\["[^"]*::{fixture}\d", -?[\d.e-]+, )(-?[\d.e-]+)(, -?[\d.e-]+, \{{)', lambda m: f"{m[1]}{float(m[2]) + BACK:.6f}{m[3]}", main, flags=re.M)
+        main, k = re.subn(rf'(\["\w+_{fixture.lower()}\w*", \["[^"]*"\], \[\], \{{"pos":\{{"x":-?[\d.]+, "y":)(-?[\d.]+)', lambda m: f"{m[1]}{float(m[2]) + BACK:.6f}", main)
+        if (n, k) != (8, 1):
+            raise SystemExit(f"patch failed: mirror {n}, {k}")
+    return main
 
 
 def outside(main, outlines, looks, dy, dz):

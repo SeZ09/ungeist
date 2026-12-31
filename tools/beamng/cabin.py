@@ -320,11 +320,12 @@ def build(uid, dae, main, glow):
     fixtures = inside.tunnel(looks) + inside.sills(body, looks) + inside.mats(looks)
     head, inner_glass, *inner_view = mirrors.inner(body, looks, world)
     frames["mirror"] = Frame(uid, "mirror", inner_view[0], inner_view[1], RIGHTWARD)
+    main = mirrors.back(main)
     main, side_mirrors = mirrors.outside(main, outlines, looks, dy, dz)
     old = dash.clear(body)
     outer = exterior.Looks(glow, looks)
     exterior.clear(body)
-    old_front, behind, lamp_glass = front.take(body)
+    old_front, behind, *lamp_glass = front.take(body)
     moulding, turned_knobs, levers, where, hands, lid = dash.build(dash.Looks(glow, looks, dials), pivot, axis)
     for n, (c, out, knob) in turned_knobs.items():
         frames[n] = Frame(uid, n, world(c), world(out, True), RIGHTWARD)
@@ -351,7 +352,7 @@ def build(uid, dae, main, glow):
     ends, rest = finish.bumpers(body, shell)
     ends_of = dict(ends)
     rubber_mat = glow.plain("moulding", diffuseColor=[0.034, 0.034, 0.035, 1], roughnessFactor=0.60, normalMap="scharf_grain_n.dds", normalMapStrength=0.6)
-    rubber_line = strips.build(rubber_mat, ends["bumper_r"] + rest)
+    rubber_line = strips.build(rubber_mat, looks.chrome, ends["bumper_r"] + rest)
     fixed += rest + behind + underside.build(glow, looks) + safety.worn(looks, looks.belts, chairs, buckle)
     trim |= ends
     opening["boot"] += finish.plate_lights(looks) + black_edition.badge(outer.badge, skins["boot"], "200B", -58, high=3.3, edge=outer.black)[0]
@@ -378,7 +379,8 @@ def build(uid, dae, main, glow):
     for n, want in expected.items():
         if not want * 0.7 < count[n] < want * 1.3:
             raise SystemExit(f"patch failed: {n} has {count[n]} triangles, expected about {want}")
-    strips.nose(rubber_mat, trim)
+    strips.nose(rubber_mat, trim, looks.chrome)
+    trim["spoiler"] = [(outer.black if "m_carpaint" in m else m, t) for m, t in trim["spoiler"]]       # the lower intake's bars
     moulded = {"scharf_trim_bumper_f": [t for n in ("bumper_strip", "bumper_strip_l", "bumper_strip_r") for t in trim[n]], "scharf_trim_bumper_r": [t for b in rubber_line.values() for t in b]}
     trim["bumper_f"] = [t for n in ("bumper_f", *TRIM) for t in trim.pop(n)]
     trim["bumper_r"] = trim["bumper_r"] + moulded["scharf_trim_bumper_r"]
@@ -513,7 +515,7 @@ def build(uid, dae, main, glow):
     grille = re.search(rf'^\s*(\["{uid}_efixturetype__eft_grill4\w*", .*\]),?\s*$\n', main, re.M)
     main = main.replace(grille[0], "", 1)
     grille_row = re.sub(r"\"[^\"]*EFT_GRILL4\"", '"CarBody"', grille[1])
-    fronts = old_front, front.build(glow, looks, paint, lamp_glass)
+    fronts = old_front, *front.build(glow, looks, paint, *lamp_glass)
     kit = SimpleNamespace(uid=uid, glow=glow, looks=looks, world=world, Frame=Frame, props=accessories.prop_rows, strips=moulded,
                           sheets=livery.Sheets(outside | {"rear": screens["rear"]} | {f"scharf_trim_{n}": t for n, t in ends_of.items()}),
                           pedals=tris, chairs=chairs, buckle=buckle, pads=controls.PADS, hung=controls.HUNG, organ=controls.ORGAN, paint=paint)

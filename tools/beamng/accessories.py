@@ -209,14 +209,15 @@ def parts(uid, glow, looks, paint, place, world, shell, anchors, fronts, grille,
     k = Looks(glow, looks, paint)
     looks.repeat |= k.repeat
     roof, bags = rack(k), luggage(k)
-    mesh = {"front_standard": fronts[0], "front_test": fronts[1], "rack": roof, "luggage": bags, "tow_bar": tow_bar(k), "mud_flaps": flaps(k),
+    mesh = {"front_mesh": fronts[0], "front_standard": fronts[1], "front_test": fronts[2], "rack": roof, "luggage": bags, "tow_bar": tow_bar(k), "mud_flaps": flaps(k),
             "fogs_white": fogs(k, "white"), "fogs_yellow": fogs(k, "yellow")}
     row = lambda n, group="CarBody": f'\t\t\t["{uid}_{n}", ["{group}"], [], {place}],\n'
     bumper = "scharf_trim_bumper_f"
     lamps = {"white": (255, 226, 180), "yellow": (255, 190, 40)}
     ball = structure({f"scharf_tow_ball_{uid}": world(BALL)}, {"weight": 5, "spring": 700000, "damp": 90, "deform": 60000, "strength": 200000, "many": 16}, shell, anchors, COUPLER)
-    table = [("scharf_front", "standard", "Standard Front", 0, row("front_standard") + f"\t\t\t{grille},\n", ""),
-             ("scharf_front", "test", "Test Front: Pointed Grille, Round Reflectors", 0, row("front_test"), ""),
+    table = [("scharf_front", "standard", "Standard Front", 0, row("front_standard"), ""),
+             ("scharf_front", "mesh", "Square Mesh Grille and Fluted Lamps", 0, row("front_mesh") + f"\t\t\t{grille},\n", ""),
+             ("scharf_front", "test", "Test Front: Flat Pointed Grille", 0, row("front_test"), ""),
              ("scharf_rack", "chrome", "Chrome Roof Rack", 220, row("rack"), ""),
              ("scharf_rack", "luggage", "Chrome Roof Rack with Suitcases", 380, row("rack") + row("luggage"), ""),
              ("scharf_tow", "ball", "Tow Bar", 350, row("tow_bar"), ball),

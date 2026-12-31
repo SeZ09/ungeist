@@ -120,7 +120,7 @@ def chrome(mat, rubber, body, old):
     return out, lip
 
 
-def build(mat, bumper):
+def build(mat, bright, bumper):
     """bumper: triangles of the bumper's skin, as far as the wheel arches. Returns {block: triangles}."""
     skin = arrays([t for t in bumper if max(v[0][2] for v in t[1]) > 20 and min(v[0][1] for v in t[1]) < -165])
     line, normal = outline(skin, -156, LEVELS[1], (-9.0, -171.0), STEP / 3)
@@ -168,12 +168,15 @@ def build(mat, bumper):
         if sum(n[1] for _, t in cap for _, n, _ in t) < 0:  # both ends face the wheel
             cap = over(cap)
         skins[11 if r[0][0] < 0 else 12] += cap
+    for m, t in inlay(bright, [ring(i) for i in use[4:-4]], 31.1, normal[use[4:-4]]):
+        c = [sum(q[k] for q, _, _ in t) / 3 for k in range(2)]
+        skins.setdefault(piece(*c), []).append((m, t))
     if sorted(skins) != list(range(6, 15)):
         raise SystemExit(f"patch failed: bumper moulding {sorted(skins)}")
     return skins
 
 
-def nose(mat, trim):
+def nose(mat, trim, bright):
     """The front bumper's moulding in one sweep. The export has a slab in front and one on each side, with a step where
     they meet; the new one keeps their faces and runs through the corners. Changes the three pieces in trim."""
     names = ("bumper_strip", "bumper_strip_l", "bumper_strip_r")
@@ -189,7 +192,8 @@ def nose(mat, trim):
     r, face = 1.3, []
     for z0, a0 in ((21.6 + r, -90), (37.9 - r, 0)):
         face += [(-r + r * math.cos(math.radians(a0 + 18 * i)), z0 + r * math.sin(math.radians(a0 + 18 * i))) for i in range(6)]
-    face = [(-6.0, 21.6), *face[:6], (0.0, 27.0), (0.0, 32.5), *face[6:], (-6.0, 37.9)]
+    groove = [(0.0, 28.9), (-0.25, 29.15), (-0.75, 29.3), (-0.85, 30.4), (-0.75, 31.5), (-0.25, 31.65), (0.0, 31.9)]
+    face = [(-6.0, 21.6), *face[:6], *groove, *face[6:], (-6.0, 37.9)]
     use = sorted({0, 1, 2, 4, 6, *range(0, len(line), 3), *(len(line) - k for k in (1, 2, 3, 5, 7))})
     rows = []
     for i in use:
@@ -207,11 +211,27 @@ def nose(mat, trim):
     for ring in (rows[0], rows[-1]):
         cap = disc(mat, ring)
         whole += cap if sum(n[1] for _, t in cap for _, n, _ in t) < 0 else over(cap)
+    mid = [i for i in use if 5 < i < len(line) - 6]
+    whole += inlay(bright, [[(float(line[i][0] + normal[i][0] * e), float(line[i][1] + normal[i][1] * e), 30.4) for e in (float(np.interp(30.4, (low, 30.0, top), lean[i])) - 0.85,)] for i in mid], 30.4, normal[mid])
     out = {n: [] for n in names}
     for m, t in whole:
         x, y = (sum(q[k] for q, _, _ in t) / 3 for k in (0, 1))
         out[names[0] if y > 211 else names[1] if x < 0 else names[2]].append((m, t))
     trim.update(out)
+
+
+def inlay(mat, rings, z, normal):
+    """A bright line in the groove of a moulding. rings: the moulding's sections, or a point at the bottom of the groove each."""
+    rows = []
+    for i, (r, n) in enumerate(zip(rings, normal)):
+        near = min(r, key=lambda p: abs(p[2] - z))
+        k = {0: 0.5}.get(min(i, len(rings) - 1 - i), 1.0)
+        rows.append([(near[0] + n[0] * d * k, near[1] + n[1] * d * k, z + u * k) for d, u in ((-0.1, -0.80), (0.42, -0.74), (0.78, -0.45), (0.90, 0.0), (0.78, 0.45), (0.42, 0.74), (-0.1, 0.80))])
+    line = [tuple(float(c) for c in p) for r in rows for p in r]
+    line = [line[i:i + 7] for i in range(0, len(line), 7)]
+    bead = loft(mat, line, closed=False)
+    way = sum(n[0] * m[0] + n[1] * m[1] for (_, t), m in zip(bead, np.repeat(normal[:-1], 12, 0)) for _, n, _ in t)
+    return bead if way > 0 else over(bead)
 
 
 def fit(main, uid):
