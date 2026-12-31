@@ -8,6 +8,7 @@ import math
 import re
 
 import solid
+from panels import clip
 from dash import Panel, key
 from solid import loft, rounded
 from vectors import cross, dot, unit
@@ -112,6 +113,11 @@ def inner(body, looks, world):
     """The mirror on the windscreen: a new head on the old stem."""
     if not 1400 < len(body.part(*OLD_HEAD)) < 1900:
         raise SystemExit("patch failed: old interior mirror")
+    # The old stem goes on through the roof; it ends below the glass now.
+    stem = body.part((-1.3, 29.0, 108.0), (2.9, 34.5, 116.0))
+    if not 300 < len(stem) < 600:
+        raise SystemExit(f"patch failed: mirror stem {len(stem)}")
+    stem = clip(stem, lambda p: 113.7 - 0.5 * (p[1] - 32) - p[2])[0]
     middle = world(INSIDE)
     normal = facing(middle, unit(tuple(a - b for a, b in zip(world((0, -150, 98)), middle))))
     p = plane(INSIDE, (-normal[0], -normal[1], normal[2]))
@@ -121,7 +127,7 @@ def inner(body, looks, world):
     glass = pane(edge(0), Panel(p.at(0, 0, 0.10), p.r, p.u))
     # The lever for driving at night.
     out += key(looks, p, 0, -HIGH / 2 - 0.9, 2.2, 1.1, -1.7, -1.0, looks.vinyl)
-    return out, glass, middle, normal
+    return out + stem, glass, middle, normal
 
 
 def angles(normal):

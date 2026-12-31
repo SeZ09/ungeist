@@ -128,8 +128,8 @@ def inside_out(tris):
 def gasket(k, glass):
     """Rubber around a screen with a chrome strip set into it."""
     from finish import edging
-    out = edging(glass, k.rubber, wide=-1.35, lift=0.42, upward=True) + edging(glass, k.rubber, wide=0.75, lift=0.42, upward=True)
-    return out, edging(glass, k.chrome, wide=-0.62, lift=0.56, upward=True)
+    out = edging(glass, k.rubber, wide=-1.35, lift=0.58, upward=True) + edging(glass, k.rubber, wide=0.75, lift=0.58, upward=True)
+    return out, edging(glass, k.chrome, wide=-0.62, lift=0.72, upward=True)
 
 
 # Telescopic aerial on the left rear wing: foot on the sheet, the wing's slope there, and the way the mast points.
