@@ -96,8 +96,10 @@ class Looks:
         for m in (self.hide, self.suede, self.check, self.rim, self.nappa, self.boot):         # the export's own shine and shadows do not fit these
             for k in ("roughnessMap", "ambientOcclusionMap"):
                 glow.new[m]["Stages"][0].pop(k, None)
-        self.gone = glow.plain("glass_gone", GLASS, opacityFactor=0, diffuseColor=[0, 0, 0, 0])
-        for m in (*self.glass.values(), self.cracked, self.gone):
+        # Cut out altogether, like the openings in the body's paint: clear glass would still mirror the sky.
+        self.gone = glow.plain("glass_gone", opacityMap="scharf_empty_o.dds", opacityFactor=0, diffuseColor=[0, 0, 0, 0], roughnessFactor=1, metallicFactor=0)
+        glow.new[self.gone].update({"alphaTest": True, "alphaRef": 255, "castShadows": False})
+        for m in (*self.glass.values(), self.cracked):
             stage = glow.new[m]["Stages"][0]
             stage.pop("opacityMapUseUV", None)              # the export's cut-out map, not needed on glass
             if m != self.cracked:

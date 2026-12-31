@@ -191,7 +191,7 @@ DRAWN = {f.__name__: f for f in (grain, leather, nappa, velour, pepita, carpet, 
 
 def made(name):
     if name == "cracks":
-        return {"scharf_cracks_o.dds": plate.dds(cracks().convert("RGB"), "DXT1", b"DXT1", 11)}
+        return {"scharf_cracks_o.dds": plate.dds(cracks().convert("RGB"), "DXT1", b"DXT1", 11), "scharf_empty_o.dds": plate.dds(Image.new("RGB", (16, 16)), "DXT1", b"DXT1", 5)}
     if name == "dirt":
         import dirt
         return {"scharf_dirt_o.dds": plate.dds(dirt.drawing(), "DXT1", b"DXT1", 12)}
