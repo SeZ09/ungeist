@@ -46,6 +46,10 @@ These were built before the lore existed; badges and figures are wrong by design
 
 ## Ideas not yet discussed
 
+- **Cars made only for the BeamNG version of the 200B** (version 11): rally, police, driving school, winter, sunroof, sport, an aged car and a handling test. They are trials, not lore: the lineup has no 1982 rally programme and no 200B Polizei (the first Polizei car is the 235B of 1990). The 200B Taxi is in `docs/models.md`.
+- **Handling test:** if the owner likes "200B Handling Test" better than the standard car, its anti-roll bars, dampers and steering ratio are the values to rebuild in Automation.
+- **Press photos and brochure** (`media/press/`): the brochure's wording ("Scharf gedacht.") is a proposal.
+
 - Rennsport visual identity: colours (Adlerblau is the motorsport colour), badges, wheels.
 - Rauhfeld and Wolfrath cars in detail (Rauhfeld engine codes like `RF65-520`; Wolfrath word names like Nachtwolf, Sturm).
 - Market lore beyond build counts (prices, sales).

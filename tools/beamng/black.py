@@ -200,7 +200,7 @@ def triangles(body, name):
 
 
 def caps(uid, body, texts, looks):
-    """The eagle on a black cap in the middle of each alloy wheel. Returns the wheel files with one more mesh, and the meshes."""
+    """The eagle on a black cap in the middle of each standard wheel. Returns the wheel files with one more mesh, and the meshes."""
     eagle = triangles(body, re.search(rf'<geometry id="({uid}_efixturetype__eft_badge_text_prop_\w+?)-', body)[1])
     k, out, mesh = 0.80, {}, {}
     for axle, text in texts.items():
