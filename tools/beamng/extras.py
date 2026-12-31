@@ -14,6 +14,7 @@ def number(value):
 KINDS = {"sport": ("Sport Springs and Dampers", STIFFER, LOWER, DAMPING, 0),
          "rally": ("Rally Springs and Dampers, Raised", {"F": 1.45, "R": 1.40}, {"F": -0.045, "R": -0.045}, 1.7, 0.05),
          "tight": ("Handling Test Springs and Dampers", {"F": 1.12, "R": 1.10}, {"F": 0.010, "R": 0.008}, 1.18, 0),
+         "gas": ("Gas-Pressure Mono-Tube Dampers", {"F": 1.06, "R": 1.05}, {"F": 0.004, "R": 0.004}, 1.22, 0),
          "comfort": ("Self-Levelling Heavy-Duty Springs", {"F": 1.08, "R": 1.22}, {"F": -0.004, "R": -0.008}, 1.12, 0)}
 
 

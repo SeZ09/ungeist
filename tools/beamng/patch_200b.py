@@ -20,6 +20,7 @@ import bay
 import black
 import cabin
 import duty
+import editions
 import extras
 import lamps
 import lighting
@@ -255,6 +256,10 @@ def main(src, dst):
         meshes[name] = [(white if m in (looks.dark, looks.chrome) else m, t) for m, t in meshes[f"{uid}_wheel_black_{axle}"]]
         put(f"{uid}/scharf_wheels_gravel_{axle}_{uid}.jbeam", extras.tyres(uid, axle, text.replace(f'"{uid}_wheel_black_{axle}"', f'"{name}"'), "gravel"))
         put(f"{uid}/scharf_wheels_winter_{axle}_{uid}.jbeam", extras.tyres(uid, axle, steel[axle], "winter"))
+    more_wheels, more = editions.wheels(uid, extra.cars, rims)
+    meshes |= {n: looks.wrap(t) for n, t in more.items()}
+    for (key, axle), text in more_wheels.items():
+        put(f"{uid}/scharf_wheels_{key}_{axle}_{uid}.jbeam", text)
     # Every corner's lamps on their own.
     rows = lamps.lamp_materials(main_file, glow)
     names, split = lamps.rename(meshes, rows, uid)
@@ -271,6 +276,14 @@ def main(src, dst):
     text, power, torque = black.engine(uid, engine)
     log.append(f"Black Edition: {power[0]:.1f} hp at {power[1]:.0f}, {torque[0]:.0f} Nm at {torque[1]:.0f}")
     put(f"{uid}/scharf_engine_black_{uid}.jbeam", text)
+    put("lua/powertrain/camsoEngine.lua", editions.turbine_led((car / "lua/powertrain/camsoEngine.lua").read_text()))
+    figures = {}
+    for key, spec in editions.ENGINES.items():
+        text, *figures[key] = black.engine(uid, engine, key, spec)
+        put(f"{uid}/scharf_engine_{key}_{uid}.jbeam", text)
+        (hp, at), (nm, low) = figures[key]
+        log.append(f"{spec.title}, {spec.code}: {hp:.1f} hp at {at:.0f}, {nm:.0f} Nm at {low:.0f}")
+    kits = editions.turbocharger(uid, re.search(r'"Camso_Engine_(\w+)"\s*:\s*\{', engine)[1]) | editions.abs_part(uid)
     for name, data in textures.files().items():
         put(name, data)
     at = main_file.index("\n", main_file.index('"glowMap"')) + 1
@@ -336,6 +349,7 @@ def main(src, dst):
     options.append(dump(extras.driveline(uid)).strip()[1:-1])
     options.append(dump(black.differential(uid)).strip()[1:-1])
     options.append(dump(colours).strip()[1:-1])
+    options.append(dump(kits).strip()[1:-1])
     put(f"{uid}/scharf_options_{uid}.jbeam", "{\n" + ",\n".join(options) + "\n}\n")
 
     paints = info["paints"]
@@ -347,7 +361,8 @@ def main(src, dst):
                       "Tannengrün": paint((0.012, 0.075, 0.035), 0.35, 0.35),
                       "Elfenbein": paint((0.80, 0.73, 0.55), 0.0, 0.4),
                       "Nachtschwarz": paint((0.006, 0.006, 0.008), 0.2, 0.12),
-                      "Elfenbein matt": paint((0.55, 0.51, 0.40), 0.0, 0.62), "Polarweiß": paint((0.80, 0.80, 0.78), 0.0, 0.35), **paints}
+                      "Elfenbein matt": paint((0.55, 0.51, 0.40), 0.0, 0.62), "Polarweiß": paint((0.80, 0.80, 0.78), 0.0, 0.35),
+                      "Nachtblau": paint((0.010, 0.022, 0.075), 0.45, 0.25), "Gewitterviolett": paint((0.075, 0.018, 0.115), 0.55, 0.28), **paints}
     put("info.json", dump(info))
 
     cfg = json.loads((car / f"info_{uid}.json").read_text())
@@ -393,6 +408,10 @@ def main(src, dst):
     quick = {"Power": round(power[0]), "PowerPeakRPM": round(power[1]), "Torque": round(torque[0]), "TorquePeakRPM": round(torque[1])}
     lazy = {"Camso_Transmission": f"Camso_Transmission_automatic_{uid}", "Camso_finaldrive_rear": f"Camso_finaldrive_rear_automatic_{uid}"}
     locked = {"Camso_differential_rear": f"Camso_differential_rear_lsd_{uid}", "Camso_finaldrive_rear": f"Camso_finaldrive_rear_sport_{uid}"}
+    engined = lambda key: {"Camso_Engine": f"Camso_Engine_{key}_{uid}"}
+    abs_on = {"Camso_ABS": f"Camso_ABS_scharf_{uid}"}
+    long_axle = {"Camso_differential_rear": f"Camso_differential_rear_lsd_{uid}"}
+    told = lambda key: dict(zip(("Power", "PowerPeakRPM", "Torque", "TorquePeakRPM"), (round(v) for pair in figures[key] for v in pair)))
     for key, name, text, value, parts, colour, more in (
             ("front", "200B Test Front", "Trial of a new front end: pointed grille, round reflectors behind clear glass.", 12900,
              part("scharf_front", "test"), "Rauchsilber", {}),
@@ -415,6 +434,15 @@ def main(src, dst):
              part("scharf_seats", "bucket") | part("scharf_equipment", "cage") | part("scharf_fogs", "rally") | part("scharf_guard", "plate") | part("scharf_flaps", "rubber")
              | part("scharf_livery", "rally") | part("scharf_dirt", "gravel") | seats("black_cloth") | feet("gravel") | legs("rally") | locked | {"Camso_Engine": f"Camso_Engine_black_{uid}"}, "Polarweiß",
              quick | {"0-100 km/h": 8.6, "Top Speed": 55.6, "Weight": base["Weight"] - 15}),
+            ("270b", "270B", "2.7 straight-six with 165 hp, ABS, alloy wheels, gas dampers, walnut and blue velour.", 16900,
+             engined("270") | part("scharf_badge", "270b") | part("scharf_wood", "walnut") | feet("270") | legs("gas") | abs_on | seats("blue_cloth"), "Tannengrün",
+             told("270") | {"0-100 km/h": 8.2, "Top Speed": 60.8, "Weight": base["Weight"] + 40}),
+            ("sperber", "Sperber B2 2.8", "Sperber's 2.8 with 200 hp, limited-slip differential, twenty-spoke wheels, pinstripes, black leather. Number 28.", 29800,
+             engined("sperber") | part("scharf_badge", "b2") | part("scharf_wood", "walnut") | part("scharf_kit", "sperber") | part("scharf_livery", "sperber") | part("scharf_equipment", "plaque")
+             | feet("sperber") | legs("sport") | long_axle | abs_on | seats("black_leather"), "Nachtblau", told("sperber") | {"0-100 km/h": 7.2, "Top Speed": 64.4, "Weight": base["Weight"] + 45}),
+            ("sturm", "Wolfrath Sturm", "Wide body with wing, 2.0 turbo at 0.6 bar, gold three-piece wheels, cream leather and burr walnut.", 38500,
+             engined("sturm") | part("scharf_badge", "none") | part("scharf_look", "shadow") | part("scharf_wood", "burr") | part("scharf_kit", "sturm") | part("scharf_livery", "sturm") | part("scharf_equipment", "boost")
+             | feet("sturm") | legs("sport") | long_axle | seats("cream_leather"), "Gewitterviolett", told("sturm") | {"0-100 km/h": 7.9, "Top Speed": 61.1, "Weight": base["Weight"] + 60}),
             ("aged", "200B, Fourteen Years Later", "Seen in 1996: dull paint, rust at the arches and sills, steel wheels, brown cloth. Runs like on the first day.", 1400,
              part("scharf_dirt", "aged") | feet("steel"), "Elfenbein matt", {}),
             ("winter", "200B Winter", "Winter tyres on steel wheels, skis on the roof, yellow fog lamps, mud flaps.", 13600,

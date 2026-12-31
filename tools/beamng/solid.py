@@ -205,7 +205,7 @@ def A(cx, cy, rx, ry, a, b, steps=None):
 
 ROUND = lambda cx, cy, rx, ry: A(cx, cy, rx, ry, 0, 360)
 # Centre lines of an even pen, one unit high: (width, strokes). A stroke that ends where it began is closed.
-GLYPHS = {
+GLYPHS = {".": (.14, [[(.07, 0), (.07, .05)]]), 
     "0": (.58, [[(.58, .71), *A(.29, .71, .29, .29, 0, 180), *A(.29, .29, .29, .29, 180, 360), (.58, .71)]]),
     "1": (.32, [[(0, .74), (.25, 1), (.25, 0)]]),
     "2": (.58, [[*A(.29, .71, .28, .29, 165, -38), (.01, 0), (.58, 0)]]),

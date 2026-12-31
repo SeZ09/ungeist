@@ -112,13 +112,12 @@ def crack(texts, split, meshes, glow, looks):
     broken = lambda m: looks.cracked + ("_red" if re.search("brakelight|_brake", m) else "_amber" if re.search("indicator|_indic", m) else "")
     for file, text in texts.items():
         for n, parts in split.items():
-            row = re.search(rf'\["{re.escape(n)}", (\[[^\]]*\], \[\], \{{.*?\}}\}}\])', text)
-            if not row:
-                continue
-            more = "".join(f',\n\t\t\t{{"deformGroup":"scharf_lamp_{c}", "deformMaterialBase":"{m}", "deformMaterialDamaged":"{broken(m)}"}},\n\t\t\t["{part}", {row[1]}'
-                           for part, c, m in parts) + ',\n\t\t\t{"deformGroup":"", "deformMaterialBase":"", "deformMaterialDamaged":""}'
-            text = text[:row.end()] + more + text[row.end():] if n in meshes else text[:row.start()] + more.lstrip(",\n\t") + text[row.end():]
-            done.add(n)
+            # The last row first, so that the places of the others stay right.
+            for row in list(re.finditer(rf'\["{re.escape(n)}", (\[[^\]]*\], \[\], \{{.*?\}}\}}\])', text))[::-1]:
+                more = "".join(f',\n\t\t\t{{"deformGroup":"scharf_lamp_{c}", "deformMaterialBase":"{m}", "deformMaterialDamaged":"{broken(m)}"}},\n\t\t\t["{part}", {row[1]}'
+                               for part, c, m in parts) + ',\n\t\t\t{"deformGroup":"", "deformMaterialBase":"", "deformMaterialDamaged":""}'
+                text = text[:row.end()] + more + text[row.end():] if n in meshes else text[:row.start()] + more.lstrip(",\n\t") + text[row.end():]
+                done.add(n)
         texts[file] = text
     if set(split) - done:
         raise SystemExit(f"patch failed: lamp glasses {set(split) - done}")

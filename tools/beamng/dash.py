@@ -450,6 +450,11 @@ def man(way):
     return out
 
 
+def script(mat, text):
+    """The model's name in front of the passenger."""
+    return FRONT.text(mat, text, along(26.5), 2.3, 1.5, 0.20, 0.12)
+
+
 def heater(looks):
     p, top = stack("heater"), 0.36
     out = plate(looks, p, 18.4, 6.6, looks.face)
@@ -623,7 +628,6 @@ def build(looks, pivot, axis):
     top, ends = pad(looks)
     fixed = top + knees(looks) + band(looks) + tower(looks) + dial_clock(looks) + radio(looks) + heater(looks) + ashtray(looks) + light_switch(looks)
     fixed += cap(looks, ends[0], -1) + cap(looks, ends[1], 1)
-    fixed += FRONT.text(looks.chrome, "200B", along(26.5), 2.3, 1.5, 0.20, 0.10)
     shroud, at = column(looks, pivot, axis)
     levers, where = stalks(looks, at)
     return fixed + shroud, knobs(looks), levers, where, hands(looks), glovebox(looks)

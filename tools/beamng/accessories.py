@@ -191,6 +191,7 @@ def fog_props(uid, world, tint):
 SLOTS = (("scharf_front", "scharf_front_standard_{uid}", "Front End", True), ("scharf_seats", "scharf_seats_standard_{uid}", "Seats", True), ("scharf_roof", "scharf_roof_standard_{uid}", "Sunroof", True), ("scharf_fogs", "", "Front Fog Lamps", False),
          ("scharf_rack", "", "Roof Rack", False), ("scharf_tow", "", "Tow Bar", False), ("scharf_flaps", "", "Mud Flaps", False),
          ("scharf_sign", "", "Roof Sign or Beacon", False), ("scharf_guard", "", "Underbody Guard", False), ("scharf_equipment", "", "Cabin Equipment", False), ("scharf_livery", "", "Lettering and Foils", False), ("scharf_dirt", "", "Dirt", False),
+         ("scharf_badge", "scharf_badge_200b_{uid}", "Badge", False), ("scharf_wood", "", "Wood Trim", False), ("scharf_kit", "", "Body Kit", False),
          ("skin_interior", "", "Interior Colour", False))
 
 
@@ -231,6 +232,7 @@ def parts(uid, glow, looks, paint, place, world, shell, anchors, fronts, grille,
         entries, more = maker(k, lambda nodes, hold, extra=None: structure(nodes, hold, shell, anchors, extra))
         table += [(slot, key, title, value, "".join(row(n, g) for n, g in rows), text) for slot, key, title, value, rows, text in entries]
         mesh |= {n[len(uid) + 1:]: t for n, t in more.items()}
+    table.append(("scharf_badge", "none", "No Badge", 0, "", ""))
     out = [f'\t"{slot}_{key}_{uid}": {{\n\t\t"information": {{"authors":"SeZ09", "name":"{title}", "value":{value}}},\n\t\t"slotType": "{slot}",\n{more}'
            f'\t\t"flexbodies": [\n\t\t\t["mesh", "[group]:", "nonFlexMaterials"],\n{rows}\t\t]\n\t}}' for slot, key, title, value, rows, more in table]
     return "{\n" + ",\n".join(out) + "\n}\n", {f"{uid}_{n}": t for n, t in mesh.items()}, k
@@ -250,7 +252,8 @@ def steel_wheels(uid, k, texts):
 
 
 # Interiors: velour or leather, console and wheel leather, stitching, carpet, tint of the houndstooth.
-INTERIORS = {"black": ((0.055, 0.055, 0.058), (0.10, 0.10, 0.105), (0.16, 0.16, 0.165), (0.045, 0.045, 0.047), (0.62, 0.62, 0.64)),
+INTERIORS = {"cream": ((0.800, 0.735, 0.610), (0.74, 0.66, 0.53), (0.45, 0.33, 0.20), (0.240, 0.200, 0.150), (1.0, 0.97, 0.88)),
+             "black": ((0.055, 0.055, 0.058), (0.10, 0.10, 0.105), (0.16, 0.16, 0.165), (0.045, 0.045, 0.047), (0.62, 0.62, 0.64)),
              "blue": ((0.165, 0.200, 0.285), (0.19, 0.23, 0.34), (0.30, 0.35, 0.45), (0.050, 0.060, 0.085), (0.78, 0.85, 1.0)),
              "beige": ((0.700, 0.600, 0.485), (0.60, 0.43, 0.31), (0.55, 0.46, 0.36), (0.200, 0.160, 0.120), (1.0, 0.92, 0.80)),
              "brown": ((0.380, 0.243, 0.188), (0.5176, 0.1882, 0.1882), (0.50, 0.32, 0.23), (0.055, 0.052, 0.050), (1, 1, 1))}

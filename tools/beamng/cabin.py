@@ -21,6 +21,7 @@ import dash
 import dirt
 import doors
 import duty
+import editions
 import exterior
 import front
 import finish
@@ -355,7 +356,7 @@ def build(uid, dae, main, glow):
     rubber_line = strips.build(rubber_mat, looks.chrome, ends["bumper_r"] + rest)
     fixed += rest + behind + underside.build(glow, looks) + safety.worn(looks, looks.belts, chairs, buckle)
     trim |= ends
-    opening["boot"] += finish.plate_lights(looks) + black_edition.badge(outer.badge, skins["boot"], "200B", -58, high=3.3, edge=outer.black)[0]
+    opening["boot"] += finish.plate_lights(looks)
     bright, lip = strips.chrome(looks.chrome, looks.vinyl, body, [r for r, m in body.tags.items() if m == looks.chrome and r not in body.gone])
     fixed += lip
     for s in (-1, 1):                                       # the ledge between the tail lamp and the plate, half on the lid
@@ -529,13 +530,20 @@ def build(uid, dae, main, glow):
         kit.triggers = lambda rows, links: triggers(rows, links)
         return sunroof.parts(kit, plug + lining, around)
 
+    def in_town(extra, structure):
+        """The other models and the tuners' cars."""
+        kit.structure, kit.skins, kit.edge = structure, skins, outer.black
+        kit.badge, kit.wooden = outer.badge, {"dashboard": moulding}
+        extra.cars = editions.Looks(glow, looks, extra, instruments_looks)
+        return editions.parts(kit, extra.cars)
+
     def on_gravel(extra, structure):
         """The cage ties the body's nodes to each other, the guard slides over stones."""
         kit.structure, shell = structure, body_nodes(main)
         kit.stiffen = lambda: accessories.braces(shell, [world(p) for p in rally.JOINTS], rally.TIES)
         kit.skid = lambda: accessories.skid(uid, [world(p) for p in rally.CORNERS], shell, anchors)
         return rally.parts(kit, rally.Looks(glow, looks, extra, glow.plain("rally_white", diffuseColor=[0.82, 0.82, 0.80, 1], roughnessFactor=0.38)))
-    options, more, extra = accessories.parts(uid, glow, looks, paint, row[2], world, body_nodes(main), anchors, fronts, grille_row, [at_work, on_gravel, overhead, lambda extra, structure: dirt.parts(kit)])
+    options, more, extra = accessories.parts(uid, glow, looks, paint, row[2], world, body_nodes(main), anchors, fronts, grille_row, [at_work, on_gravel, overhead, in_town, lambda extra, structure: dirt.parts(kit)])
     mesh |= more
     main, k = re.subn(r'(\["scharf_look", [^\n]*\n)', lambda m: m[1] + accessories.slots(uid), main, count=1)
     if k != 1:

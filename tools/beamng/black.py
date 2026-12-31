@@ -5,6 +5,7 @@ The engine is an estimate from the lore's target (143 hp, 7,000 rpm) until it is
 import json
 import math
 import re
+from types import SimpleNamespace
 
 import finish
 import panels
@@ -18,6 +19,7 @@ REDLINE = 7000
 # Net torque against the standard engine: a longer cam gives a little away low down and gains at the top.
 GAIN = ((0, 1.0), (1000, 0.98), (2200, 0.985), (3500, 1.03), (4700, 1.075), (5500, 1.115), (6300, 1.140), (6700, 1.185), (7000, 1.210))
 HP = 745.7
+BLOWN = 0.90                                                # how much of the pressure arrives as torque
 VISCOUS = {"viscousCoef": 12, "viscousTorque": 140}
 
 PEN, HIGH = 0.34, 2.1                                        # badge letters, cm
@@ -27,6 +29,8 @@ LETTER = {"A": [[(0, 0), (.5, 1), (1, 0)], [(.2, .36), (.8, .36)]],
           "D": [[(0, 0), (0, 1), (.65, 1), (1, .72), (1, .28), (.65, 0), (0, 0)]], "E": [[(.95, 1), (0, 1), (0, 0), (.95, 0)], [(0, .52), (.8, .52)]],
           "I": [[(0, 0), (0, 1)]], "K": [[(0, 0), (0, 1)], [(.95, 1), (0, .42)], [(.32, .62), (1, 0)]], "L": [[(0, 1), (0, 0), (.9, 0)]],
           "N": [[(0, 0), (0, 1), (1, 0), (1, 1)]], "O": [[(.25, 0), (0, .25), (0, .75), (.25, 1), (.75, 1), (1, .75), (1, .25), (.75, 0), (.25, 0)]],
+          "7": [[(0, 1), (1, 1), (.35, 0)]], "8": [[(.25, 0), (0, .2), (0, .38), (.22, .53), (.78, .53), (1, .38), (1, .2), (.75, 0), (.25, 0)], [(.22, .53), (.06, .66), (.06, .84), (.26, 1), (.74, 1), (.94, .84), (.94, .66), (.78, .53)]],
+          ".": [[(.4, 0), (.4, .08)]], "S": [[(1, .82), (.78, 1), (.22, 1), (0, .82), (0, .66), (.2, .54), (.8, .46), (1, .34), (1, .18), (.78, 0), (.22, 0), (0, .18)]],
           "T": [[(0, 1), (1, 1)], [(.5, 1), (.5, 0)]], "2": [[(0, .8), (.22, 1), (.78, 1), (1, .8), (1, .6), (0, 0), (1, 0)]],
           "0": [[(.25, 0), (0, .25), (0, .75), (.25, 1), (.75, 1), (1, .75), (1, .25), (.75, 0), (.25, 0)]]}
 
@@ -38,8 +42,15 @@ def between(table, x):
     return table[-1][1]
 
 
-def engine(uid, text):
-    """A copy of the exported engine with more air at the top. Returns the part file and (hp, Nm, rpm of each)."""
+BLACK = SimpleNamespace(code=CODE, title="Black Edition", redline=REDLINE, value=7400, gain=GAIN, boost=None)
+
+
+def engine(uid, text, key="black", spec=BLACK):
+    """A copy of the exported engine with other torque and another limit. Returns the part file and (hp, Nm, rpm of each).
+
+    spec.boost: bar over the engine speed at full throttle. The torque table then holds the boosted figures, and its last
+    column the pressure they need; the engine's own code takes off what the turbocharger does not deliver.
+    """
     old = re.search(r'"(Camso_Engine_(\w+))"\s*:\s*\{', text)
     code = old[2]
     start = old.start()
@@ -50,13 +61,13 @@ def engine(uid, text):
     rows = [tuple(map(float, m)) for m in row.findall(part[head:tail])]
     drag = [tuple(map(float, m)) for m in re.findall(r"\[(\d+), ([\d.]+)\],", part[tail:part.index('"hasRevLimiter"')])]
     last = int(max(r[1] for r in rows))
-    more = range(last + 100, REDLINE + 101, 100)
+    more = range(last + 100, spec.redline + 101, 100)
     slope = (drag[-1][1] - drag[-6][1]) / 5
     drag += [(r, drag[-1][1] + slope * (r - last) / 100) for r in more]
     full = {r[1]: r[2] for r in rows if r[0] == 100}
     down = (full[last] - full[last - 400]) / 4
     full |= {r: full[last] + down * (r - last) / 100 for r in more}
-    new = {r: (t - between(drag, r)) * between(GAIN, r) + between(drag, r) if t > between(drag, r) else t for r, t in full.items()}
+    new = {r: (t - between(drag, r)) * between(spec.gain, r) + between(drag, r) if t > between(drag, r) else t for r, t in full.items()}
     out, by = [], {}
     for r in rows:
         by.setdefault(r[0], []).append(r)
@@ -67,24 +78,33 @@ def engine(uid, text):
         (_, t0, f0, _), (_, t1, f1, p1) = seen[-5], seen[-1]
         for k, r in enumerate(more, 1):
             out.append((throttle, r, share(t1 + k * (t1 - t0) / 4, r), max(0, f1 + k * (f1 - f0) / 4) * new[r] / full[r], p1))
+    if spec.boost:
+        extra = lambda throttle, r: between(spec.boost, r) * min(1, max(0, (throttle - 15) / 70))
+        thick = lambda t, b: t * (1 + BLOWN * b) if t > 0 else t
+        out = [(a, r, thick(t, extra(a, r)), f * (1 + extra(a, r)), 1 + extra(a, r)) for a, r, t, f, _ in out]
+        new = {r: thick(t, extra(100, r)) for r, t in new.items()}
     table = "\n".join(f"\t\t\t[{a:g}, {b:g}, {c:.2f}, {d:.2f}, {e:.2f}]," for a, b, c, d, e in out)
     friction = "\n".join(f"\t\t\t[{r:g}, {t:.2f}]," for r, t in drag)
     lines = part[tail:part.index('"hasRevLimiter"')]
     lines = re.sub(r"(?:^\s*\[\d+, [\d.]+\],\s*?\n)+", friction + "\n", lines, count=1, flags=re.M)
     part = (part[:head] + '"torque":[\n\t\t\t\t["throttle", "rpm", "torque","FuelUsed", "Pressure"],\n' + table + "\n\t\t\t],\n\t\t\t"
             + lines + part[part.index('"hasRevLimiter"'):])
-    part = part.replace(f'"{old[1]}"', f'"Camso_Engine_black_{uid}"', 1)
-    part, a = re.subn(r'"name":"[^"]*"', f'"name":"G-I6 {CODE}"', part, count=1)
-    part, b = re.subn(r'"value": 6000', '"value": 7400', part, count=1)
-    part, c = re.subn(rf'(\["Camso_EngineManagement_{code}", )"Camso_EngineManagement_{code}"', rf'\1"Camso_EngineManagement_black_{uid}"', part, count=1)
+    part = part.replace(f'"{old[1]}"', f'"Camso_Engine_{key}_{uid}"', 1)
+    part, a = re.subn(r'"name":"[^"]*"', f'"name":"G-I6 {spec.code}"', part, count=1)
+    part, b = re.subn(r'"value": 6000', f'"value": {spec.value}', part, count=1)
+    part, c = re.subn(rf'(\["Camso_EngineManagement_{code}", )"Camso_EngineManagement_{code}"', rf'\1"Camso_EngineManagement_{key}_{uid}"', part, count=1)
+    if spec.boost:
+        part, d = re.subn(rf'(\["Camso_Turbo_{code}", )""', rf'\1"scharf_turbo_{key}_{uid}"', part, count=1)
+        if d != 1:
+            raise SystemExit("patch failed: slot for the turbocharger")
     if (a, b, c) != (1, 1, 1) or len(out) != len(rows) + len(by) * len(more):
-        raise SystemExit(f"patch failed: Black Edition engine {(a, b, c, len(out), len(rows))}")
-    chip = {f"Camso_EngineManagement_black_{uid}": {
-        "information": {"authors": "SeZ09", "name": "Black Edition Engine Management", "value": 700},
+        raise SystemExit(f"patch failed: engine {key} {(a, b, c, len(out), len(rows))}")
+    chip = {f"Camso_EngineManagement_{key}_{uid}": {
+        "information": {"authors": "SeZ09", "name": f"{spec.title} Engine Management", "value": 700},
         "slotType": f"Camso_EngineManagement_{code}",
         "slots": [["type", "default", "description"], ["Camso_SpeedLimiter", "Camso_SpeedLimiter_off", "Speed Limiter", {"coreSlot": True}]],
-        "mainEngine": {"hasRevLimiter": True, "revLimiterRPMDrop": 100, "revLimiterRPM": REDLINE}}}
-    net = {r: t - between(drag, r) for r, t in new.items() if r <= REDLINE}
+        "mainEngine": {"hasRevLimiter": True, "revLimiterRPMDrop": 100, "revLimiterRPM": spec.redline}}}
+    net = {r: t - between(drag, r) for r, t in new.items() if r <= spec.redline}
     power = max((t * r * math.pi / 30 / HP, r) for r, t in net.items())
     return "{\n\t" + part + ",\n" + json.dumps(chip, indent=1).strip()[1:-1] + "\n}\n", power, max((t, r) for r, t in net.items())
 
@@ -241,7 +261,7 @@ def wheels(uid, body, texts, glow, looks):
 
 
 def packages(uid, look, looks, place, skins, tip, glow):
-    """The two trim packages: chrome, or black with smoked lamps, badge and twin pipes."""
+    """The trim packages: chrome, or black with smoked lamps and twin pipes, with the Black Edition's badge or without."""
     glass, dial = smoked(uid, glow), f"scharf_cluster_dial_{uid}"
     letters, end = badge(looks.chrome, skins["boot"])
     if end > 61:
@@ -266,8 +286,9 @@ def packages(uid, look, looks, place, skins, tip, glow):
     rows["standard"].append(f'\t\t\t["{uid}_look_exhaust", ["{GROUP}"], [], {place}],')
     rows["black"] += [f'\t\t\t["{uid}_black_badge", ["scharf_boot"], [], {place}],',
                       f'\t\t\t["{uid}_black_exhaust", ["{GROUP}"], [], {place}],']
+    rows["shadow"] = [r for r in rows["black"] if "_black_badge" not in r]
     text = ",\n".join(
         f'\t"scharf_look_{kind}_{uid}": {{\n\t\t"information": {{"authors":"SeZ09", "name":"{name}", "value":{value}}},\n\t\t"slotType": "scharf_look",\n'
         f'\t\t"flexbodies": [\n\t\t\t["mesh", "[group]:", "nonFlexMaterials"],\n' + "\n".join(rows[kind]) + "\n\t\t]\n\t}"
-        for kind, name, value in (("standard", "Standard Trim, Chrome", 300), ("black", "Black Edition Trim", 900)))
+        for kind, name, value in (("standard", "Standard Trim, Chrome", 300), ("black", "Black Edition Trim", 900), ("shadow", "Black Trim without Badge", 860)))
     return "{\n" + text + "\n}\n", mesh

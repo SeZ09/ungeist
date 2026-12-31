@@ -1,9 +1,13 @@
 """Every drawn surface: grained plastic, leather, velour, seat cloth, carpet, belts, headliner, insulation, radiator,
 headlamp glass and a cracked windscreen. Needs numpy and Pillow. All of them repeat without a seam.
 """
+import hashlib
 import math
+import os
 import random
+import zipfile
 from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
@@ -109,6 +113,42 @@ def pepita():
     return grey(tone), relief(h + 0.25 * fibre, 2.0)
 
 
+def timber(seed, swirl, rings, knots):
+    """Veneer: growth rings cut lengthwise, bent by a slow noise, with pores along the grain and dark eyes. Repeats."""
+    n = 2048
+    y, x = (np.mgrid[0:n, 0:n] / n).astype(np.float32)
+    bend = swirl * (noise(n, seed, 120, 260) - 0.5) + swirl * 0.35 * (noise(n, seed + 1, 40, 90) - 0.5)
+    eyes = np.zeros((n, n), np.float32)
+    rng = random.Random(seed)
+    for _ in range(knots):
+        cx, cy, r = rng.random(), rng.random(), rng.uniform(0.004, 0.014)
+        w = int(9 * r * n)
+        iy, ix = np.ogrid[int(cy * n) - w:int(cy * n) + w, int(cx * n) - w:int(cx * n) + w]
+        d = np.sqrt((ix / n - cx) ** 2 + 1.5 * (iy / n - cy) ** 2) / r
+        spot = np.ix_(iy.ravel() % n, ix.ravel() % n)
+        bend[spot] += 2.2 * r * np.exp(-d * d / 14) * (1 if rng.random() > 0.5 else -1)
+        eyes[spot] = np.maximum(eyes[spot], np.exp(-d ** 1.5))
+    ring = ((y + bend) * rings) % 1
+    line = (ring ** 1.6 * np.clip((1 - ring) / 0.22, 0, 1) + 0.6 * (((y + bend) * rings * 2.62 + 0.3) % 1 - 0.5)) * (0.35 + 0.9 * noise(n, seed + 6, 50, 160))
+    pores = np.clip((noise(n, seed + 2, 0.7, 14) - 0.60) * 5, 0, 1)
+    fibre = noise(n, seed + 3, 0.9, 40)
+    cloud = noise(n, seed + 4, 90, 150)
+    t = np.clip(0.46 * line + 0.34 * fibre + 0.42 * cloud + 0.26 * pores + 0.62 * eyes - 0.02, 0, 1)[..., None]
+    pale, middle, dark = (np.array(c, np.float32) for c in ((0.62, 0.36, 0.17), (0.36, 0.17, 0.070), (0.10, 0.040, 0.018)))
+    rgb = np.where(t < 0.5, pale + (middle - pale) * t * 2, middle + (dark - middle) * (t - 0.5) * 2)
+    return Image.fromarray((np.clip(rgb, 0, 1) ** (1 / 1.5) * 255).astype(np.uint8)), relief(0.5 * noise(n, seed + 5, 60), 0.35)
+
+
+def walnut():
+    """Straight-grained, dark. 22 cm."""
+    return timber(141, 0.10, 44, 3)
+
+
+def burr():
+    """Swirling figure with eyes. 16 cm."""
+    return timber(151, 0.30, 34, 420)
+
+
 def carpet():
     """Loop pile. 12 cm."""
     n = 1024
@@ -186,7 +226,7 @@ def cracks():
     return im.filter(ImageFilter.GaussianBlur(0.8)).resize((n, n), Image.LANCZOS)
 
 
-DRAWN = {f.__name__: f for f in (grain, leather, nappa, velour, pepita, carpet, belt, headliner, quilt, fins, flutes)}
+DRAWN = {f.__name__: f for f in (walnut, burr, grain, leather, nappa, velour, pepita, carpet, belt, headliner, quilt, fins, flutes)}
 
 
 def made(name):
@@ -207,7 +247,24 @@ def made(name):
 
 
 def files():
-    """{file name: data}"""
+    """{file name: data}. TEXTURES names a folder that keeps finished ones between two builds."""
+    if os.environ.get("TEXTURES"):
+        here = Path(__file__).parent
+        mark = hashlib.sha1(b"".join((here / f"{n}.py").read_bytes() for n in ("textures", "dirt", "plate"))).hexdigest()
+        kept = Path(os.environ["TEXTURES"]) / f"{mark}.zip"
+        if kept.exists():
+            with zipfile.ZipFile(kept) as z:
+                return {n: z.read(n) for n in z.namelist()}
+        out = drawn()
+        kept.parent.mkdir(exist_ok=True)
+        with zipfile.ZipFile(kept, "w") as z:
+            for n, data in out.items():
+                z.writestr(n, data)
+        return out
+    return drawn()
+
+
+def drawn():
     with ProcessPoolExecutor() as pool:
         return {k: v for part in pool.map(made, ["dirt", "rust", *DRAWN, "cracks"]) for k, v in part.items()}
 
