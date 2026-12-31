@@ -103,22 +103,24 @@ def layer(mat, tris, lift=LIFT):
 def parts(kit):
     """[(slot, key, title, value, [(mesh, group)], jbeam text)], meshes"""
     table, meshes = [], {}
+    sheets = {g: kit.sheets.sheets[g] for g in GROUPS} | {g: [t for t in tris if max(p[2] for p, _, _ in t[1]) - min(p[2] for p, _, _ in t[1]) < 14] for g, tris in kit.strips.items()}
+    short = lambda g: g.replace("scharf_", "").replace(f"{kit.uid}_EFixtureType::EFT_", "").lower()
     for key, title, tint, thick in (("road", "Winter Road Grime", (0.34, 0.325, 0.30), 0.80), ("gravel", "Gravel Dust and Mud", (0.375, 0.300, 0.215), 0.86)):
         mat = kit.looks.film(f"dirt_{key}", "scharf_dirt_o.dds", tint, thick)
         rows = []
-        for g in GROUPS:
-            tris = layer(mat, kit.sheets.sheets[g])
+        for g in sheets:
+            tris = layer(mat, sheets[g])
             if not tris:
                 raise SystemExit(f"patch failed: dirt {g}")
-            name = f"dirt_{key}_{g.replace('scharf_', '').lower()}"
+            name = f"dirt_{key}_{short(g)}"
             meshes[f"{kit.uid}_{name}"] = tris
             rows.append((name, g))
         table.append(("scharf_dirt", key, title, 0, rows, ""))
     film, brown = kit.looks.film("dirt_aged", "scharf_dirt_o.dds", (0.30, 0.285, 0.255), 0.42), kit.looks.film("rust", "scharf_rust_o.dds", (1, 1, 1), 1.0, "scharf_rust_d.dds")
     rows = []
-    for g in GROUPS:
-        name = f"dirt_aged_{g.replace('scharf_', '').lower()}"
-        meshes[f"{kit.uid}_{name}"] = layer(film, kit.sheets.sheets[g]) + ([] if "bumper" in g else layer(brown, kit.sheets.sheets[g], 0.20))
+    for g in sheets:
+        name = f"dirt_aged_{short(g)}"
+        meshes[f"{kit.uid}_{name}"] = layer(film, sheets[g]) + ([] if "bumper" in g.lower() else layer(brown, sheets[g], 0.20))
         rows.append((name, g))
     table.append(("scharf_dirt", "aged", "Fourteen Winters: Dull Paint, Grime, Rust", 0, rows, ""))
     return table, meshes

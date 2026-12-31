@@ -499,7 +499,8 @@ def build(uid, dae, main, glow):
     grille = re.search(rf'^\s*(\["{uid}_efixturetype__eft_grill4\w*", .*\]),?\s*$\n', main, re.M)
     main = main.replace(grille[0], "", 1)
     fronts = old_front, front.build(glow, looks, paint, lamp_glass)
-    kit = SimpleNamespace(uid=uid, glow=glow, looks=looks, world=world, Frame=Frame, props=accessories.prop_rows, sheets=livery.Sheets(outside | {"rear": screens["rear"]} | {f"scharf_trim_{n}": t for n, t in ends_of.items()}),
+    kit = SimpleNamespace(uid=uid, glow=glow, looks=looks, world=world, Frame=Frame, props=accessories.prop_rows, strips={f"scharf_trim_{n}": trim[n] for n in ("bumper_strip", "bumper_strip_l", "bumper_strip_r")} | {f"{uid}_EFixtureType::EFT_BUMPER_BAR{i}": t for i, t in rubber_line.items()},
+                          sheets=livery.Sheets(outside | {"rear": screens["rear"]} | {f"scharf_trim_{n}": t for n, t in ends_of.items()}),
                           pedals=tris, chairs=chairs, buckle=buckle, pads=controls.PADS, hung=controls.HUNG, organ=controls.ORGAN, paint=paint)
 
     def at_work(extra, structure):
