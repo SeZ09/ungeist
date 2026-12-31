@@ -25,7 +25,7 @@ LAMP_TOP, PLATE_HALF = 59.5, 36.5               # the boot lid goes around the t
 
 # Angle when open, and seconds to get there.
 RECESS = ((-34.5, 41.5), (34.5, 58.0))               # number plate, inside its surround (x, z)
-OPEN = {**{f"door_{d}": (62 if d[0] == "f" else 66, 0.9) for d in DOORS}, "bonnet": (52, 1.4), "boot": (70, 1.2)}
+OPEN = {**{f"door_{d}": (62 if d[0] == "f" else 66, 0.9) for d in DOORS}, "bonnet": (52, 1.4), "boot": (70, 1.2), "tailgate": (76, 1.5)}
 
 
 # ---------------------------------------------------------------- geometry

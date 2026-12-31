@@ -11,7 +11,7 @@ Things discussed in the original planning conversation that are not (or only par
 
 ## Design review notes
 
-- **Front grille: the owner keeps the current square-mesh grille** (it fits the period, next to the Senator, 740, W201 and W124). The arrowhead idea below exists as a trial part in the BeamNG version of the 200B (ninth version); the owner decides after seeing it in game.
+- **Front grille:** the Automation car keeps the owner's square-mesh grille. In the BeamNG version (twelfth) the pointed grille with horizontal blades and round reflectors is the standard front, after the owner allowed changes to the main car; the square-mesh front is a part. The owner has not seen it in game yet.
 - *Earlier review:* **Front grille is the weakest part of the design.** The dark mesh grille reads generic, and the chrome egg-crate grille on some drafts reads American (Cadillac/Lincoln). Leading idea: a **pointed "arrowhead" lower edge** (tied to Pfeil = arrow, Scharf = sharp, blade successors) plus **one chrome surround** around grille and headlights (like E32/E34). The green V12 B concept already had a pointed centre, and the owner liked the idea. Thinner vertical bars read more German.
 - **Chrome window surrounds** on luxury trims (Mercedes-style), black on Werk and S.
 - **Rear wheel offset:** fixed; the wheels sit nearly flush with the arches.
@@ -46,9 +46,11 @@ These were built before the lore existed; badges and figures are wrong by design
 
 ## Ideas not yet discussed
 
-- **Cars made only for the BeamNG version of the 200B** (version 11): rally, police, driving school, winter, sunroof, sport, an aged car and a handling test. They are trials, not lore: the lineup has no 1982 rally programme and no 200B Polizei (the first Polizei car is the 235B of 1990). The 200B Taxi is in `docs/models.md`.
+- **BeamNG cars that became lore** (owner's decision, 2026-12-31): Taxi, Polizei, Fahrschule and the rally car (`docs/models.md`, `docs/motorsport.md`).
+- **Tuner cars on the B made for BeamNG** (version 12): Sperber B2 2.8, Wolfrath Sturm, Rauhfeld 3.4. Their entries in `docs/tuners.md`, the years of the Sturm (1983) and the Rauhfeld (1984), and the rally results are proposals written into the docs; the owner can change them.
+- **Cars that are only trials:** winter, sunroof, sport, travel, handling test, the flat pointed front and the aged car. The 230B, 270B, 230TB and 270TB in BeamNG are stand-ins until the Automation builds; the touring's shape is a proposal.
 - **Handling test:** if the owner likes "200B Handling Test" better than the standard car, its anti-roll bars, dampers and steering ratio are the values to rebuild in Automation.
-- **Press photos and brochure** (`media/press/`): the brochure's wording ("Scharf gedacht.") is a proposal.
+- **Press photos, brochure, rally poster and magazine test** (`media/press/`): rendered from the BeamNG version. The wording and the magazine *Kurve* are proposals.
 
 - Rennsport visual identity: colours (Adlerblau is the motorsport colour), badges, wheels.
 - Rauhfeld and Wolfrath cars in detail (Rauhfeld engine codes like `RF65-520`; Wolfrath word names like Nachtwolf, Sturm).

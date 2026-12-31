@@ -84,6 +84,7 @@ From 1986 every engine runs with a catalytic converter on unleaded fuel; carried
 | Code | Engine | Used in | Status |
 |---|---|---|---|
 | **G20R6-12N67-A** | 2.0 I6, 124.4 hp @ 6,200, 160.8 Nm @ 4,100 | 200B | **Built** |
+| G23R6-14N66-A | 2.3 I6, ~142 hp | 230B | Target (estimate in the BeamNG version) |
 | G20R6-14N70-A | 2.0 I6, ~143 hp, 7,000 rpm | 200B Black Edition | Target (estimate in the BeamNG version) |
 | G18R4-10N60-A | 1.8 I4, ~105 hp | 180A | Target |
 | G20R4-11N60-A | 2.0 I4, ~115 hp | 200A | Target |

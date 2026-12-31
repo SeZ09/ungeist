@@ -1,0 +1,34 @@
+# From the Automation export to the BeamNG car
+
+![200B](menu_base.png) ![270TB](menu_270tb.png)
+
+`patch_200b.py` takes the 200B as Automation exports it, unpacked, and writes a finished BeamNG mod with its own name (`ungeist_200b`), 21 cars and their parts.
+
+```bash
+python3 patch_200b.py path/to/unpacked/export ungeist_scharf_200b_beamng.zip
+```
+
+Python 3 with numpy and Pillow. Two variables help while trying things: `TEXTURES=folder` keeps the drawn textures between runs, `SQUEEZE=1` packs faster and larger.
+
+## Where to change what
+
+| Subject | Files |
+|---|---|
+| The list of cars, their parts, colours, prices and years | `patch_200b.py` |
+| Engines, badges, wheels, body kits of the other cars | `editions.py`, `black.py` |
+| Sheet metal: panels that open, folding, breaking off | `panels.py`, `hinges.py`, `skins.py`, `crumple.py`, `scharfPanels.lua` |
+| Touring body | `touring.py` |
+| Front end, mirrors, handles, strips, screens | `front.py`, `mirrors.py`, `exterior.py`, `strips.py`, `finish.py` |
+| Cockpit | `dash.py`, `cluster.py`, `wheel.py`, `controls.py`, `selector.py`, `scharfCabin.lua` |
+| Seats, doors, headliner, boot | `seats.py`, `trim.py`, `doors.py`, `trunk.py`, `cabin.py` |
+| Lamps and lighting | `lighting.py`, `lamps.py` |
+| Belts, airbag, cassette | `safety.py`, `scharfSafety.lua` |
+| Taxi, police, driving school, rally | `duty.py`, `rally.py`, `livery.py`, `scharfDuty.lua` |
+| Accessories, sunroof, dirt | `accessories.py`, `sunroof.py`, `dirt.py` |
+| Engine bay, underside | `bay.py`, `underside.py` |
+| Textures and surfaces | `textures.py`, `surfaces.py`, `plate.py` |
+| Second exhaust sound | `sound.py` |
+
+`menu_*.png` are the pictures in the car selector.
+
+The meshes contain work derived from the Camshaft Software export; the mod carries the licence CC BY-NC-SA 4.0.

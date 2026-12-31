@@ -129,7 +129,49 @@ def restraints(body, looks):
     if not 900 < len(old) < 1500:
         raise SystemExit(f"patch failed: head restraints {len(old)}")
     body.gone.update(old)
-    return [t for row in RESTRAINTS.values() for c in row for t in cushion(looks, *c)]
+    return ([t for c in RESTRAINTS[row] for t in cushion(looks, *c)] for row in ("front", "rear"))
+
+
+def net(looks, x, low, front, wide, high):
+    """An open head restraint: a padded frame with a net in it, on the same two posts."""
+    lean, r = 0.20, 2.1
+    at = lambda u, v, w=0.0: (x + u, front - 4.6 + 3.0 * (abs(u) / (wide / 2)) ** 2 * 0.6 - w - lean * v, low + v)
+    line = rounded(-wide / 2 + r, r, wide / 2 - r, high - r, 5.2, 8)
+    out = tube(looks.suede, [at(u, v) for u, v in line], r)
+    out += tube(looks.nappa, [at(u * 1.0, v, -r) for u, v in line], 0.22)
+    a, b, c, d = -wide / 2 + r, r, wide / 2 - r, high - r
+    step = 2.3
+    for sign in (1, -1):                                    # both diagonals of the net
+        k = a - (d - b)
+        while k < c + (d - b):
+            # u = k + sign * (v - b) or mirrored, cut off at the frame
+            ends = []
+            for v in (b, d):
+                ends.append((k + (v - b) if sign > 0 else k + (d - b) - (v - b), v))
+            (u0, v0), (u1, v1) = ends
+            lo, hi = 0.0, 1.0
+            for side, away in ((a, 1), (c, -1)):
+                f0, f1 = (u0 - side) * away, (u1 - side) * away
+                if f0 < 0 and f1 < 0:
+                    lo, hi = 1.0, 0.0
+                elif f0 < 0:
+                    lo = max(lo, f0 / (f0 - f1))
+                elif f1 < 0:
+                    hi = min(hi, f0 / (f0 - f1))
+            if hi - lo > 0.12:
+                p = [at(u0 + (u1 - u0) * t, v0 + (v1 - v0) * t, 0.12 * sign) for t in (lo + (hi - lo) * i / 4 for i in range(5))]
+                out += solid.hose(looks.vinyl, p, 0.13, 5, 1)
+            k += step
+    for s in (-1, 1):
+        q = at(s * POSTS, 0)
+        turn = lambda r, z, y=0.0: [(q[0] + r * math.cos(t), q[1] + y + r * math.sin(t), z) for t in (2 * math.pi * k / 16 for k in range(16))]
+        out += loft(looks.chrome, [turn(0.55, low - 5.5, 1.1), turn(0.55, low + 1.2, -0.2)])
+        out += loft(looks.vinyl, [turn(1.15, low - 3.4, 0.7), turn(1.15, low - 1.55, 0.3), turn(0.95, low - 1.3, 0.25), turn(0.55, low - 1.3, 0.25)])
+    return out
+
+
+def nets(looks):
+    return [t for x, low, front, wide, high in RESTRAINTS["front"] for t in net(looks, x, low + 0.4, front, wide, high)]
 
 
 def backs(body, looks):

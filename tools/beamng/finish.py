@@ -25,7 +25,7 @@ GLASS_TRAVEL = {"f": 17.0, "r": 6.0}
 GLASS_LEAN = {"f": 0.0, "r": 0.12}                          # moves it forward on the way down, clear of the door's rear edge
 
 # Gas struts: (body end, panel end when closed), x for one side.
-STRUTS = {"bonnet": ((50, 106, 52), (50, 140, 70)), "boot": ((62, -219, 47), (62, -205, 75.5))}
+STRUTS = {"bonnet": ((50, 106, 52), (50, 140, 70)), "boot": ((62, -219, 47), (62, -205, 75.5)), "tailgate": ((56.5, -221.5, 81), (49.0, -213.5, 102))}
 
 DOME = {"front": (1.0, 20.0, 115.5), "rear": (4.8, -84.0, 117.0)}
 FAN = (-0.9, 171.6, 34.5)                                   # ahead of the engine, on the water pump

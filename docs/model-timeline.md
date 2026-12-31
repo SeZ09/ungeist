@@ -29,6 +29,8 @@ Forced induction: **K** = Kompressor (supercharged), **T** = turbo. **S-prefixed
 | 250A | A sedan | G · 2.5 I6 |
 | **200B** | B sedan | G · 2.0 I6 |
 | 200B Taxi | B sedan, taxi | G · 2.0 I6 |
+| 200B Polizei | B sedan, police | G · 2.0 I6 |
+| 200B Fahrschule | B sedan, driving school | G · 2.0 I6 |
 | 230B | B sedan | G · 2.3 I6 |
 | 250B | B sedan | G · 2.5 I6 |
 | 270B | B sedan | G · 2.7 I6 |
@@ -40,12 +42,15 @@ Forced induction: **K** = Kompressor (supercharged), **T** = turbo. **S-prefixed
 | Code | Car | Engine |
 |---|---|---|
 | Sperber B1 2.7 | A sedan | G · 2.7 I6, Sperber |
+| 200B Rallye | B sedan, works rally car | G · 2.0 I6 |
+| Wolfrath Sturm | B sedan | G · 2.0 I6 T, Wolfrath |
 
 ## 1984
 
 | Code | Car | Engine |
 |---|---|---|
 | Sperber B2 2.8 | B sedan | G · 2.8 I6, Sperber |
+| Rauhfeld 3.4 | B sedan | G · 3.4 I6, Rauhfeld |
 | 160A | A sedan, tax special | G · 1.6 I4 |
 
 ## 1985

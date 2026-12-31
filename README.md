@@ -1,89 +1,131 @@
-# Ungeist Scharf
+<div align="center">
+
+# UNGEIST SCHARF
 
 **The car that ruins bigger cars' day.**
 
 ![Scharf 200B at sunset](media/200B-1982-sunset-smoke.png)
 
-Ungeist is a fictional Hetvesian premium car maker. The **Scharf** ("sharp") is its 1982–1998 model line: a single name covering every segment, from the compact sedan to the V12 flagship and the GT. Every car is designed and engineered in **Automation** and driven in **BeamNG.drive**, down to the moving pedals, period halogen lights and engine codes that describe each engine.
-
 *Safe like a Mercedes. Fun like a BMW.*
+
+[The range](#the-range) · [200B](#1982-scharf-200b) · [The family](#the-family) · [The story](#the-story) · [Read more](#read-more)
+
+</div>
 
 ---
 
-## At a glance
+In 1952, in heavy rain, a tiny open car from a rented workshop beat everything else up a mountain. The newspaper called it *"Ein Ungeist am Berg"*, a demon on the mountain. The two people who built it took the insult as their company name.
+
+Thirty years later **Ungeist** puts one name on everything it makes. **Scharf**: sharp. From 1982 to 1998 it covers the compact sedan, the executive car, the V12 flagship and the GT.
+
+Brand, cars and engines are fictional. They are engineered in **Automation** and driven in **BeamNG.drive**.
+
+## Scharf gedacht.
+
+![Scharf 200B, sales brochure of 1982](media/press/200B-1982-brochure.jpg)
+
+## The range
+
+| | Segment | Bodies | Engines | The one to know |
+|:---:|---|---|---|---|
+| **A** | Compact executive | Sedan, coupé, cabrio, touring | I4, I5 turbo, I6 | **S255A Evo II**: 502 built so that it could go racing |
+| **B** | Executive | Sedan, touring | I6, V8 | **S500B**: a quiet sedan with a 5.0 V8 |
+| **F** | Flagship | Sedan, long wheelbase | I6, V8, V12 | **S70F**: 7.0 V12, assembled by hand |
+| **K** | GT | Coupé, roadster | I6, V8, V10, V12 | **S550CK**: a V10 and 25 number plates |
+
+The badge says what is under it:
+
+| **200B** | **S350B** | **S30B** |
+|:---:|:---:|:---:|
+| 2.0 litres, B | S: the fast one, from the line | Two digits: built by hand at Ungeist Rennsport |
+
+[Every model](docs/models.md) · [How the names work](docs/naming.md) · [The engines](docs/engines.md)
+
+## 1982 Scharf 200B
+
+The first car, and the base for all the others.
+
+![Scharf 200B, press photo](media/press/200B-1982-press-print.jpg)
+
+| Engine | Power | Torque | 0–100 km/h | Top speed | Weight |
+|:---:|:---:|:---:|:---:|:---:|:---:|
+| 2.0 inline-six | 124 hp at 6,200 rpm | 161 Nm at 4,100 rpm | 9.9 s | 211 km/h | 1,260 kg |
 
 | | |
-|---|---|
-| **Brand** | Ungeist, founded 1949 in Kesselbach, Hetvesia |
-| **Founders** | Konrad Haller (engines) and Fritz Brandt (chassis and racing) |
-| **Model line** | Scharf, 1982–1998, facelift in 1990 |
-| **Chassis** | A (compact executive), B (executive), F (flagship), K (GT) |
-| **Engines** | Inline-4, inline-5 turbo, inline-6, V8, V10, F1-derived V12 |
-| **Motorsport** | F1 engine supplier, Group A touring cars, American road racing, GT racing |
-| **Tuners** | Sperber (official partner), Rauhfeld and Wolfrath (independent) |
-| **Successors** | Messer, Dolch, Säbel, Schwert, Degen |
-
-## The lineup
-
-| Chassis | Segment | Inspired by | Bodies | Engines |
-|---|---|---|---|---|
-| **A** | Compact executive | W201, E30 → W202, E36 | Sedan, coupé, cabrio, touring | I4, I5 turbo, I6 |
-| **B** | Executive | W124, E28/E34 | Sedan, touring | I6, V8 |
-| **F** | Flagship | W126, E32 → W140 | Sedan, long wheelbase | I6, V8, V12 |
-| **K** | GT | R107/C107, C126 → R129, C140 | Coupé, roadster | V8, V10, V12 |
-
-Highlights: the **S230A** touring-car homologation sedan and its Evo versions, the **S230CA Turbo** five-cylinder that got itself banned in America, the **600F** and **S600F** V12 flagships, and the **S550CK** V10 GT homologation special.
-
-## Documentation
-
-| Document | Contents |
-|---|---|
-| [Brand and history](docs/brand.md) | Founders, the origin of the name, 1949–1981, identity |
-| [Heritage cars](docs/heritage-cars.md) | Every Ungeist before the Scharf, 1951–1981 |
-| [Naming system](docs/naming.md) | How to read model codes and engine codes |
-| [Chassis](docs/chassis.md) | The four Scharf chassis, inspiration and body rules |
-| [Engines](docs/engines.md) | Engine families, bore and stroke, engine codes |
-| [Lineup](docs/lineup.md) | The Scharf lineup by chassis, special editions and build counts |
-| [Every model](docs/models.md) | The complete list of every Scharf variant, 1982–1998 |
-| [Model timeline](docs/model-timeline.md) | Every model in order of introduction, with its engine |
-| [Technology](docs/technology.md) | Drivetrain, transmissions, driver aids, suspension, materials, interior |
-| [Motorsport](docs/motorsport.md) | F1, touring cars, American racing, GT racing |
-| [Tuners](docs/tuners.md) | Sperber, Rauhfeld, Wolfrath |
-| [Timeline](docs/timeline.md) | 1949–1998, year by year |
-| [The future](docs/future.md) | The blade-named successors and the Messer |
-| [Build log: 200B](builds/200B.md) | The first car being built |
-| [Build log: 270B](builds/270B.md) | The top six of the 1982 launch range |
-| [Roadmap](ROADMAP.md) | What is done, in progress and planned |
-
-## Current build: 1982 Scharf 200B
-
-The pre-facelift E-segment sedan with the 2.0 litre G-family six is the base for the whole project.
-
-![Scharf 200B, front](media/200B-1982-beamng-front.png)
-
-![Scharf 200B, rear at sunset](media/200B-1982-beamng-rear-sunset.png)
-
-![Scharf 200B sliding](media/200B-1982-beamng-drift.png)
-
-![Scharf 200B cockpit](media/200B-1982-beamng-cockpit.png)
-
-**G20R6-12N67-A**: 2.0 L inline-6, 124 hp at 6,200 rpm, 161 Nm at 4,100 rpm, 6,700 rpm redline.
-
-### Press kit, 1982
-
-![Scharf 200B, sales brochure](media/press/200B-1982-brochure.jpg)
-
-![Scharf 200B, press print](media/press/200B-1982-press-print.jpg)
+|:---:|:---:|
+| ![Front](media/press/200B-1982-press-front.jpg) | ![Rear](media/press/200B-1982-press-rear.jpg) |
+| ![Cockpit](media/press/200B-1982-press-cockpit.jpg) | ![Instruments](media/press/200B-1982-press-instruments.jpg) |
+| ![Interior with open doors](media/press/200B-1982-press-doors-open.jpg) | ![Engine bay](media/press/200B-1982-press-engine-bay.jpg) |
 
 ![Scharf 200B, side](media/press/200B-1982-press-side.jpg)
 
+### On the road
+
+| | |
+|:---:|:---:|
+| ![Front, in BeamNG](media/200B-1982-beamng-front.png) | ![Rear at sunset, in BeamNG](media/200B-1982-beamng-rear-sunset.png) |
+| ![Sliding, in BeamNG](media/200B-1982-beamng-drift.png) | ![Cockpit, in BeamNG](media/200B-1982-beamng-cockpit.png) |
+
+## The family
+
+![The family: 200B Rallye, 270TB, 270B, 200B, Sperber B2 2.8, Wolfrath Sturm, Rauhfeld 3.4](media/press/B-1982-press-family.jpg)
+
+### From the factory
+
+| | |
+|:---:|:---:|
+| ![270B](media/press/270B-1982-press.jpg) | ![200B Black Edition](media/press/200B-1982-press-black-edition.jpg) |
+| **270B** · 2.7 six, 165 hp, walnut and velour | **200B Black Edition** · 143 hp, 7,000 rpm, manual only |
+| ![270TB](media/press/270TB-1985-press.jpg) | ![270TB, tailgate open](media/press/270TB-1985-press-tailgate.jpg) |
+| **270TB** · 1985, everything the 270B does, with the dog on board | **One hand opens it** · gas struts, roof rails, a cover over the luggage |
+| ![200B Taxi](media/press/200B-1982-press-taxi.jpg) | ![200B Polizei](media/press/200B-1982-press-polizei.jpg) |
+| **200B Taxi** · Elfenbein, black leather, one million kilometres to go | **200B Polizei** · the last thing you see in the mirror |
+
+### After hours
+
+| | |
+|:---:|:---:|
+| ![200B Rallye](media/press/200B-1983-press-rallye.jpg) | ![Sperber B2 2.8](media/press/Sperber-B2-1984-press.jpg) |
+| **200B Rallye** · first in class, seventh overall | **Sperber B2 2.8** · 200 hp, for people with a parking space of their own |
+| ![Wolfrath Sturm](media/press/Wolfrath-Sturm-1983-press.jpg) | ![Rauhfeld 3.4](media/press/Rauhfeld-34-1984-press.jpg) |
+| **Wolfrath Sturm** · turbo, wing, burr walnut | **Rauhfeld 3.4** · 235 hp and no badge |
+
+![Comparison test of the tuner cars, Kurve 9/1984](media/press/tuners-1984-magazine-test.jpg)
+
+<div align="center"><img src="media/press/200B-1983-rally-poster.jpg" alt="200B Rallye poster" width="520"></div>
+
+[Motorsport](docs/motorsport.md) · [The tuners](docs/tuners.md)
+
+## The story
+
 | | |
 |---|---|
-| ![Front](media/press/200B-1982-press-front.jpg) | ![Rear](media/press/200B-1982-press-rear.jpg) |
-| ![Interior with open doors](media/press/200B-1982-press-doors-open.jpg) | ![Cockpit](media/press/200B-1982-press-cockpit.jpg) |
-| ![Engine bay](media/press/200B-1982-press-engine-bay.jpg) | ![200B Black Edition](media/press/200B-1982-press-black-edition.jpg) |
+| **1949** | Konrad Haller builds engines, Fritz Brandt races cars. They rent a workshop in Kesselbach and start arguing. |
+| **1952** | *"Ein Ungeist am Berg"* |
+| **1962** | The Pfeil 1500 saves the company, and with it the two houses mortgaged to keep it alive. |
+| **1973** | The Pfeil 2 Turbo arrives together with the oil crisis. "Turbo" becomes a word one does not say in Kesselbach. |
+| **1982** | The Scharf. |
+| **1989** | A V12, Formula 1 and the fortieth birthday, all in one year. |
+| **1998** | The last Scharf leaves the factory, next to the first Messer. |
 
-## Tools
+[The whole story](docs/brand.md) · [Year by year](docs/timeline.md) · [What came after](docs/future.md)
 
-- [Automation: The Car Company Tycoon Game](https://www.automationgame.com/)
-- [BeamNG.drive](https://www.beamng.com/)
+## Read more
+
+| | |
+|---|---|
+| **The brand** | [Brand and history](docs/brand.md) · [Heritage cars, 1951–1981](docs/heritage-cars.md) · [Timeline](docs/timeline.md) · [The future](docs/future.md) |
+| **The cars** | [Lineup](docs/lineup.md) · [Every model](docs/models.md) · [Model timeline](docs/model-timeline.md) · [Chassis](docs/chassis.md) · [Naming](docs/naming.md) |
+| **The engineering** | [Engines](docs/engines.md) · [Technology](docs/technology.md) |
+| **The fast people** | [Motorsport](docs/motorsport.md) · [Tuners](docs/tuners.md) |
+| **The workshop** | [Build log: 200B](builds/200B.md) · [Build log: 270B](builds/270B.md) · [Trial: 270TB](builds/270TB.md) · [Roadmap](ROADMAP.md) |
+
+---
+
+<div align="center">
+
+<img src="media/eagle-badge.png" alt="Ungeist eagle" width="260">
+
+Built with [Automation](https://www.automationgame.com/) and [BeamNG.drive](https://www.beamng.com/). The road pictures are from the game; the press photos are rendered from the BeamNG version of the car, which [`tools/beamng`](tools/beamng) makes out of the Automation export.
+
+</div>

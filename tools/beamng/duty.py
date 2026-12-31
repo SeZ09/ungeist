@@ -171,8 +171,9 @@ def parts(kit, k):
         f = kit.Frame(uid, name, world(origin), world(axis, True), world(across, True))
         mesh[f"{uid}_{name}"] = f.local(tris, world)
         return f, f.row(func, f"{uid}_{name}", rate, lo, hi)
-    mesh[f"{uid}_seats"] = kit.chairs
-    table.append(("scharf_seats", "standard", "Velour Seats", 600, [("seats", "CarBody")], safety.buckles(kit)))
+    mesh |= {f"{uid}_{n}": t for n, t in kit.seats.items()}
+    table.append(("scharf_seats", "standard", "Comfort Seats", 600, [("seats", "CarBody"), ("seats_rear", "CarBody")], safety.buckles(kit)))
+    table.append(("scharf_seats", "sport", "Sport Seats, Open Head Restraints", 1450, [("seats_sport", "CarBody"), ("seats_rear", "CarBody")], safety.buckles(kit)))
     # Roof.
     mesh[f"{uid}_sign_taxi"] = sign(k, k.taxi, "TAXI", 17.0, 5.6, 11.0, 6.4, 1.25)
     mesh[f"{uid}_sign_school"] = sign(k, k.school, "FAHRSCHULE", 25.0, 5.6, 10.0, 4.6, 0.78)

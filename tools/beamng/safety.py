@@ -188,7 +188,7 @@ def buckles(kit):
         n = "belt_" + ("l" if s < 0 else "r")
         f = kit.Frame(kit.uid, n, kit.world(at), kit.world((1, 0, 0), True), kit.world((0, -1, 0), True))
         nodes |= f.nodes()
-        rows.append([f"scharf_{n}", *f.nodes(), "sphere", 0.05, zero, zero, zero, zero, {"mesh": f"{kit.uid}_seats"}])
+        rows.append([f"scharf_{n}", *f.nodes(), "sphere", 0.05, zero, zero, zero, zero, {"mesh": f"{kit.uid}_seats_rear"}])
         links.append([f"scharf_{n}", "action0", f"scharf_{n}"])
     return kit.structure(nodes, {"weight": 0.1, "spring": 20000, "damp": 10, "deform": 10000, "strength": '"FLT_MAX"'}) + kit.triggers(rows, links)
 

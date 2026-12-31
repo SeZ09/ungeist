@@ -31,6 +31,7 @@ import skins
 import sound
 import surfaces
 import textures
+import touring
 
 HALOGEN = (255, 205, 135)          # light on the road
 LOUDNESS = 8.5                                              # exhaust gain in dB, 6 in the export
@@ -125,7 +126,7 @@ def patch_main(text, log):
                           lambda m: m[1] + ", ".join(f"{c:.6f}" for c in at(int(m[2]), *map(float, m.group(3, 4, 5)))), text)
         need(n == 3, f"nodes of {lamp}")
 
-    for lamp in {lamp for _, lamp in keep}:
+    for lamp in sorted({lamp for _, lamp in keep}):
         move(lamp, lambda i, x, y, z: (x, y - LAMP_FORWARD, z))
 
     text, n = re.subn(r'"lightCastShadows":true,\n', '"lightCastShadows":false,\n', text, count=1)
@@ -301,6 +302,12 @@ def main(src, dst):
     main_file, n = re.subn(r'(\{"node:":)"a54"(\},\s*\["indicatorStart")', rf'\1"{DASH_NODE}"\2', main_file)
     need(n == 1 and f'["{DASH_NODE}", ' in main_file, "indicator sound")
     put(f"{uid}/{uid}_main.jbeam", main_file)
+    estate, gate, more = touring.variant(uid, main_file, looks.estate, looks, looks.tools)
+    meshes |= {n: looks.wrap(t) for n, t in more.items()}
+    put(f"{uid}/scharf_touring_{uid}.jbeam", estate)
+    meshes[f"{uid}_look_CarBody_touring"] = touring.old_strip(meshes[f"{uid}_look_CarBody"]) + meshes.pop(f"{uid}_look_quarter")
+    put(f"{uid}/scharf_touring_look_{uid}.jbeam", touring.look(uid, files["look"]))
+    panel_table += "local TAILGATE = {\n" + gate + "\n}\n"
     put(f"{uid}/{uid}_bodymesh.dae", body)
     engine, dropped = bay.bare((car / uid / f"{uid}_mesh.dae").read_text(), (car / uid / f"camso_engine_structure_{uid}.jbeam").read_text())
     put(f"{uid}/{uid}_mesh.dae", engine)
@@ -424,7 +431,7 @@ def main(src, dst):
             ("travel", "200B Travel", "Steel wheels, roof rack with luggage, tow bar, mud flaps, yellow fog lamps and blue velour.", 13700,
              part("scharf_rack", "luggage") | part("scharf_tow", "ball") | part("scharf_flaps", "rubber") | part("scharf_fogs", "yellow") | seats("blue_cloth") | feet("steel"), "Elfenbein", {}),
             ("sport", "200B Sport", "Lower, stiffer springs, limited-slip differential, short final drive, fog lamps, black interior.", 14900,
-             legs("sport") | locked | part("scharf_fogs", "white") | part("scharf_wheel", "sport") | seats("black_cloth"), "Rauchsilber", {"0-100 km/h": 9.6, "Top Speed": 55.6}),
+             legs("sport") | locked | part("scharf_fogs", "white") | part("scharf_wheel", "sport") | part("scharf_seats", "sport") | seats("black_cloth"), "Rauchsilber", {"0-100 km/h": 9.6, "Top Speed": 55.6}),
             ("handling", "200B Handling Test", "Looks like any 200B. Slightly stiffer springs, firmer dampers, stronger anti-roll bars, quicker steering, 10 mm lower.", 13400,
              legs("tight") | {f"Camso_swaybar_{s}": f"Camso_swaybar_{s}_race_{uid}" for s in ("F_strut", "R_doublewishbone")}, "Rauchsilber", {"vars": extras.TIGHT}),
             ("sunroof", "200B Sunroof", "Pop-up glass sunroof and beige velour. Click the latch, or give the sunroof a key.", 13500,
@@ -432,25 +439,33 @@ def main(src, dst):
             ("taxi", "200B Taxi", "Automatic, black leather, taximeter and roof sign. The meter runs with the key for it.", 14600,
              lazy | part("scharf_sign", "taxi") | part("scharf_equipment", "taximeter") | part("scharf_livery", "taxi") | seats("black_leather") | feet("steel") | legs("comfort"), "Elfenbein",
              {"Transmission": "Automatic", "0-100 km/h": 10.5, "Top Speed": 55.6, "Weight": base["Weight"] + 30}),
-            ("police", "200B Police", "Green and white, blue beacon with two-tone horn: the lightbar key switches both.", 15200,
+            ("police", "200B Polizei", "Patrol car in green and white, blue beacon with two-tone horn: the lightbar key switches both.", 15200,
              part("scharf_sign", "beacon") | part("scharf_livery", "police") | seats("black_cloth") | feet("steel") | legs("comfort"), "Polarweiß", {}),
-            ("school", "200B Driving School", "Second set of pedals, instructor's mirror and roof sign.", 13900,
+            ("school", "200B Fahrschule", "Driving school car: second set of pedals, instructor's mirror and roof sign.", 13900,
              part("scharf_sign", "school") | part("scharf_equipment", "pedals") | part("scharf_livery", "school") | seats("black_cloth") | feet("steel"), "Rauchsilber", {}),
-            ("rally", "200B Rally", "Black Edition engine, roll cage, buckets, driving lamps, sump guard, raised suspension and gravel tyres.", 31500,
+            ("rally", "200B Rallye", "Works car of Ungeist Rennsport, 3 built. Black Edition engine, roll cage, buckets, driving lamps, sump guard, raised suspension and gravel tyres.", 31500,
              part("scharf_seats", "bucket") | part("scharf_equipment", "cage") | part("scharf_fogs", "rally") | part("scharf_guard", "plate") | part("scharf_flaps", "rubber")
              | part("scharf_livery", "rally") | part("scharf_wheel", "sport") | part("scharf_dirt", "gravel") | seats("black_cloth") | feet("gravel") | legs("rally") | locked | {"Camso_Engine": f"Camso_Engine_black_{uid}"}, "Polarweiß",
              quick | {"0-100 km/h": 8.6, "Top Speed": 55.6, "Weight": base["Weight"] - 15}),
+            ("230b", "230B", "2.3 straight-six with 142 hp, beige velour. The one between the 200B and the 270B.", 14300,
+             engined("230") | part("scharf_badge", "230b") | seats("beige_cloth"), "Rauchsilber", told("230") | {"0-100 km/h": 9.2, "Top Speed": 59.4, "Weight": base["Weight"] + 10}),
+            ("230tb", "230TB", "Touring body with roof rails, luggage cover and gas-strut tailgate. 2.3 straight-six with 142 hp and beige velour.", 16900,
+             {"Camso_Trim": f"scharf_touring_{uid}"} | engined("230") | part("scharf_badge", "230tb") | seats("beige_cloth"), "Tannengrün",
+             told("230") | {"0-100 km/h": 9.7, "Top Speed": 57.8, "Weight": base["Weight"] + 75, "Body Style": "Wagon"}),
             ("270b", "270B", "2.7 straight-six with 165 hp, ABS, alloy wheels, gas dampers, walnut and blue velour.", 16900,
              engined("270") | part("scharf_badge", "270b") | part("scharf_wood", "walnut") | feet("270") | legs("gas") | abs_on | seats("blue_cloth"), "Tannengrün",
              told("270") | {"0-100 km/h": 8.2, "Top Speed": 60.8, "Weight": base["Weight"] + 40}),
+            ("270tb", "270TB", "Touring body with roof rails, luggage cover and gas-strut tailgate. 2.7 straight-six with 165 hp, ABS, alloy wheels, walnut and blue velour.", 19900,
+             {"Camso_Trim": f"scharf_touring_{uid}"} | engined("270") | part("scharf_badge", "270tb") | part("scharf_wood", "walnut") | feet("270") | legs("gas") | abs_on | seats("blue_cloth"), "Rauchsilber",
+             told("270") | {"0-100 km/h": 8.6, "Top Speed": 58.9, "Weight": base["Weight"] + 85, "Body Style": "Wagon"}),
             ("sperber", "Sperber B2 2.8", "Sperber's 2.8 with 200 hp, limited-slip differential, twenty-spoke wheels, pinstripes, black leather. Number 28.", 29800,
-             engined("sperber") | part("scharf_badge", "b2") | part("scharf_wood", "walnut") | part("scharf_kit", "sperber") | part("scharf_livery", "sperber") | part("scharf_equipment", "plaque")
+             engined("sperber") | part("scharf_badge", "b2") | part("scharf_seats", "sport") | part("scharf_wood", "walnut") | part("scharf_kit", "sperber") | part("scharf_livery", "sperber") | part("scharf_equipment", "plaque")
              | feet("sperber") | legs("sport") | long_axle | abs_on | seats("black_leather"), "Nachtblau", told("sperber") | {"0-100 km/h": 7.2, "Top Speed": 64.4, "Weight": base["Weight"] + 45}),
             ("rauhfeld", "Rauhfeld 3.4", "The six bored and stroked to 3.4 litres, 235 hp. Black from end to end, no badge, plain wheels.", 33500,
-             engined("rauhfeld") | part("scharf_wheel", "sport") | part("scharf_badge", "none") | part("scharf_look", "shadow") | part("scharf_front", "black") | feet("rauhfeld") | legs("sport") | long_axle | abs_on | seats("black_leather"),
+             engined("rauhfeld") | part("scharf_wheel", "sport") | part("scharf_seats", "sport") | part("scharf_badge", "none") | part("scharf_look", "shadow") | part("scharf_front", "black") | feet("rauhfeld") | legs("sport") | long_axle | abs_on | seats("black_leather"),
              "Tiefschwarz", told("rauhfeld") | {"0-100 km/h": 6.8, "Top Speed": 66.1, "Weight": base["Weight"] + 50}),
             ("sturm", "Wolfrath Sturm", "Wide body with wing, 2.0 turbo at 0.6 bar, gold three-piece wheels, cream leather and burr walnut.", 38500,
-             engined("sturm") | part("scharf_wheel", "sport") | part("scharf_badge", "none") | part("scharf_look", "shadow") | part("scharf_wood", "burr") | part("scharf_kit", "sturm") | part("scharf_livery", "sturm") | part("scharf_equipment", "boost")
+             engined("sturm") | part("scharf_wheel", "sport") | part("scharf_seats", "sport") | part("scharf_badge", "none") | part("scharf_look", "shadow") | part("scharf_wood", "burr") | part("scharf_kit", "sturm") | part("scharf_livery", "sturm") | part("scharf_equipment", "boost")
              | feet("sturm") | legs("sport") | long_axle | seats("cream_leather"), "Gewitterviolett", told("sturm") | {"0-100 km/h": 7.9, "Top Speed": 61.1, "Weight": base["Weight"] + 60}),
             ("aged", "200B, Fourteen Years Later", "Seen in 1996: dull paint, rust at the arches and sills, steel wheels, brown cloth. Runs like on the first day.", 1400,
              part("scharf_dirt", "aged") | feet("steel"), "Elfenbein matt", {}),
@@ -458,6 +473,9 @@ def main(src, dst):
              part("scharf_rack", "skis") | part("scharf_flaps", "rubber") | part("scharf_fogs", "yellow") | part("scharf_dirt", "road") | feet("winter"), "Rauchsilber", {})):
         values = more.pop("vars", {})
         row = dict(base, **{"Configuration": name, "Description": text, "Value": value, "defaultPaintName1": colour}, **more)
+        row["Config Type"] = {"police": "Police", "rally": "Race"}.get(key, "Custom" if key in ("sperber", "sturm", "rauhfeld", "handling", "front") else "Factory")
+        first, last = {"rally": (1983, 1985), "sturm": (1983, 1985), "sperber": (1984, 1985), "rauhfeld": (1984, 1985), "aged": (1996, 1996), "270tb": (1985, 1985), "230tb": (1985, 1985)}.get(key, (1982, 1985))
+        row["Years"] = {"min": first, "max": last}
         row["Weight/Power"] = round(row["Weight"] / row["Power"], 4)
         put(f"info_{uid}_{key}.json", dump(row))
         pc = json.loads((car / f"{uid}.pc").read_text())

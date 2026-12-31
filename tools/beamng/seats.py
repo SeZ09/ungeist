@@ -20,6 +20,11 @@ BACK = [((-5.4, 26), 7.2, 22.6, 13.0), ((-6.6, 30), 7.5, 22.6, 13.4), ((-9.4, 38
         ((-19.1, 62), 6.6, 22.4, 10.8), ((-20.4, 70), 4.4, 21.4, 11.2), ((-21.4, 77.6), 2.6, 19.8, 11.0)]
 SEAT = [((-15, 29.4), 6.0, 22.6, 8.0), ((-5, 27.8), 5.6, 22.6, 6.4), ((5, 26.9), 4.6, 22.7, 5.6), ((13, 29.4), 5.6, 22.8, 8.0),
         ((21, 32.5), 5.6, 22.8, 10.6), ((29, 34.8), 4.4, 22.7, 11.8), ((36.6, 35.7), 2.6, 22.4, 11.0)]
+# The sport seat: wings round the ribs and the thighs, a narrower insert.
+SPORT_BACK = [((-5.4, 26), 8.4, 23.4, 13.0), ((-6.6, 30), 9.6, 23.8, 13.4), ((-9.4, 38), 12.6, 24.2, 14.0), ((-12.5, 46), 14.4, 24.4, 13.0), ((-16.4, 54), 13.8, 24.4, 11.4),
+              ((-19.1, 62), 10.6, 24.0, 10.8), ((-20.4, 70), 7.2, 22.6, 11.2), ((-21.4, 77.6), 3.4, 19.4, 11.0)]
+SPORT_SEAT = [((-15, 29.4), 7.4, 22.9, 8.0), ((-5, 27.8), 7.8, 23.1, 6.4), ((5, 26.9), 8.0, 23.4, 5.6), ((13, 29.4), 9.2, 23.6, 8.0),
+              ((21, 32.5), 9.2, 23.6, 10.6), ((29, 34.8), 7.4, 23.3, 11.8), ((36.6, 35.7), 4.0, 22.4, 11.0)]
 REAR_MIDDLE, REAR_HALF, REAR_INSERT = 34.7, 62.3, 13.8
 REAR_BACK = [((-87.6, 26.5), 2.5, 0, 8.5), ((-90.5, 32), 2.5, 0, 9.0), ((-96.2, 42), 2.5, 0, 9.5), ((-99.6, 50), 2.9, 0, 10), ((-103.0, 58), 3.6, 0, 10), ((-105.4, 66), 3.4, 0, 10),
              ((-106.7, 74), 1.9, 0, 10.5), ((-107.3, 80.6), 1.1, 0, 10.4)]
@@ -404,13 +409,13 @@ def bench(looks):
     return out + sewn(looks, seat, rear_table(a, b), a, b, 0, [(0, 1), (2, 3)])
 
 
-def chair(looks, x, outside):
+def chair(looks, x, outside, shape=(BACK, SEAT, 12.6, 13.0)):
     """One front seat. outside: the side the door is on, -1 or 1."""
-    back, seat = Spine(BACK, True), Spine(SEAT, False)
+    back, seat = Spine(shape[0], True), Spine(shape[1], False)
     a, b = height_to_s(back, 27), height_to_s(back, 74.2)
-    out = sewn(looks, back, front_table(12.6, a, b), a, b, x, [(0, 1)])
+    out = sewn(looks, back, front_table(shape[2], a, b), a, b, x, [(0, 1)])
     a, b = forward_to_s(seat, -9), forward_to_s(seat, 32.8)
-    out += sewn(looks, seat, front_table(13.0, a, b), a, b, x, [(0, 1)])
+    out += sewn(looks, seat, front_table(shape[3], a, b), a, b, x, [(0, 1)])
     return out + pocket(looks, back, x) + chassis(looks, x, outside)
 
 
@@ -511,3 +516,7 @@ def quarter(looks, line, s):
 
 def front(looks):
     return [t for s in (-1, 1) for t in chair(looks, s * MIDDLE, s)]
+
+
+def sport(looks):
+    return [t for s in (-1, 1) for t in chair(looks, s * MIDDLE, s, (SPORT_BACK, SPORT_SEAT, 11.2, 11.8))]

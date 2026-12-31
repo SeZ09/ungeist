@@ -9,9 +9,9 @@ import re
 from panels import NAMES, OPEN, add
 from vectors import dot, turned, unit
 
-MASS = {**{f"door_{d}": 15.0 for d in ("fl", "fr", "rl", "rr")}, "bonnet": 14.0, "boot": 12.0}
+MASS = {**{f"door_{d}": 15.0 for d in ("fl", "fr", "rl", "rr")}, "bonnet": 14.0, "boot": 12.0, "tailgate": 24.0}
 # Newtons one beam carries before its group lets go: latch, hinge.
-HOLD = {"door": (8000, 13500), "bonnet": (5500, 7500), "boot": (6000, 8000)}
+HOLD = {"door": (8000, 13500), "bonnet": (5500, 7500), "boot": (6000, 8000), "tailgate": (7000, 11000)}
 PIN = 1.3                                                   # kg of the nodes at hinges and latches
 NEAR = 48                                                   # cm; nodes further apart only get a light brace
 SKIN = {"beamSpring": 130000, "beamDamp": 30, "beamDeform": 2400}
@@ -44,6 +44,11 @@ def layout(name):
         return skin, {"ci": ("c", (18, -10, -24)), "di": ("d", (-18, -10, -24)),
                       "hi": ("h", (0, -10, -28)), "mi": ("m", (0, 0, -28)),
                       **{k + "i": (k, (0, 0, -9)) for k in "efgjklnopq"}}, ((-62, 86, 72), (62, 86, 72)), "cd", "h"
+    if name == "tailgate":                                  # of the estate: touring.py
+        skin = {"a": (-43, -214, 107), "b": (43, -214, 107), "g": (-15, -214, 109), "j": (15, -214, 109), "k": (-52.5, -222, 94), "n": (52.5, -222, 94),
+                "c": (-58, -230, 81), "d": (58, -230, 81), "o": (-20, -230, 81), "p": (20, -230, 81), "l": (-57, -238, 66), "m": (57, -238, 66),
+                "e": (-33, -240, 51), "f": (33, -240, 51), "h": (0, -240.5, 61)}
+        return skin, {k + "i": (k, (0, 11, 0)) for k in "abcdlmef"}, ((-38, -208.5, 109.5), (38, -208.5, 109.5)), "ef", "h"
     skin = {"a": (-62, -184, 83), "b": (62, -184, 83), "c": (-60, -234, 79), "d": (60, -234, 79), "e": (-33, -240, 51), "f": (33, -240, 51), "h": (0, -240.5, 61),
             "g": (-22, -182, 83), "j": (22, -182, 83), "k": (-61, -210, 82), "l": (-21, -210, 82), "m": (21, -210, 82), "n": (61, -210, 82), "o": (-20, -234, 79), "p": (20, -234, 79)}
     return skin, {"ai": ("a", (15, -12, -9)), "bi": ("b", (-15, -12, -9)), "ci": ("c", (8, 8, -14)), "di": ("d", (-8, 8, -14))}, ((-52, -184, 81), (52, -184, 81)), "ef", "h"
@@ -69,13 +74,13 @@ def on_skin(tris, p, k):
 
 class Hinged:
     def __init__(self, name, mesh, world):
-        self.name, self.group = name, f"scharf_{name}"
+        self.name, self.group = name, "scharf_boot" if name == "tailgate" else f"scharf_{name}"
         skin, inner, hinges, latch, handle = layout(name)
         verts = {p for _, t in mesh for p, _, _ in t}
         door = name.startswith("door")
         at = {}
         for k, p in skin.items():
-            hit = on_skin(mesh, p, 0 if door else 1 if name == "boot" and p[2] < 70 else 2)
+            hit = on_skin(mesh, p, 0 if door else 1 if name == "tailgate" or name == "boot" and p[2] < 70 else 2)
             at[k] = hit if hit and math.dist(hit, p) < 9 else min(verts, key=lambda v: math.dist(v, p))
             if not door and math.dist(at[k], p) > 9:
                 raise SystemExit(f"patch failed: {name} has another shape")
@@ -92,7 +97,7 @@ class Hinged:
         self.o = self.nodes[self.hinges[0]]
         axis = unit(add(self.nodes[self.hinges[1]], self.o, -1))
         # Positive angles open: the handle has to move outwards or up.
-        out = {"bonnet": (0, 0, 1), "boot": (0, 0, 1)}.get(name, (1 if name[-1] == "l" else -1, 0, 0))
+        out = {"bonnet": (0, 0, 1), "boot": (0, 0, 1), "tailgate": (0, -0.3, 1)}.get(name, (1 if name[-1] == "l" else -1, 0, 0))
         p = self.nodes[self.latch[0]]
         self.axis = axis if dot(add(self.at(p, axis, 5), p, -1), out) > 0 else tuple(-c for c in axis)
         self.angle, self.time = OPEN[name]
@@ -186,60 +191,65 @@ def options(**o):
     return ", ".join(f'{{"{k}":{v if isinstance(v, (int, float)) else chr(34) + v + chr(34)}}}' for k, v in o.items())
 
 
+def rows_of(n, h, shell, world, anchors, struts):
+    """Nodes, beams and actuators of one panel, and its line in the Lua table."""
+    nodes, beams, hydros, table = [], [], [], []
+    g = h.group
+    latch, hinge = HOLD[n.split("_")[0]]
+    weight = (MASS[n] - 4 * PIN) / (len(h.nodes) - 4)
+    # The bonnet's brace reaches down into the engine bay and must not touch anything.
+    hidden = lambda k: '"collision":false' if n == "bonnet" and k.endswith("i") else ""
+    weigh = lambda k: f'"nodeWeight":{PIN}, ' if k in (*h.hinges, *h.latch) else ""
+    nodes += [f'\t\t\t{{"group":"{g}"}}, {{"nodeWeight":{weight:.4f}}},']
+    row = lambda k: f'\t\t\t["{k}", {", ".join(f"{c:.6f}" for c in h.nodes[k])}, {{ {weigh(k)}{hidden(k)} }}],'
+    # A lid's skin does not follow its hinges: they stay down when the metal beside them is pushed up.
+    apart = h.hinges if n in ("bonnet", "boot", "tailgate") else []
+    nodes += [row(k) for k in h.nodes if k not in apart]
+    if apart:
+        nodes += ['\t\t\t{"group":""},', *map(row, apart)]
+    beams.append(f'\t\t\t{options(beamStrength="FLT_MAX", breakGroup="", breakGroupType=0)},')
+    beams += [f'\t\t\t["{a}", "{b}", {{{", ".join(f"{chr(34)}{k}{chr(34)}:{v:.0f}" for k, v in how.items())}}}],' for a, b, how in h.beams()]
+    for x in h.hinges:                                  # the hinges pull on the frame, not only on the outer sheet
+        beams.append(f'\t\t\t{options(beamStrength=hinge, beamDeform=1.2 * hinge, breakGroup=x, beamSpring=190000, beamDamp=90)},')
+        frame = {k: p for k, p in shell.items() if k[0] == "a" and math.dist(p, h.nodes[x]) < 0.95}
+        hold = anchors(h.nodes[x], shell, 6)
+        hold += [k for k in sorted(frame, key=lambda k: math.dist(frame[k], h.nodes[x])) if k not in hold][:4]
+        beams += [f'\t\t\t["{x}", "{s}", {{  }}],' for s in hold]
+    # The rubber around the opening: pushes only, a little compressed when shut. Goes with the hinges.
+    beams.append(f'\t\t\t{options(beamStrength="FLT_MAX", beamDeform=9000, breakGroup=h.hinges[0], breakGroupType=1, beamSpring=60000, beamDamp=180, beamType="|SUPPORT", beamLongBound=20, beamPrecompression=1.008)},')
+    beams += [f'\t\t\t["{a}", "{s}", {{  }}],' for a, s in h.rests(shell)]
+    # Friction without a spring: calms the panel whether it is shut, moving or open.
+    beams.append(f'\t\t\t{options(beamType="|NORMAL", beamLongBound=1, beamPrecompression=1, beamSpring=0, beamDamp=CALM)},')
+    for k in h.outer():
+        some = {s: q for s, q in shell.items() if 0.25 < math.dist(q, h.nodes[k]) < 0.95}
+        beams += [f'\t\t\t["{k}", "{s}", {{  }}],' for s in anchors(h.nodes[k], some, 3)]
+    rows = []
+    for i, (node, s, lengths, stop) in enumerate(h.actuators(shell)):
+        l0, func = lengths[0], f"{g}_{i}"
+        grow, shrink = max(1.05, 1.02 * max(lengths) / l0), min(0.95, 0.98 * min(lengths) / l0)
+        rate = h.rate(lambda d: h.length(node, shell[s], d) / l0 - 1, grow, shrink)
+        hydros.append(f'\t\t\t["{node}", "{s}", {{"inputSource":"{func}", "inLimit":{shrink:.5f}, "outLimit":{grow:.5f}, "inputFactor":1, '
+                      f'"inRate":{rate:.3f}, "outRate":{rate:.3f}, "autoCenterRate":{rate:.3f}, "breakGroup":"{g}_latch", "beamStrength":{latch}, "beamDeform":{1.2 * latch:.0f}}}],')
+        a, b, c = (v / l0 ** 2 for v in h.curve(node, shell[s]))
+        rows.append(f'{{"{func}", {a:.7f}, {b:.7f}, {c:.7f}, {grow - 1:.5f}, {1 - shrink:.5f}}}')
+        if stop:            # once the latch has burst: not past fully open. Lets go together with the upper hinge.
+            beams += [f'\t\t\t{options(beamStrength=1.3 * hinge, breakGroup=h.hinges[1], breakGroupType=0)}, '
+                      f'{{"beamType":"|BOUNDED","beamLongBound":{1.06 * lengths[-1] / l0 - 1:.5f},"beamShortBound":1}}, '
+                      f'{{"beamSpring":0,"beamDamp":0,"beamLimitSpring":30000,"beamLimitDamp":150}},', f'\t\t\t["{node}", "{s}", {{  }}],']
+    beams.append('\t\t\t{"beamType":"|NORMAL","beamLongBound":1,"beamShortBound":1,"beamLimitSpring":1,"beamLimitDamp":1}, {"breakGroupType":0},')
+    strut = ""
+    if n in struts:
+        foot, head = (add(world(p), h.o, -1) for p in struts[n])
+        strut = "strut = {" + ", ".join(f"{v:.5f}" for v in (*foot[1:], *head[1:])) + f", {round(h.axis[0])}}}, "
+    table.append(f'  {"boot" if n == "tailgate" else n} = {{angle = {h.angle}, time = {h.time}, {strut}{", ".join(rows)}}},')
+    return nodes, beams, hydros, table
+
+
 def structure(uid, main, meshes, world, insert, anchors, body_nodes, struts):
     """Nodes, beams, hinges and actuators. Returns the new main file, the panels and the Lua table."""
     shell = body_nodes(main)
     panels = {n: Hinged(n, meshes[n], world) for n in NAMES}
-    nodes, beams, hydros, table = [], [], [], []
-    for n, h in panels.items():
-        g = h.group
-        latch, hinge = HOLD[n.split("_")[0]]
-        weight = (MASS[n] - 4 * PIN) / (len(h.nodes) - 4)
-        # The bonnet's brace reaches down into the engine bay and must not touch anything.
-        hidden = lambda k: '"collision":false' if n == "bonnet" and k.endswith("i") else ""
-        weigh = lambda k: f'"nodeWeight":{PIN}, ' if k in (*h.hinges, *h.latch) else ""
-        nodes += [f'\t\t\t{{"group":"{g}"}}, {{"nodeWeight":{weight:.4f}}},']
-        row = lambda k: f'\t\t\t["{k}", {", ".join(f"{c:.6f}" for c in h.nodes[k])}, {{ {weigh(k)}{hidden(k)} }}],'
-        # A lid's skin does not follow its hinges: they stay down when the metal beside them is pushed up.
-        apart = h.hinges if n in ("bonnet", "boot") else []
-        nodes += [row(k) for k in h.nodes if k not in apart]
-        if apart:
-            nodes += ['\t\t\t{"group":""},', *map(row, apart)]
-        beams.append(f'\t\t\t{options(beamStrength="FLT_MAX", breakGroup="", breakGroupType=0)},')
-        beams += [f'\t\t\t["{a}", "{b}", {{{", ".join(f"{chr(34)}{k}{chr(34)}:{v:.0f}" for k, v in how.items())}}}],' for a, b, how in h.beams()]
-        for x in h.hinges:                                  # the hinges pull on the frame, not only on the outer sheet
-            beams.append(f'\t\t\t{options(beamStrength=hinge, beamDeform=1.2 * hinge, breakGroup=x, beamSpring=190000, beamDamp=90)},')
-            frame = {k: p for k, p in shell.items() if k[0] == "a" and math.dist(p, h.nodes[x]) < 0.95}
-            hold = anchors(h.nodes[x], shell, 6)
-            hold += [k for k in sorted(frame, key=lambda k: math.dist(frame[k], h.nodes[x])) if k not in hold][:4]
-            beams += [f'\t\t\t["{x}", "{s}", {{  }}],' for s in hold]
-        # The rubber around the opening: pushes only, a little compressed when shut. Goes with the hinges.
-        beams.append(f'\t\t\t{options(beamStrength="FLT_MAX", beamDeform=9000, breakGroup=h.hinges[0], breakGroupType=1, beamSpring=60000, beamDamp=180, beamType="|SUPPORT", beamLongBound=20, beamPrecompression=1.008)},')
-        beams += [f'\t\t\t["{a}", "{s}", {{  }}],' for a, s in h.rests(shell)]
-        # Friction without a spring: calms the panel whether it is shut, moving or open.
-        beams.append(f'\t\t\t{options(beamType="|NORMAL", beamLongBound=1, beamPrecompression=1, beamSpring=0, beamDamp=CALM)},')
-        for k in h.outer():
-            some = {s: q for s, q in shell.items() if 0.25 < math.dist(q, h.nodes[k]) < 0.95}
-            beams += [f'\t\t\t["{k}", "{s}", {{  }}],' for s in anchors(h.nodes[k], some, 3)]
-        rows = []
-        for i, (node, s, lengths, stop) in enumerate(h.actuators(shell)):
-            l0, func = lengths[0], f"{g}_{i}"
-            grow, shrink = max(1.05, 1.02 * max(lengths) / l0), min(0.95, 0.98 * min(lengths) / l0)
-            rate = h.rate(lambda d: h.length(node, shell[s], d) / l0 - 1, grow, shrink)
-            hydros.append(f'\t\t\t["{node}", "{s}", {{"inputSource":"{func}", "inLimit":{shrink:.5f}, "outLimit":{grow:.5f}, "inputFactor":1, '
-                          f'"inRate":{rate:.3f}, "outRate":{rate:.3f}, "autoCenterRate":{rate:.3f}, "breakGroup":"{g}_latch", "beamStrength":{latch}, "beamDeform":{1.2 * latch:.0f}}}],')
-            a, b, c = (v / l0 ** 2 for v in h.curve(node, shell[s]))
-            rows.append(f'{{"{func}", {a:.7f}, {b:.7f}, {c:.7f}, {grow - 1:.5f}, {1 - shrink:.5f}}}')
-            if stop:            # once the latch has burst: not past fully open. Lets go together with the upper hinge.
-                beams += [f'\t\t\t{options(beamStrength=1.3 * hinge, breakGroup=h.hinges[1], breakGroupType=0)}, '
-                          f'{{"beamType":"|BOUNDED","beamLongBound":{1.06 * lengths[-1] / l0 - 1:.5f},"beamShortBound":1}}, '
-                          f'{{"beamSpring":0,"beamDamp":0,"beamLimitSpring":30000,"beamLimitDamp":150}},', f'\t\t\t["{node}", "{s}", {{  }}],']
-        beams.append('\t\t\t{"beamType":"|NORMAL","beamLongBound":1,"beamShortBound":1,"beamLimitSpring":1,"beamLimitDamp":1}, {"breakGroupType":0},')
-        strut = ""
-        if n in struts:
-            foot, head = (add(world(p), h.o, -1) for p in struts[n])
-            strut = "strut = {" + ", ".join(f"{v:.5f}" for v in (*foot[1:], *head[1:])) + f", {round(h.axis[0])}}}, "
-        table.append(f'  {n} = {{angle = {h.angle}, time = {h.time}, {strut}{", ".join(rows)}}},')
+    nodes, beams, hydros, table = (sum(part, []) for part in zip(*(rows_of(n, h, shell, world, anchors, struts) for n, h in panels.items())))
     main = insert(main, ['\t\t\t{"selfCollision":false}, {"collision":true},', *nodes, '\t\t\t{"group":""},'], [*beams, '\t\t\t{"breakGroup":""}, {"beamStrength":"FLT_MAX"},'])
     main = lighten(main, {n: (h.nodes, MASS[n]) for n, h in panels.items()}, shell)
     at = main.index('"triangles": [')

@@ -1,6 +1,6 @@
-"""More cars on the 200B's body: the 270B, the Sperber B2 2.8 and the Wolfrath Sturm.
+"""More cars on the 200B's body: 230B, 270B, their tourings, the Sperber B2 2.8, the Wolfrath Sturm and the Rauhfeld 3.4.
 
-All three are trials until they are built in Automation: engines are worked out from the exported 2.0 and the figures in
+They are trials until they are built in Automation: engines are worked out from the exported 2.0 and the figures in
 the lore. Coordinates are the body mesh's (centimetres, x right, y forward, z up).
 """
 import json
@@ -26,6 +26,8 @@ from vectors import cross, dot, unit
 
 # Torque against the exported 2.0 by engine speed. boost: bar over the engine speed at full throttle.
 ENGINES = {
+    "230": SimpleNamespace(code="G23R6-14N66-A", title="Ungeist 230B", redline=6600, value=7100, boost=None,
+                           gain=((0, 1.14), (1500, 1.145), (3000, 1.155), (4200, 1.17), (5200, 1.18), (6000, 1.175), (6600, 1.145), (6700, 1.135))),
     "270": SimpleNamespace(code="G27R6-16N62-A", title="Ungeist 270B", redline=6200, value=8300, boost=None,
                            gain=((0, 1.34), (1500, 1.35), (3000, 1.385), (4200, 1.41), (5200, 1.40), (5800, 1.375), (6200, 1.32), (6700, 1.18))),
     "sperber": SimpleNamespace(code="G28R6-20N65-S1", title="Sperber B2 2.8", redline=6500, value=14500, boost=None,
@@ -431,7 +433,7 @@ def parts(kit, k):
     table.append(("scharf_livery", "sperber", "Sperber Pinstripes", 160, add("sperber_lines", lines), ""))
     # Badges on the boot lid.
     lid = kit.skins["boot"]
-    for key, title, text, mat, more in (("standard", "200B", "200B", kit.badge, []), ("black", "200B, Black", "200B", k.black, []), ("270b", "270B", "270B", kit.badge, []),
+    for key, title, text, mat, more in (("standard", "200B", "200B", kit.badge, []), ("black", "200B, Black", "200B", k.black, []), ("270b", "270B", "270B", kit.badge, []), ("270tb", "270TB", "270TB", kit.badge, []), ("230b", "230B", "230B", kit.badge, []), ("230tb", "230TB", "230TB", kit.badge, []),
                                         ("b2", "Sperber B2 2.8", "B2 2.8", k.chrome, sheets.text(k.chrome, "scharf_boot", "rear", "SPERBER", 47.0, 68.6, 2.9, 0.46, lift=0.3, gap=.36))):
         table.append(("scharf_badge", key, f"Badge: {title}", 20, add(f"badge_{key}", {"scharf_boot": black.badge(mat, lid, text, -58, high=3.3, edge=kit.edge)[0] + more,
                                                                                 "CarBody": dash.script(k.chrome, text) if key != "b2" else []}), ""))

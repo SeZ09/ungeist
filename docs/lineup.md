@@ -24,7 +24,7 @@ Representative models, not every combination.
 
 | Year | Models | Notes |
 |---|---|---|
-| 1982 | **200B**, 230B, 250B, 270B | G-family sixes only |
+| 1982 | **200B**, 230B, 250B, 270B | G-family sixes only; the 200B also as Taxi, Polizei and Fahrschule |
 | 1985 | TB | Touring |
 | 1986 | 203B, 233B, 253B, 273B; 230XB, 230XTB | Modellpflege (light rework); all-wheel drive |
 | 1988 | 300B, **S350B** | H-family sixes; the first performance B |
@@ -60,6 +60,7 @@ Representative models, not every combination.
 |---|---|---|
 | K Studie | 1 | Show car |
 | 1.6 turbo concept | 2 | One A sedan, one A coupé |
+| 200B Rallye | 3 | Works rally cars |
 | S230A | ~8,000 | Above the 5,000 Group A minimum |
 | S250A Evo | 505 | Group A evolution minimum: 500 |
 | S255A Evo II | 502 | Group A evolution minimum: 500 |

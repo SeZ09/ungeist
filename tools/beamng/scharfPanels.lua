@@ -112,7 +112,12 @@ local function reset()
   end
 end
 
+local SALOON = PANELS.boot
 local function init()
+  PANELS.boot = SALOON
+  for _, n in pairs(v and v.data and v.data.nodes or {}) do
+    if n.name == "scharf_tail_ra0r" then PANELS.boot = TAILGATE.boot end      -- the estate
+  end
   local names = {}
   frame = {}
   for name in pairs(PANELS) do names["scharf_" .. name .. "_h"] = name end

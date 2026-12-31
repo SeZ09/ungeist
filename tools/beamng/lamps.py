@@ -78,7 +78,7 @@ def rename(meshes, rows, uid):
 
 def light_up(names, rows, glow):
     """Glow map rows for the corners' materials."""
-    for m, c in names:
+    for m, c in sorted(names):
         row = copy.deepcopy(rows[m])
         row["simpleFunction"] = {(f"{f}_{c}" if f in FUNCTIONS else f): k for f, k in row["simpleFunction"].items()}
         glow.rows[f"{m}_{c}"] = row

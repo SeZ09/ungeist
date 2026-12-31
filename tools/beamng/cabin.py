@@ -39,6 +39,7 @@ import selector
 import solid
 import sunroof
 import surfaces
+import touring
 import trim as inside
 import underside
 import wheel
@@ -315,8 +316,10 @@ def build(uid, dae, main, glow):
     dials = instruments_looks = cluster.Looks(glow, looks.vinyl)
     tris = {name: body.part(*box) for name, box in PARTS.items()}
     seats.remove(body)
-    chairs = inside.restraints(body, looks) + seats.front(looks) + seats.bench(looks)
-    chairs += seats.fittings(body)
+    rests, rear_rests = inside.restraints(body, looks)
+    chairs_front, sport_seats = rests + seats.front(looks), inside.nets(looks) + seats.sport(looks)
+    rear_seats = rear_rests + seats.bench(looks) + seats.fittings(body)
+    chairs = chairs_front + rear_seats
     buckle = {s: seats.buckle(chairs, s) for s in (-1, 1)}
     fixtures = inside.tunnel(looks) + inside.sills(body, looks) + inside.mats(looks)
     head, inner_glass, *inner_view = mirrors.inner(body, looks, world)
@@ -354,7 +357,7 @@ def build(uid, dae, main, glow):
     ends_of = dict(ends)
     rubber_mat = glow.plain("moulding", diffuseColor=[0.034, 0.034, 0.035, 1], roughnessFactor=0.60, normalMap="scharf_grain_n.dds", normalMapStrength=0.6)
     rubber_line = strips.build(rubber_mat, looks.chrome, ends["bumper_r"] + rest)
-    fixed += rest + behind + underside.build(glow, looks) + safety.worn(looks, looks.belts, chairs, buckle)
+    fixed += rest + behind + underside.build(glow, looks) + safety.worn(looks, looks.belts, chairs + sport_seats, buckle)
     trim |= ends
     opening["boot"] += finish.plate_lights(looks)
     bright, lip = strips.chrome(looks.chrome, looks.vinyl, body, [r for r, m in body.tags.items() if m == looks.chrome and r not in body.gone])
@@ -464,9 +467,11 @@ def build(uid, dae, main, glow):
     # The rest of the paint joins it, and all of it is knitted together without cracks.
     edges, fixed = finish.split(fixed, lambda t: "m_carpaint" in t[0])
     sheet = panels.knit(sheet + body.take([r for r in painted if r not in body.gone]) + edges)
-    fixed += sheet
     for n in ("bonnet", "boot"):
         opening[n] = panels.fine(opening[n], 8)
+    wires = lighting.rear_heater(body, glow)
+    estate = touring.build({"sheet": sheet, "fixed": fixed, "opening": opening, "skins": skins}, looks, outer, paint, wires[0][0])
+    fixed += sheet
     main, zones = crumple.tune(main, body_nodes(main))
     main, hinged, lua = hinges.structure(uid, main, opening, world, insert_structure, anchors, body_nodes, finish.STRUTS)
     main, made = nets.structure(main, body_nodes(main), outside["CarBody"], faces + outside["CarBody"], world, insert_structure, anchors)
@@ -486,7 +491,7 @@ def build(uid, dae, main, glow):
     hosts = {f"side_{d}": hinged[f"door_{d}"].nodes for d in panels.DOORS}
     main, _ = breakaway(uid, main, {n: t for n, t in trim.items() if n not in ends}, world, hosts)
     main = fittings(uid, main, world, hinged, panes, looks, mesh)
-    main, glazing, screen_mesh = windows(uid, main, world, hinged, panes, screens, lighting.rear_heater(body, glow), looks)
+    main, glazing, screen_mesh = windows(uid, main, world, hinged, panes, screens, wires, looks)
     main = handles(uid, main, hinged)
     corners = {s: mirrors.corner(main, s) for s in side_mirrors}
     main = mirrors.section(main, uid, [(f"{uid}_mirror_{s}", corners[s], *side_mirrors[s][2:], icon) for s, icon in (("L", "mirrorLeftDefault"), ("R", "mirrorRightDefault"))]
@@ -494,6 +499,11 @@ def build(uid, dae, main, glow):
     # The chrome line's ends on the wings belong to the trim package like the rest of it.
     line, fixed = finish.split(fixed, lambda t: t[0] == looks.chrome and abs(t[1][0][0][0]) > 82 and 35 < t[1][0][0][2] < 40)
     flex[f"{uid}_openings"], behind_skin = nets.split(fixed, sheet)
+    # The estate shares all of it but the tail.
+    _, rest = finish.split(estate.fixed, lambda t: t[0] == looks.chrome and abs(t[1][0][0][0]) > 82 and 35 < t[1][0][0][2] < 40)
+    estate.skin, estate.inner = nets.split(rest + estate.sheet, estate.sheet)
+    flex[f"{uid}_openings"], flex[f"{uid}_saloon_tail"], estate.skin = touring.shared(flex[f"{uid}_openings"], estate.skin + estate.close)
+    behind_skin, saloon_inner, estate.inner = touring.shared(behind_skin, estate.inner)
     flex[f"{uid}_cluster"] = dials[0]
     main, look = split_looks(uid, main, body, looks, dials[1], opening, trim)
     look["CarBody"] += bright + line
@@ -504,7 +514,10 @@ def build(uid, dae, main, glow):
     main = strips.fit(main, uid)
     mesh[f"{uid}_engine_dress"] = engine_side
     mesh[f"{uid}_inner"] = behind_skin
-    rows.append(f'["{uid}_inner", ["{nets.GROUP}"], [], {row[2]}],')
+    mesh[f"{uid}_saloon_inner"] = saloon_inner
+    mesh |= {f"{uid}_touring_tail": estate.skin, f"{uid}_touring_inner": estate.inner, f"{uid}_gate": estate.gate, f"{uid}_glass_gate": estate.glass, f"{uid}_gate_wires": estate.wires,
+             f"{uid}_look_quarter": estate.bright} | {f"{uid}_glass_q{s}": t for s, t in estate.side.items()}
+    rows += [f'["{uid}_{n}", ["{nets.GROUP}"], [], {row[2]}],' for n in ("inner", "saloon_inner")]
     rows = [r.replace('"CarBody"', f'"{nets.GROUP}"') if f'"{uid}_bay"' in r else r for r in rows]
     rows.append(f'["{uid}_engine_dress", ["engine"], [], {row[2]}],')
     rows += [f'["{uid}_{n}", ["scharf_{n}"], [], {row[2]}],' for n in opening]
@@ -524,7 +537,7 @@ def build(uid, dae, main, glow):
     fronts = old_front, *front.build(glow, looks, paint, *lamp_glass)
     kit = SimpleNamespace(uid=uid, glow=glow, looks=looks, world=world, Frame=Frame, props=accessories.prop_rows, strips=moulded,
                           sheets=livery.Sheets(outside | {"rear": screens["rear"]} | {f"scharf_trim_{n}": t for n, t in ends_of.items()}),
-                          pedals=tris, chairs=chairs, buckle=buckle, pads=controls.PADS, hung=controls.HUNG, organ=controls.ORGAN, paint=paint)
+                          pedals=tris, chairs=chairs, seats={"seats": chairs_front, "seats_rear": rear_seats, "seats_sport": sport_seats}, buckle=buckle, pads=controls.PADS, hung=controls.HUNG, organ=controls.ORGAN, paint=paint)
 
     def at_work(extra, structure):
         kit.structure, kit.triggers = structure, triggers
@@ -564,6 +577,7 @@ def build(uid, dae, main, glow):
     fresh = [m for m in glow.names() if m not in rename.values()] + sorted(f"{m}_{c}" for m, c in own)
     mesh = {n: looks.wrap([(rename.get(m, m), t) for m, t in g]) for n, g in mesh.items()}
     count |= {"crumple": zones, "dents": len(made), "old plate": plate_size, "old dashboard": old, "trim": added}
+    looks.estate, looks.tools = estate, (world, anchors, insert_structure, hang, body_nodes, Frame)
     return body.write(rename, fresh), mesh, props, manual, auto, main, count, lua, (look, looks, row[2], skins, exterior.tip(outer)), (options, extra)
 
 
@@ -643,7 +657,8 @@ def fittings(uid, main, world, hinged, panes, looks, mesh):
         origin, side = finish.glass_axis(tris, d[0])
         f = frame(f"glass_{d}", origin, (0, -side, side * finish.GLASS_LEAN[d[0]]), UP, hinged[f"door_{d}"].nodes)
         add(f"glass_{d}", f, f"scharf_glass_{d}", finish.GLASS_TRAVEL[d[0]], 0, 1, tris, deformGroup=f"scharf_glass_{d}")
-    for n, (foot, head) in finish.STRUTS.items():
+    for n in (n for n in panels.NAMES if n in finish.STRUTS):
+        foot, head = finish.STRUTS[n]
         for side, (tube, rod) in finish.struts(looks, n).items():
             s = -1 if side == "l" else 1
             for what, at, tris, host in (("tube", foot, tube, None), ("rod", head, rod, hinged[n].nodes)):

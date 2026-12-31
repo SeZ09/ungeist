@@ -50,7 +50,10 @@ The complete list of Scharf variants, 1982–1998. Code rules are in [Naming sys
 |---|---|---|---|---|
 | 1982 | **200B** | Sedan | G 2.0 I6 | The first build |
 | 1982 | 230B, 250B, 270B | Sedan | G 2.3, 2.5, 2.7 I6 | |
-| 1982 | 200B Taxi | Sedan | G 2.0 I6 | Ivory taxi package |
+| 1982 | 200B Taxi | Sedan | G 2.0 I6 | Automatic, Elfenbein, black leather, taximeter |
+| 1982 | 200B Polizei | Sedan | G 2.0 I6 | Patrol car, green and white |
+| 1982 | 200B Fahrschule | Sedan | G 2.0 I6 | Driving school car with a second set of pedals |
+| 1983 | 200B Rallye | Sedan | G 2.0 I6 | Works rally car, 3 built |
 | 1985 | 230TB, 270TB | Touring | G | |
 | 1986 | 203B, 233B, 253B, 273B | Sedan | G | Modellpflege |
 | 1986 | **S30B** | Sedan | SH 3.0 I6 | Rennsport; the first two-digit S |
@@ -127,7 +130,7 @@ The complete list of Scharf variants, 1982–1998. Code rules are in [Naming sys
 
 ### Black Edition
 
-From 1982, on every model except the S models, homologation cars, the long-wheelbase F (LF), Edition 40, the Typ 1, limited runs (505CK Kompressor, 500TK) and special-use cars (Taxi, Polizei, LB, armoured).
+From 1982, on every model except the S models, homologation cars, the long-wheelbase F (LF), Edition 40, the Typ 1, limited runs (505CK Kompressor, 500TK) and special-use cars (Taxi, Polizei, Fahrschule, LB, armoured).
 
 | | Naturally aspirated | V12, Kompressor, Turbo |
 |---|---|---|

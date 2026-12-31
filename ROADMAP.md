@@ -15,7 +15,7 @@
 
 ## In progress
 
-**Scharf 200B**: see the [build log](builds/200B.md). The patched BeamNG version (automatic, moving parts, opening panels, windows, new cockpit, working mirrors, engine bay, sounds, interior colours, accessories, trial front end, panels that break off, polished cabin and boot, new seats, airbag and belts, lamp damage, dirt and rust, thirteen further cars from taxi to rally) and the 200B Black Edition made with it await their test drive.
+**Scharf 200B**: see the [build log](builds/200B.md). The patched BeamNG version (automatic, moving parts, opening panels, windows, new cockpit, working mirrors, engine bay, sounds, interior colours, accessories, trial front end, panels that break off, polished cabin and boot, new seats, airbag and belts, lamp damage, dirt and rust, clean crumpling, a new front and new mirrors, seventeen further cars from taxi and rally to the 270B and the first three tuner cars) and the 200B Black Edition made with it await their test drive.
 
 **Scharf 270B**: see the [build log](builds/270B.md).
 
@@ -34,7 +34,8 @@ Suggested order: Pfeil 1500, Pfeil 2, Gleiter L, Brandt, Typ 4 Roadster, Typ 1, 
 ## Later
 
 - Race and time-trial versions
-- Sperber, Rauhfeld and Wolfrath cars
+- 230B, 230TB and 270TB in Automation (trials exist in the BeamNG version, see [270TB](builds/270TB.md))
+- Sperber, Rauhfeld and Wolfrath cars in Automation (the B2 2.8, 3.4 and Sturm exist in the BeamNG version of the 200B)
 - Successors: Messer, Dolch, Säbel, Schwert, Degen
 - Diesel families D and E
 
