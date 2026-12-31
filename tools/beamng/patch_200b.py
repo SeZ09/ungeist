@@ -424,7 +424,7 @@ def main(src, dst):
             ("travel", "200B Travel", "Steel wheels, roof rack with luggage, tow bar, mud flaps, yellow fog lamps and blue velour.", 13700,
              part("scharf_rack", "luggage") | part("scharf_tow", "ball") | part("scharf_flaps", "rubber") | part("scharf_fogs", "yellow") | seats("blue_cloth") | feet("steel"), "Elfenbein", {}),
             ("sport", "200B Sport", "Lower, stiffer springs, limited-slip differential, short final drive, fog lamps, black interior.", 14900,
-             legs("sport") | locked | part("scharf_fogs", "white") | seats("black_cloth"), "Rauchsilber", {"0-100 km/h": 9.6, "Top Speed": 55.6}),
+             legs("sport") | locked | part("scharf_fogs", "white") | part("scharf_wheel", "sport") | seats("black_cloth"), "Rauchsilber", {"0-100 km/h": 9.6, "Top Speed": 55.6}),
             ("handling", "200B Handling Test", "Looks like any 200B. Slightly stiffer springs, firmer dampers, stronger anti-roll bars, quicker steering, 10 mm lower.", 13400,
              legs("tight") | {f"Camso_swaybar_{s}": f"Camso_swaybar_{s}_race_{uid}" for s in ("F_strut", "R_doublewishbone")}, "Rauchsilber", {"vars": extras.TIGHT}),
             ("sunroof", "200B Sunroof", "Pop-up glass sunroof and beige velour. Click the latch, or give the sunroof a key.", 13500,
@@ -438,7 +438,7 @@ def main(src, dst):
              part("scharf_sign", "school") | part("scharf_equipment", "pedals") | part("scharf_livery", "school") | seats("black_cloth") | feet("steel"), "Rauchsilber", {}),
             ("rally", "200B Rally", "Black Edition engine, roll cage, buckets, driving lamps, sump guard, raised suspension and gravel tyres.", 31500,
              part("scharf_seats", "bucket") | part("scharf_equipment", "cage") | part("scharf_fogs", "rally") | part("scharf_guard", "plate") | part("scharf_flaps", "rubber")
-             | part("scharf_livery", "rally") | part("scharf_dirt", "gravel") | seats("black_cloth") | feet("gravel") | legs("rally") | locked | {"Camso_Engine": f"Camso_Engine_black_{uid}"}, "Polarweiß",
+             | part("scharf_livery", "rally") | part("scharf_wheel", "sport") | part("scharf_dirt", "gravel") | seats("black_cloth") | feet("gravel") | legs("rally") | locked | {"Camso_Engine": f"Camso_Engine_black_{uid}"}, "Polarweiß",
              quick | {"0-100 km/h": 8.6, "Top Speed": 55.6, "Weight": base["Weight"] - 15}),
             ("270b", "270B", "2.7 straight-six with 165 hp, ABS, alloy wheels, gas dampers, walnut and blue velour.", 16900,
              engined("270") | part("scharf_badge", "270b") | part("scharf_wood", "walnut") | feet("270") | legs("gas") | abs_on | seats("blue_cloth"), "Tannengrün",
@@ -447,10 +447,10 @@ def main(src, dst):
              engined("sperber") | part("scharf_badge", "b2") | part("scharf_wood", "walnut") | part("scharf_kit", "sperber") | part("scharf_livery", "sperber") | part("scharf_equipment", "plaque")
              | feet("sperber") | legs("sport") | long_axle | abs_on | seats("black_leather"), "Nachtblau", told("sperber") | {"0-100 km/h": 7.2, "Top Speed": 64.4, "Weight": base["Weight"] + 45}),
             ("rauhfeld", "Rauhfeld 3.4", "The six bored and stroked to 3.4 litres, 235 hp. Black from end to end, no badge, plain wheels.", 33500,
-             engined("rauhfeld") | part("scharf_badge", "none") | part("scharf_look", "shadow") | part("scharf_front", "black") | feet("rauhfeld") | legs("sport") | long_axle | abs_on | seats("black_leather"),
+             engined("rauhfeld") | part("scharf_wheel", "sport") | part("scharf_badge", "none") | part("scharf_look", "shadow") | part("scharf_front", "black") | feet("rauhfeld") | legs("sport") | long_axle | abs_on | seats("black_leather"),
              "Tiefschwarz", told("rauhfeld") | {"0-100 km/h": 6.8, "Top Speed": 66.1, "Weight": base["Weight"] + 50}),
             ("sturm", "Wolfrath Sturm", "Wide body with wing, 2.0 turbo at 0.6 bar, gold three-piece wheels, cream leather and burr walnut.", 38500,
-             engined("sturm") | part("scharf_badge", "none") | part("scharf_look", "shadow") | part("scharf_wood", "burr") | part("scharf_kit", "sturm") | part("scharf_livery", "sturm") | part("scharf_equipment", "boost")
+             engined("sturm") | part("scharf_wheel", "sport") | part("scharf_badge", "none") | part("scharf_look", "shadow") | part("scharf_wood", "burr") | part("scharf_kit", "sturm") | part("scharf_livery", "sturm") | part("scharf_equipment", "boost")
              | feet("sturm") | legs("sport") | long_axle | seats("cream_leather"), "Gewitterviolett", told("sturm") | {"0-100 km/h": 7.9, "Top Speed": 61.1, "Weight": base["Weight"] + 60}),
             ("aged", "200B, Fourteen Years Later", "Seen in 1996: dull paint, rust at the arches and sills, steel wheels, brown cloth. Runs like on the first day.", 1400,
              part("scharf_dirt", "aged") | feet("steel"), "Elfenbein matt", {}),

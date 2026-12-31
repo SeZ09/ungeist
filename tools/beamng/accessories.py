@@ -192,6 +192,7 @@ SLOTS = (("scharf_front", "scharf_front_standard_{uid}", "Front End", True), ("s
          ("scharf_rack", "", "Roof Rack", False), ("scharf_tow", "", "Tow Bar", False), ("scharf_flaps", "", "Mud Flaps", False),
          ("scharf_sign", "", "Roof Sign or Beacon", False), ("scharf_guard", "", "Underbody Guard", False), ("scharf_equipment", "", "Cabin Equipment", False), ("scharf_livery", "", "Lettering and Foils", False), ("scharf_dirt", "", "Dirt", False),
          ("scharf_badge", "scharf_badge_standard_{uid}", "Badge", False), ("scharf_wood", "", "Wood Trim", False), ("scharf_kit", "", "Body Kit", False),
+         ("scharf_wheel", "scharf_wheel_standard_{uid}", "Steering Wheel", True),
          ("skin_interior", "", "Interior Colour", False))
 
 

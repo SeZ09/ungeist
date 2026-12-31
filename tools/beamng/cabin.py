@@ -548,7 +548,8 @@ def build(uid, dae, main, glow):
         kit.stiffen = lambda: accessories.braces(shell, [world(p) for p in rally.JOINTS], rally.TIES)
         kit.skid = lambda: accessories.skid(uid, [world(p) for p in rally.CORNERS], shell, anchors)
         return rally.parts(kit, rally.Looks(glow, looks, extra, glow.plain("rally_white", diffuseColor=[0.82, 0.82, 0.80, 1], roughnessFactor=0.38)))
-    options, more, extra = accessories.parts(uid, glow, looks, paint, row[2], world, body_nodes(main), anchors, fronts, grille_row, [at_work, on_gravel, overhead, in_town, lambda extra, structure: dirt.parts(kit)])
+    main, wheels = wheel_parts(uid, main)
+    options, more, extra = accessories.parts(uid, glow, looks, paint, row[2], world, body_nodes(main), anchors, fronts, grille_row, [wheels, at_work, on_gravel, overhead, in_town, lambda extra, structure: dirt.parts(kit)])
     mesh |= more
     main, k = re.subn(r'(\["scharf_look", [^\n]*\n)', lambda m: m[1] + accessories.slots(uid), main, count=1)
     if k != 1:
@@ -601,11 +602,27 @@ def instruments(uid, looks, world, frames, add, dials):
 def steering(uid, main, mesh, looks, glow):
     """The new wheel turns on the exported one's pivot; the exported needles go."""
     mesh[f"{uid}_steering_wheel"] = wheel.build(looks) + safety.airbag(glow, looks)
+    looks.spoke = glow.plain("spoke", diffuseColor=[0.36, 0.36, 0.37, 1], roughnessFactor=0.38, metallicFactor=0.85)
+    mesh[f"{uid}_sport_wheel"] = wheel.sport(looks)
     main, a = re.subn(r'(\["steering", )"\w*eft_interior_prop_\d+"', rf'\1"{uid}_steering_wheel"', main)
     main, b = re.subn(r'^\s*\["(?:wheelspeed|rpm)", "\w*eft_interior_prop_\d+",.*\n', "", main, flags=re.M)
     if (a, b) != (1, 2):
         raise SystemExit(f"patch failed: steering wheel {a}, needles {b}")
     return main
+
+
+def wheel_parts(uid, main):
+    """The steering wheel becomes a part: the standard one with its emblem, or a sport wheel."""
+    rows = re.findall(r'^\s*\["steering", .*\],?\n', main, re.M)
+    if len(rows) != 2:
+        raise SystemExit(f"patch failed: steering wheel rows {len(rows)}")
+    for r in rows:
+        main = main.replace(r, "", 1)
+    head = accessories.prop_rows([]).replace("\t\t],\n", "")
+    first = next(r for r in rows if f"{uid}_steering_wheel" in r)
+    table = [("scharf_wheel", "standard", "Standard Wheel with Airbag", 0, [], head + "".join(rows) + "\t\t],\n"),
+             ("scharf_wheel", "sport", "Three-Spoke Sport Wheel", 240, [], '\t\t"scharfWheel": {"airbag":false},\n' + head + first.replace("_steering_wheel", "_sport_wheel") + "\t\t],\n")]
+    return main, lambda extra, structure: (table, {})
 
 
 def fittings(uid, main, world, hinged, panes, looks, mesh):

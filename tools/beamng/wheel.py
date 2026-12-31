@@ -5,6 +5,7 @@ driver's right, up, and out along the column towards the driver.
 """
 import math
 
+import panels
 import solid
 from solid import circle, flat, loft, rounded
 from vectors import cross, unit
@@ -203,3 +204,55 @@ def build(looks):
     letters = solid.write(looks.print, "AIRBAG", 4.55, -5.75, .46, .075, lambda u, v: at(u, v, height(u, v) + 0.025), (0, 1, 0))
     column = loft(looks.vinyl, [[at(*p, y) for p in circle(0, 0, r, 40)] for r, y in ((5.6, -0.5), (5.6, 2.6), (5.9, 3.4), (6.6, 4.2), (6.6, 4.9))])
     return rim(looks) + spokes(looks) + horns(looks) + skin + emblem + letters + column
+
+
+HUB, BOLTS = 2.35, 6                                        # how far out the sport wheel's plate lies in the middle
+
+
+def sport(looks):
+    """An accessory wheel of the time: three flat spokes with holes, a horn button, no airbag."""
+    out = rim(looks)
+    dish = lambda r: HUB + (RIM_Y - 0.35 - HUB) * min(1, max(0, (r - 5.6) / 10.2)) ** 0.9
+    thick = 0.30
+    for turn in (0, 180, 270):
+        c, s = math.cos(math.radians(turn)), math.sin(math.radians(turn))
+        place = lambda u, v, y: at(u * c - v * s, u * s + v * c, y)
+        half = lambda r: 2.35 - 0.62 * min(1, max(0, (r - 4.2) / 4.5)) + 0.75 * max(0, (r - 13.6) / 2.9) ** 2
+        ends = [4.2 + 12.3 * i / 30 for i in range(31)]
+        edge = [(r, -half(r)) for r in ends] + [(r, half(r)) for r in reversed(ends)]
+        holes = [[(m + q * math.cos(a), q * math.sin(a)) for a in (2 * math.pi * k / 28 for k in range(28))] for m, q in ((7.9, 0.98), (10.6, 0.98), (13.2, 0.98))]
+        small = panels.fine([(None, [((*p, 0), (0, 0, 1), (0, 0)) for p in t]) for t in solid.sheet(edge, holes)], 0.9)
+        steep = lambda r: (dish(r + 0.05) - dish(r - 0.05)) / 0.1
+        for side in (1, -1):
+            for _, t in small:
+                q = [(place(p[0], p[1], dish(p[0]) + (thick / 2) * side), unit(place(-side * steep(p[0]), 0, side)), (0, 0)) for p, _, _ in t]
+                if solid.dot(cross(solid.sub(q[1][0], q[0][0]), solid.sub(q[2][0], q[0][0])), q[0][1]) < 0:
+                    q.reverse()
+                out.append((looks.spoke, q))
+        mid = lambda line: (sum(p[0] for p in line) / len(line), sum(p[1] for p in line) / len(line))
+        for line, inner in ((edge, 1), *((h, -1) for h in holes)):
+            m = mid(line)
+            for a, b in zip(line, line[1:] + line[:1]):
+                q = [place(*a, dish(a[0]) + thick / 2), place(*b, dish(b[0]) + thick / 2), place(*b, dish(b[0]) - thick / 2), place(*a, dish(a[0]) - thick / 2)]
+                away = place((a[0] + b[0]) / 2 - m[0], (a[1] + b[1]) / 2 - m[1], 0)
+                if inner > 0:                               # square to the edge, not away from the middle
+                    d = (b[0] - a[0], b[1] - a[1])
+                    away = place(d[1], -d[0], 0)
+                n = unit(tuple(e * inner for e in away))
+                if solid.dot(cross(solid.sub(q[1], q[0]), solid.sub(q[2], q[0])), n) < 0:
+                    q.reverse()
+                out += flat(looks.spoke, q, n)
+    ring = lambda r, y, count=64: [at(*p, y) for p in circle(0, 0, r, count)]
+    out += loft(looks.spoke, [ring(5.75, HUB - 0.2), ring(5.75, HUB + 0.12), ring(5.62, HUB + 0.2), ring(3.6, HUB + 0.2)])
+    for i in range(BOLTS):
+        a = math.radians(30 + 360 * i / BOLTS)
+        c = (4.75 * math.cos(a), 4.75 * math.sin(a))
+        bolt = lambda r, y: [at(c[0] + p[0], c[1] + p[1], y) for p in circle(0, 0, r, 18)]
+        out += loft(looks.chrome, [bolt(0.44, HUB + 0.2), bolt(0.44, HUB + 0.42), bolt(0.34, HUB + 0.52), bolt(0.22, HUB + 0.52)]) + loft(looks.dark, [bolt(0.22, HUB + 0.52), bolt(0.20, HUB + 0.30), bolt(0, HUB + 0.30)])
+    # The horn button.
+    out += loft(looks.vinyl, [ring(3.75, HUB + 0.1), ring(3.75, HUB + 0.75), ring(3.62, HUB + 0.95), ring(3.3, HUB + 1.02), ring(3.12, HUB + 0.92)])
+    out += loft(looks.dark, [ring(3.12, HUB + 0.92), ring(2.95, HUB + 1.12), ring(2.4, HUB + 1.32), ring(1.5, HUB + 1.45), ring(0, HUB + 1.5)])
+    for path in HORN:
+        out += solid.pen(looks.print, [(1.9 * a, 1.9 * b) for a, b in path], 0.12, lambda u, v: at(u, v, HUB + 1.52 - 0.021 * (u * u + v * v)), (0, 1, 0))
+    column = [(5.2, -0.5), (5.2, 1.2), (4.4, 1.7), (4.4, HUB)]
+    return out + loft(looks.vinyl, [ring(r, y, 40) for r, y in column])

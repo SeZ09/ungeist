@@ -37,7 +37,14 @@ local function show()
   for side, on in pairs(buckled) do electrics.values["scharf_belt_" .. side] = on and 1 or 0 end
 end
 
+-- A sport wheel has no airbag.
+local function hasBag()
+  local wheel = v and v.data and v.data.scharfWheel
+  return not (type(wheel) == "table" and wheel.airbag == false)
+end
+
 local function fire()
+  if not hasBag() then return end
   fired, since = true, 0
   local s = source(BANG, "AudioDefault3D")
   if s then
