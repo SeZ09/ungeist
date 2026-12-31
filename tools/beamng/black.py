@@ -190,7 +190,7 @@ def badge(material, skin, text="BLACK EDITION", start=35.5, foot=66.6, high=HIGH
 
 def exhaust(looks):
     """Twin 80 mm tail pipes and a rear box that hides the standard one."""
-    out = panels.box(looks.dark, (-69, -230.5, 1.2), (-48, -204, 10.6))
+    out = solid.case(looks.satin, (-68.6, -229.5, 1.6), (-48.4, -204, 10.6), 3.6, 0.8, 6)
     for x in (-63.2, -54.0):
         pipe = finish.rod(looks.chrome, (x, -228, 5.9), (x, -242.5, 5.9), 4.0, 24)
         mouth = [t for t in pipe if all(p[1] < -242 for p, _, _ in t[1])]

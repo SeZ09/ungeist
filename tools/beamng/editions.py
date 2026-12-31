@@ -29,6 +29,8 @@ ENGINES = {
                            gain=((0, 1.34), (1500, 1.35), (3000, 1.385), (4200, 1.41), (5200, 1.40), (5800, 1.375), (6200, 1.32), (6700, 1.18))),
     "sperber": SimpleNamespace(code="G28R6-20N65-S1", title="Sperber B2 2.8", redline=6500, value=14500, boost=None,
                                gain=((0, 1.32), (1500, 1.34), (2800, 1.41), (4000, 1.50), (5000, 1.58), (6000, 1.65), (6500, 1.62), (6700, 1.58))),
+    "rauhfeld": SimpleNamespace(code="RF34-235", title="Rauhfeld 3.4", redline=6200, value=16800, boost=None,
+                                gain=((0, 1.68), (1500, 1.72), (3000, 1.80), (4500, 1.87), (5500, 1.93), (6000, 1.94), (6200, 1.90), (6700, 1.70))),
     "sturm": SimpleNamespace(code="G20R6-20T62-W1", title="Wolfrath Sturm", redline=6200, value=12500,
                              gain=((0, 0.95), (6700, 0.95)), boost=((0, 0.0), (1400, 0.02), (2000, 0.14), (2600, 0.36), (3200, 0.55), (4800, 0.60), (5600, 0.62), (6700, 0.58)))}
 
@@ -68,6 +70,7 @@ def abs_part(uid):
 
 WHEELS = {"270": ("Ungeist Alloy 6.5J x 15, 205/60 R15", "270B", {"F": 205, "R": 205}, {"F": 0, "R": 0}, 1.02),
           "sperber": ("Sperber Twenty-Spoke 7J x 15, 215/60 R15", "Sperber B2", {"F": 215, "R": 215}, {"F": 0.004, "R": 0.006}, 1.04),
+          "rauhfeld": ("Rauhfeld Disc 7.5J x 15, 225/60 R15", "Rauhfeld", {"F": 225, "R": 225}, {"F": 0.008, "R": 0.010}, 1.06),
           "sturm": ("Wolfrath Three-Piece 8J and 9J x 15, 225/55 and 245/50 R15", "Wolfrath", {"F": 225, "R": 245}, {"F": 0.018, "R": 0.026}, 1.06)}
 BARREL = [(18.4, -5.6), (19.5, -5.6), (19.5, -4.6), (18.4, -3.9), (17.4, -2.0), (17.4, 2.2), (18.3, 4.6), (18.8, 6.6), (19.5, 7.6), (19.5, 8.7), (19.2, 9.0)]
 
@@ -154,6 +157,16 @@ def spoke_wheel(k, shift):
     return [(m, [((p[0] + shift, *p[1:]), n, uv) for p, n, uv in t]) for m, t in out]
 
 
+def disc_wheel(k, shift):
+    """A plain dark disc with ten round holes and a narrow bright lip."""
+    out = lathe(k.graphite, (0, 0, 0), (1, 0, 0), BARREL[:8], 80) + lathe(k.chrome, (0, 0, 0), (1, 0, 0), [(19.5, 7.6), (19.5, 8.9), (19.2, 9.2), (18.9, 9.0), (18.75, 8.3)], 96)
+    out += lathe(k.graphite, (0, 0, 0), (1, 0, 0), [(18.75, 8.3), (18.4, 7.7), (17.8, 7.5), (17.2, 7.5)], 80)
+    line = ((0, 5.3), (5.2, 5.3), (6.8, 6.2), (9.5, 7.1), (12.5, 7.6), (15, 7.7), (17.4, 7.5))
+    out += face(k.graphite, k.black, 10, wedge(10, 17.2), [circle(13.4, 0, 1.45, 24)], between(line), deep=2.2)
+    out += bolts(k.steel, 5.2, 5, 5.0, 0.85) + lathe(k.black, (5.2, 0, 0), (1, 0, 0), [(3.1, 0), (3.1, 0.9), (2.8, 1.2), (0, 1.3)], 48)
+    return [(m, [((p[0] + shift, *p[1:]), n, uv) for p, n, uv in t]) for m, t in out]
+
+
 def dish_wheel(k, shift):
     """A gold lattice deep inside a polished rim, held by thirty bolts."""
     lip = [(19.5, 7.6), (19.5, 9.4), (19.2, 9.8), (18.8, 9.6), (18.5, 8.6), (17.9, 7.6), (17.5, 5.0), (17.4, 2.2), (16.9, 1.6), (15.6, 1.5)]
@@ -169,7 +182,7 @@ def dish_wheel(k, shift):
 def wheels(uid, k, texts):
     """Part files like the exported ones, with another wheel, wider tyres and the wheel further out."""
     import re
-    draw, out, mesh = {"270": blade_wheel, "sperber": spoke_wheel, "sturm": dish_wheel}, {}, {}
+    draw, out, mesh = {"270": blade_wheel, "sperber": spoke_wheel, "rauhfeld": disc_wheel, "sturm": dish_wheel}, {}, {}
     for key, (title, maker, wide, apart, grip) in WHEELS.items():
         for axle, text in texts.items():
             name, end = re.search(rf'"({uid}_wheel_\w+)"', text)[1], {"F": "front", "R": "rear"}[axle]
@@ -361,6 +374,7 @@ class Looks:
         self.silver = glow.plain("alloy", diffuseColor=[0.60, 0.60, 0.61, 1], roughnessFactor=0.26, metallicFactor=0.85)
         self.shadow = glow.plain("alloy_shadow", diffuseColor=[0.16, 0.16, 0.165, 1], roughnessFactor=0.5, metallicFactor=0.5)
         self.gold = glow.plain("alloy_gold", diffuseColor=[0.62, 0.42, 0.13, 1], roughnessFactor=0.28, metallicFactor=0.8)
+        self.graphite = glow.plain("alloy_graphite", diffuseColor=[0.050, 0.050, 0.054, 1], roughnessFactor=0.30, metallicFactor=0.5)
         self.steel, self.vinyl, self.red = looks.steel, looks.vinyl, looks.red
         self.wood = {n: glow.plain(n, diffuseMap=f"scharf_{n}_d.dds", normalMap=f"scharf_{n}_n.dds", diffuseColor=[*tint, 1], roughnessFactor=0.30, clearCoatFactor=1, clearCoatRoughnessFactor=0.06)
                      for n, tint in (("walnut", (0.62, 0.55, 0.50)), ("burr", (1.0, 0.92, 0.82)))}
@@ -386,7 +400,7 @@ def parts(kit, k):
                 rows.append((n, g))
         return rows
     ahead, behind = (lambda q: q[1] > 185), (lambda q: q[1] < -187)
-    chin = lambda d, low, mat: skirt(mat, front, 160, 11.0, (17.0, 163.0), [(-2.0, 12.6), (0.2, 12.2), (0.35 + 0.45 * d, 7.0), (d, low + 0.9), (d + 0.1, low + 0.2), (d - 0.5, low), (-1.5, low + 1.4), (-3.0, 6.0)], ahead)
+    chin = lambda d, low, mat: skirt(mat, front, 160, 11.0, (17.0, 163.0), [(-2.0, 13.4), (0.55, 13.0), (0.95, 12.4), (0.8 + 0.42 * d, 7.0), (d, low + 0.9), (d + 0.1, low + 0.2), (d - 0.5, low), (-1.5, low + 1.4), (-3.0, 6.0)], ahead)
     apron = lambda d, low: skirt(k.paint, rear, -156, 11.0, (-12.0, -168.0), [(-2.0, 20.0), (0.2, 18.4), (0.5 + 0.18 * d, 13.6), (0.6 + 0.55 * d, 8.0), (d, low + 1.0), (d - 0.3, low), (-1.5, low + 0.8), (-3.0, 6.0)], behind)
     # Wolfrath: everything.
     wide = flares(k.paint, sheets.sheets)
@@ -422,7 +436,7 @@ def parts(kit, k):
     table.append(("scharf_livery", "sperber", "Sperber Pinstripes", 160, add("sperber_lines", lines), ""))
     # Badges on the boot lid.
     lid = kit.skins["boot"]
-    for key, title, text, mat, more in (("200b", "200B", "200B", kit.badge, []), ("200b_black", "200B, Black", "200B", k.black, []), ("270b", "270B", "270B", kit.badge, []),
+    for key, title, text, mat, more in (("standard", "200B", "200B", kit.badge, []), ("black", "200B, Black", "200B", k.black, []), ("270b", "270B", "270B", kit.badge, []),
                                         ("b2", "Sperber B2 2.8", "B2 2.8", k.chrome, sheets.text(k.chrome, "scharf_boot", "rear", "SPERBER", 47.0, 68.6, 2.9, 0.46, lift=0.3, gap=.36))):
         table.append(("scharf_badge", key, f"Badge: {title}", 20, add(f"badge_{key}", {"scharf_boot": black.badge(mat, lid, text, -58, high=3.3, edge=kit.edge)[0] + more,
                                                                                 "CarBody": dash.script(k.chrome, text) if key != "b2" else []}), ""))

@@ -101,6 +101,47 @@ def frame(looks):
         + line([(0.58, 0.58), (1.00, 0.55), (1.18, 0.42), (1.22, -0.2)], looks.satin)
 
 
+BRAKE_X, BRAKE_Y = -2.1, (14.9, 27.6)                        # the handbrake's slot in the console
+
+
+def handbrake(looks):
+    """A leather grip with a push button on a flat steel arm, and the framed slot it stands in. Returns (lever, slot)."""
+    x, (y0, y1) = BRAKE_X, BRAKE_Y
+    mid = (y0 + y1) / 2
+    p = Panel((x, mid, CONSOLE), (1, 0, 0), (0, 1, 0))
+    half = (y1 - y0) / 2
+    edge = lambda inset: rounded(-1.95 + inset, -half + inset, 1.95 - inset, half - inset, max(0.2, 0.9 - 0.6 * inset), 6)
+    slot = loft(looks.satin, [p.ring(edge(i), n) for i, n in ((0, -0.3), (0, 0.22), (0.08, 0.36), (0.22, 0.42), (0.40, 0.40), (0.48, 0.25))])
+    # Soft leather with a slit, a little raised along it.
+    slot += loft(looks.boot, [p.ring(edge(i), n) for i, n in ((0.46, 0.20), (0.75, 0.34), (1.1, 0.52), (1.45, 0.72), (1.62, 0.76))])
+    slot += loft(looks.gap, [p.ring(edge(i), n) for i, n in ((1.62, 0.76), (1.70, 0.55), (1.80, 0.2))]) + solid.disc(looks.gap, p.ring(edge(1.80), 0.2))
+    for s in (-1, 1):
+        line = [p.at(s * 0.62, v, 0.71) for v in (-half + 1.5, 0, half - 1.5)]
+        slot += stitches(looks, line, [p.n, p.n], 0.26, 0.16, 0.05, 0.03)
+    a, b = (x, 15.9, 46.0), (x, 28.0, 49.3)
+    axis = unit(solid.sub(b, a))
+    up = unit(cross((1, 0, 0), axis))
+    long = math.dist(a, b)
+    ring = lambda t, wide, high, sides=40: [tuple(o + axis[i] * t + (wide * math.cos(q), 0, 0)[i] + up[i] * high * math.sin(q) for i, o in enumerate(a))
+                                            for q in (-2 * math.pi * k / sides for k in range(sides))]
+    lever = loft(looks.nappa, [ring(t * long, w, h) for t, w, h in ((0.02, 0.95, 1.02), (0.05, 1.12, 1.20), (0.12, 1.22, 1.32), (0.28, 1.28, 1.38), (0.46, 1.22, 1.30), (0.62, 1.16, 1.22),
+                                                                  (0.78, 1.20, 1.26), (0.90, 1.28, 1.36), (0.965, 1.24, 1.30), (1.0, 1.04, 1.08))])
+    lever += loft(looks.satin, [ring(-0.55, 0.70, 0.78), ring(-0.50, 0.92, 1.0), ring(0.2, 1.0, 1.08), ring(0.42, 0.92, 1.0)]) + solid.disc(looks.satin, ring(-0.55, 0.70, 0.78)[::-1])
+    lever += loft(looks.chrome, [ring(long - 0.10, 1.00, 1.04), ring(long + 0.10, 1.00, 1.04), ring(long + 0.22, 0.90, 0.94), ring(long + 0.22, 0.62, 0.62), ring(long + 1.05, 0.60, 0.60),
+                                 ring(long + 1.20, 0.50, 0.50)]) + solid.disc(looks.chrome, ring(long + 1.20, 0.50, 0.50))
+    seam = [tuple(o + axis[i] * t * long - up[i] * h * 1.005 for i, o in enumerate(a)) for t, h in ((0.12, 1.32), (0.28, 1.38), (0.46, 1.30), (0.62, 1.22), (0.78, 1.26), (0.90, 1.36))]
+    for s in (-1, 1):
+        lever += stitches(looks, [(q[0] + s * 0.16, *q[1:]) for q in seam], [tuple(-c for c in up)] * 5, 0.24, 0.15, 0.05, 0.03)
+    # The arm, bent, down into the console.
+    bar = [(9.5, 33.0), (15.2, 38.0), (17.3, 42.0), (17.6, 45.0), (18.6, 46.7)]
+    out = []
+    for (ya, za), (yb, zb) in zip(bar, bar[1:]):
+        out.append((ya, za, unit((0, yb - ya, zb - za))))
+    out.append((*bar[-1], out[-1][2]))
+    rings = [[(x + sx * 0.32, y - d[2] * sy * 0.85, z + d[1] * sy * 0.85) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for y, z, d in out]
+    return lever + solid.outward(loft(looks.arm, rings, smooth=False)), slot
+
+
 def pad(looks, p, half_wide, half_high, ribs):
     """Ribbed rubber in a steel tray."""
     edge = lambda grow: rounded(-half_wide - grow, -half_high - grow, half_wide + grow, half_high + grow, 0.9 + grow, 5)

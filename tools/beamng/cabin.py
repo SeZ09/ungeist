@@ -396,6 +396,8 @@ def build(uid, dae, main, glow):
     stick = controls.knob([t for t in whole if t not in plate and t not in gaiter], looks, inside.SHIFT)
     plate, gaiter = controls.frame(looks), controls.gaiter(looks)
     tris |= controls.pedals(looks)
+    tris["handbrake"], slot = controls.handbrake(looks)
+    fixtures += slot
 
     mesh, props = {}, []
 

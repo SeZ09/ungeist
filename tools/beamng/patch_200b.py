@@ -28,6 +28,7 @@ import plate
 import safety
 import selector
 import skins
+import sound
 import surfaces
 import textures
 
@@ -272,6 +273,11 @@ def main(src, dst):
     source = next(p for p in car.glob("eng_*/camso_engine_*.jbeam"))
     engine, n = re.subn(r'"mainGain": 6,', f'"mainGain": {LOUDNESS},', source.read_text())
     need(n == 1, "engine loudness")
+    code = re.search(r'"Camso_Engine_(\w+)"\s*:\s*\{', engine)[1]
+    engine, n = re.subn(rf'^(\s*)(\["Camso_Turbo_{code}", .*)$', r'\1\2\n\1["scharf_sound", "", "Exhaust Sound"],', engine, count=1, flags=re.M)
+    need(n == 1, "slot for the sound")
+    for name, data in sound.files(sound.exported([p.relative_to(src).as_posix() for p in src.rglob("EXH_*.wav")], lambda n: (src / n).read_bytes())).items():
+        new[name] = data
     put(source.relative_to(car).as_posix(), engine)
     text, power, torque = black.engine(uid, engine)
     log.append(f"Black Edition: {power[0]:.1f} hp at {power[1]:.0f}, {torque[0]:.0f} Nm at {torque[1]:.0f}")
@@ -283,7 +289,7 @@ def main(src, dst):
         put(f"{uid}/scharf_engine_{key}_{uid}.jbeam", text)
         (hp, at), (nm, low) = figures[key]
         log.append(f"{spec.title}, {spec.code}: {hp:.1f} hp at {at:.0f}, {nm:.0f} Nm at {low:.0f}")
-    kits = editions.turbocharger(uid, re.search(r'"Camso_Engine_(\w+)"\s*:\s*\{', engine)[1]) | editions.abs_part(uid)
+    kits = editions.turbocharger(uid, code) | editions.abs_part(uid) | sound.part(uid)
     for name, data in textures.files().items():
         put(name, data)
     at = main_file.index("\n", main_file.index('"glowMap"')) + 1
@@ -362,7 +368,7 @@ def main(src, dst):
                       "Elfenbein": paint((0.80, 0.73, 0.55), 0.0, 0.4),
                       "Nachtschwarz": paint((0.006, 0.006, 0.008), 0.2, 0.12),
                       "Elfenbein matt": paint((0.55, 0.51, 0.40), 0.0, 0.62), "Polarweiß": paint((0.80, 0.80, 0.78), 0.0, 0.35),
-                      "Nachtblau": paint((0.010, 0.022, 0.075), 0.45, 0.25), "Gewitterviolett": paint((0.075, 0.018, 0.115), 0.55, 0.28), **paints}
+                      "Nachtblau": paint((0.010, 0.022, 0.075), 0.45, 0.25), "Tiefschwarz": paint((0.003, 0.003, 0.0035), 0.0, 0.06), "Gewitterviolett": paint((0.075, 0.018, 0.115), 0.55, 0.28), **paints}
     put("info.json", dump(info))
 
     cfg = json.loads((car / f"info_{uid}.json").read_text())
@@ -408,7 +414,7 @@ def main(src, dst):
     quick = {"Power": round(power[0]), "PowerPeakRPM": round(power[1]), "Torque": round(torque[0]), "TorquePeakRPM": round(torque[1])}
     lazy = {"Camso_Transmission": f"Camso_Transmission_automatic_{uid}", "Camso_finaldrive_rear": f"Camso_finaldrive_rear_automatic_{uid}"}
     locked = {"Camso_differential_rear": f"Camso_differential_rear_lsd_{uid}", "Camso_finaldrive_rear": f"Camso_finaldrive_rear_sport_{uid}"}
-    engined = lambda key: {"Camso_Engine": f"Camso_Engine_{key}_{uid}"}
+    engined = lambda key: {"Camso_Engine": f"Camso_Engine_{key}_{uid}", "scharf_sound": f"scharf_sound_six_{uid}"}
     abs_on = {"Camso_ABS": f"Camso_ABS_scharf_{uid}"}
     long_axle = {"Camso_differential_rear": f"Camso_differential_rear_lsd_{uid}"}
     told = lambda key: dict(zip(("Power", "PowerPeakRPM", "Torque", "TorquePeakRPM"), (round(v) for pair in figures[key] for v in pair)))
@@ -440,6 +446,9 @@ def main(src, dst):
             ("sperber", "Sperber B2 2.8", "Sperber's 2.8 with 200 hp, limited-slip differential, twenty-spoke wheels, pinstripes, black leather. Number 28.", 29800,
              engined("sperber") | part("scharf_badge", "b2") | part("scharf_wood", "walnut") | part("scharf_kit", "sperber") | part("scharf_livery", "sperber") | part("scharf_equipment", "plaque")
              | feet("sperber") | legs("sport") | long_axle | abs_on | seats("black_leather"), "Nachtblau", told("sperber") | {"0-100 km/h": 7.2, "Top Speed": 64.4, "Weight": base["Weight"] + 45}),
+            ("rauhfeld", "Rauhfeld 3.4", "The six bored and stroked to 3.4 litres, 235 hp. Black from end to end, no badge, plain wheels.", 33500,
+             engined("rauhfeld") | part("scharf_badge", "none") | part("scharf_look", "shadow") | part("scharf_front", "black") | feet("rauhfeld") | legs("sport") | long_axle | abs_on | seats("black_leather"),
+             "Tiefschwarz", told("rauhfeld") | {"0-100 km/h": 6.8, "Top Speed": 66.1, "Weight": base["Weight"] + 50}),
             ("sturm", "Wolfrath Sturm", "Wide body with wing, 2.0 turbo at 0.6 bar, gold three-piece wheels, cream leather and burr walnut.", 38500,
              engined("sturm") | part("scharf_badge", "none") | part("scharf_look", "shadow") | part("scharf_wood", "burr") | part("scharf_kit", "sturm") | part("scharf_livery", "sturm") | part("scharf_equipment", "boost")
              | feet("sturm") | legs("sport") | long_axle | seats("cream_leather"), "Gewitterviolett", told("sturm") | {"0-100 km/h": 7.9, "Top Speed": 61.1, "Weight": base["Weight"] + 60}),

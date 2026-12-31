@@ -144,6 +144,12 @@ def lathe(mat, centre, axis, profile, sides=24):
     return loft(mat, [p and ring(p) for p in profile])
 
 
+def outward(tris):
+    """A closed body with its faces towards the outside, whichever way it was drawn."""
+    size = sum(p[0] * (q[1] * r[2] - q[2] * r[1]) - p[1] * (q[0] * r[2] - q[2] * r[0]) + p[2] * (q[0] * r[1] - q[1] * r[0]) for _, ((p, *_), (q, *_), (r, *_)) in tris)
+    return tris if size > 0 else [(m, [(p, tuple(-c for c in n), uv) for p, n, uv in t[::-1]]) for m, t in tris]
+
+
 def curve(points, steps=6):
     """A smooth line through the points."""
     ends = [mix(points[1], points[0], 1.5), *points, mix(points[-2], points[-1], 1.5)]
