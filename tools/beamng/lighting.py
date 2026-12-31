@@ -97,6 +97,8 @@ class Glow:
         mat = copy.deepcopy(self.old[self.full[base]])
         mat["name"] = mat["mapTo"] = key
         mat["Stages"][0].update(stage)
+        if "opacityMap" in stage:                           # drawn for our own parts, which have one layout; the export's mask uses a second
+            mat["Stages"][0].pop("opacityMapUseUV", None)
         self.new[key] = mat
         return key
 

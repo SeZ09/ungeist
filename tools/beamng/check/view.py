@@ -1,0 +1,298 @@
+"""Pictures of the finished mod, without the game.
+
+    python3 view.py mod.zip picture.png [-c columns] [-s 900x600] job job ...
+
+A job is  car|eye|at|angle|options , all lengths in metres, x to the car's left, y to the rear:
+    "sturm|3.4,-4.4,1.7|0,-0.6,0.65|36|open=door_fl,boot hide=seat on=highbeam_filament"
+Needs numpy, Pillow, moderngl and a software OpenGL (Mesa).
+"""
+import argparse
+import math
+import re
+import sys
+
+import moderngl
+import numpy as np
+from PIL import Image
+
+from car import Car, Mod
+
+VERTEX = """
+#version 330
+in vec3 p; in vec3 n; in vec4 t; uniform mat4 vp; uniform mat4 lit; uniform bool second; out vec3 P; out vec3 N; out vec2 T; out vec2 T2; out vec4 L;
+void main(){P=p;N=n;T=vec2(t.x,1.-t.y);T2=second?vec2(t.z,1.-t.w):T;L=lit*vec4(p,1);gl_Position=vp*vec4(p,1);}
+"""
+SHADOW = ("#version 330\nin vec3 p; in vec4 t; uniform mat4 vp; uniform bool second; out vec2 T; void main(){T=second?vec2(t.z,1.-t.w):vec2(t.x,1.-t.y);gl_Position=vp*vec4(p,1);}",
+          "#version 330\nin vec2 T; uniform sampler2D om; uniform float cut; void main(){if(cut>0&&texture(om,T).r<cut)discard;}")
+FRAGMENT = """
+#version 330
+in vec3 P; in vec3 N; in vec2 T; in vec2 T2; in vec4 L; out vec4 O;
+uniform vec3 eye, base, glow; uniform float rough, metal, coat, alpha, cut, bump, night; uniform vec4 has; uniform bool soft;
+uniform sampler2D cm, nm, rm, om; uniform sampler2DShadow sh;
+const vec3 S=normalize(vec3(.45,-.55,.75));
+vec3 lin(vec3 c){return pow(c,vec3(2.2));}
+vec3 sky(vec3 d,float r){                                       // a bright hall: floor, wall, ceiling lights
+  float h=d.z; float k=.03+r*.55;
+  vec3 c=mix(vec3(.20,.20,.205),vec3(.52,.56,.62),smoothstep(-k,k,h));
+  c=mix(c,vec3(.95,.97,1.),smoothstep(.25-k,.75+k,h)*.65);
+  float w=smoothstep(.62-k,.62+k,h)*(1.-smoothstep(.90-k,.90+k,h));
+  return c+vec3(1.25)*w*(1.-r*.75);}
+float ggx(float nh,float r){float a=r*r;a*=a;float d=nh*nh*(a-1.)+1.;return a/(3.1416*d*d);}
+void main(){
+  float a=alpha; vec4 tex=vec4(1);
+  if(has.x>0){tex=texture(cm,T);} if(has.w>0){float o=texture(om,T2).r; if(cut>0){if(o<cut)discard;}else a*=o;} else if(has.x>0){if(cut>0){if(tex.a<cut)discard;}else if(soft)a*=tex.a;}
+  vec3 c=base*(has.x>0?lin(tex.rgb):vec3(1)); float r=clamp(rough*(has.z>0?texture(rm,T).g:1.),.03,1.);
+  vec3 n=normalize(N), v=normalize(eye-P); if(dot(n,v)<0)n=-n;
+  vec3 flat_=n;
+  if(has.y>0){vec3 q1=dFdx(P),q2=dFdy(P);vec2 s1=dFdx(T),s2=dFdy(T);vec3 q2p=cross(q2,n),q1p=cross(n,q1);
+    vec3 tt=q2p*s1.x+q1p*s2.x,bb=q2p*s1.y+q1p*s2.y;float m=max(dot(tt,tt),dot(bb,bb));
+    if(m>0){float k=inversesqrt(m);vec3 x=texture(nm,T).rgb*2.-1.;x.xy*=bump;x.z=sqrt(max(1.-dot(x.xy,x.xy),.05));n=normalize(tt*k*x.x+bb*k*x.y+n*x.z);}}
+  float nv=max(dot(n,v),.02); vec3 f0=mix(vec3(.04),c,metal);
+  vec3 q=L.xyz*.5+.5; float s=0; for(int i=-1;i<2;i++)for(int j=-1;j<2;j++)s+=texture(sh,vec3(q.xy+vec2(i,j)/2048.,q.z-.0012)); s/=9.;
+  float nl=max(dot(n,S),0)*s; vec3 h=normalize(S+v);
+  vec3 F=f0+(max(vec3(1.-r),f0)-f0)*pow(1.-nv,5.);
+  vec3 amb=mix(vec3(.30,.30,.31),vec3(.62,.65,.70),n.z*.5+.5)*(.62+.38*s);
+  vec3 col=(1.-metal)*c*(amb*.75+nl*1.35)+sky(reflect(-v,n),r)*F*(.55+.45*s)+min(ggx(max(dot(n,h),0),max(r,.12)),30.)*F*nl*.25;
+  if(coat>0){float cf=.04+.96*pow(1.-max(dot(flat_,v),0),5.);col=col*(1.-cf)+sky(reflect(-v,flat_),.02)*cf;}
+  col*=mix(1.,.06,night); col+=glow;
+  col=col*(2.51*col+.03)/(col*(2.43*col+.59)+.14); O=vec4(pow(clamp(col,0,1),vec3(1/2.2)),a);}
+"""
+
+
+def look(eye, at, up=(0, 0, 1)):
+    f = np.subtract(at, eye).astype(float)
+    f /= np.linalg.norm(f)
+    r = np.cross(f, up)
+    r /= np.linalg.norm(r)
+    m = np.eye(4)
+    m[:3, :3] = r, np.cross(r, f), -f
+    m[:3, 3] = -m[:3, :3] @ np.array(eye, float)
+    return m
+
+
+def lens(fov, aspect, near=0.03, far=60):
+    t = 1 / math.tan(math.radians(fov) / 2)
+    return np.array([[t / aspect, 0, 0, 0], [0, t, 0, 0], [0, 0, (far + near) / (near - far), 2 * far * near / (near - far)], [0, 0, -1, 0]])
+
+
+class Studio:
+    def __init__(self, mod, size):
+        self.mod, self.size = mod, size
+        self.gl = moderngl.create_standalone_context(backend="egl")
+        self.prog = self.gl.program(vertex_shader=VERTEX, fragment_shader=FRAGMENT)
+        self.dark = self.gl.program(vertex_shader=SHADOW[0], fragment_shader=SHADOW[1])
+        self.parts, self.mats, self.meshes = mod.parts(), mod.materials(), mod.meshes()
+        self.textures, self.files = {}, {}
+        for n in mod.names:
+            if n.lower().endswith((".dds", ".png")):
+                self.files[n.split("/")[-1].lower()] = n
+        self.shadow = self.gl.depth_texture((2048, 2048))
+        self.shadow.compare_func = "<="
+        self.shade = self.gl.framebuffer(depth_attachment=self.shadow)
+        self.many = self.gl.framebuffer([self.gl.renderbuffer(size, 4, samples=4)], self.gl.depth_renderbuffer(size, samples=4))
+        self.one = self.gl.framebuffer([self.gl.renderbuffer(size, 4)])
+
+    def texture(self, name):
+        name = name.split("/")[-1].lower()
+        if name not in self.textures:
+            got = None
+            if name in self.files:
+                def work(data):
+                    import io
+                    im = Image.open(io.BytesIO(data))
+                    im = im.convert("RGBA")
+                    limit = 4096 if "stamp" in name else 1024
+                    if max(im.size) > limit:
+                        im = im.resize((min(im.width, limit), min(im.height, limit)), Image.BOX)
+                    return im.size, im.tobytes()
+                size, data = self.mod.cached(self.files[name], work)
+                got = self.gl.texture(size, 4, data)
+                got.build_mipmaps()
+                got.anisotropy = 8
+            self.textures[name] = got
+        return self.textures[name]
+
+    def material(self, name, car, on):
+        skin = car.skin
+        if skin and f"{name}.skin_interior.{skin}" in self.mats:
+            name = f"{name}.skin_interior.{skin}"
+        k, row = 0, self.lamps.get(name)
+        if row:
+            total = sum(on.get(f, 0) * w for f, w in row["simpleFunction"].items()) if isinstance(row["simpleFunction"], dict) else on.get(row["simpleFunction"], 0)
+            k = min(1, total)
+            name = row["on"] if k > 0 else row["off"]
+        m = self.mats.get(name, {})
+        s = (m.get("Stages") or [{}])[0]
+        colour = s.get("diffuseColor", [.5, .5, .5, 1])
+        d = {"base": [c ** 2.2 for c in colour[:3]], "rough": s.get("roughnessFactor", .5), "metal": s.get("metallicFactor", 0), "coat": 0, "alpha": 1.0,
+             "cut": 0.0, "bump": s.get("normalMapStrength", 1), "glow": [c * k for c in s.get("emissiveFactor", [0, 0, 0])[:3]],
+             "cm": s.get("diffuseMap"), "nm": s.get("normalMap"), "rm": s.get("roughnessMap"), "om": s.get("opacityMap"), "clear": bool(m.get("translucent")), "second": bool(s.get("opacityMapUseUV")), "missing": not m}
+        if s.get("instanceDiffuse"):
+            p = car.pc["paints"][0] if car.pc.get("paints") else {"baseColor": [.42, .44, .47, 1], "metallic": .7, "roughness": .35}
+            d |= {"base": p["baseColor"][:3], "metal": p["metallic"], "rough": max(p["roughness"], .2), "coat": 1}
+        for key in ("cm", "nm"):
+            if d[key] and "camso_col_" in d[key]:
+                d[key] = None
+        if d["clear"]:
+            d["alpha"] = s.get("opacityFactor", colour[3] if len(colour) > 3 else 1)
+        if m.get("alphaTest") and not d["clear"]:
+            d["cut"] = max(m.get("alphaRef", 127) / 255 - .5, .5) if "stamp" in (d["om"] or "") else m.get("alphaRef", 127) / 255
+        elif d["om"] and "stamp" in d["om"]:
+            d["cut"] = .5
+        if re.search(r"cp_windows|scharf_glass_(rear|door|side|quarter|windscreen)", name):
+            d["alpha"] = .16
+        return d
+
+    def gather(self, car, opened, hide, on, positions=None):
+        """Triangles of the car: [(material, p, n, t)], panels swung open."""
+        swing = {}
+        table = self.mod.zip.read(next(n for n in self.mod.names if n.endswith("scharfPanels.lua"))).decode()
+        for g in opened:
+            i, j = f"scharf_{g}_x", f"scharf_{g}_y"
+            if g == "boot" and "scharf_tail_ra0r" in car.nodes:
+                angle = float(re.search(r"local TAILGATE = \{\s*boot = \{angle = (\d+)", table)[1])
+            else:
+                angle = float(re.search(rf"\b{g} = \{{angle = (\d+)", table)[1])
+            a, b = np.array(car.nodes[i]), np.array(car.nodes[j])
+            axis = (b - a) / np.linalg.norm(b - a)
+            mid = np.mean([car.nodes[n] for n in car.group[f"scharf_{g}"]], axis=0)
+
+            def rotation(deg):
+                r, k = math.radians(deg), np.array([[0, -axis[2], axis[1]], [axis[2], 0, -axis[0]], [-axis[1], axis[0], 0]])
+                return np.eye(3) + math.sin(r) * k + (1 - math.cos(r)) * k @ k
+            far = lambda deg: rotation(deg) @ (mid - a) + a
+            out = (lambda q: abs(q[0])) if g.startswith("door") else (lambda q: q[2])
+            m = rotation(angle if out(far(angle)) > out(far(-angle)) else -angle)
+            swing[f"scharf_{g}"] = (m, a - m @ a)
+        owner = {n: g for g in swing for n in car.group[g]}
+        if swing:                                       # what is fastened to a panel only swings with it
+            tied = {}
+            for _, r, _ in car.table("beams"):
+                a, b = r.get("id1"), r.get("id2")
+                for p, q in ((a, b), (b, a)):
+                    if p not in owner:
+                        tied.setdefault(p, set()).add(q)
+            for g, ns in car.group.items():
+                ends = set().union(*(tied.get(n, ()) for n in ns)) - set(ns)
+                on = {owner.get(e) for e in ends}
+                if len(on) == 1 and None not in on:
+                    owner |= {n: g2 for g2 in on for n in ns}
+                    swing[g] = swing[next(iter(on))]
+        everything = [(mesh, gs, m, o.get("mesh")) for mesh, gs, m, o in car.flexbodies()]
+        everything += [(mesh, [ref], m, func) for mesh, ref, m, func, _, _ in car.props()]
+        out = []
+        for mesh, gs, m, _ in everything:
+            if mesh not in self.meshes or hide and re.search(hide, mesh):
+                continue
+            g = next((g for g in gs if g in swing), None) or next((owner[x] for x in gs if x in owner), None)
+            if not g and any(re.search(rf"_{s[7:]}(_|$)", x) for s in swing for x in gs):
+                g = next(s for s in swing if any(re.search(rf"_{s[7:]}(_|$)", x) for x in gs))
+            for mat, p, n, t in self.meshes[mesh]:
+                p = p @ m[:, :3].T + m[:, 3]
+                n = n @ m[:, :3].T
+                if g:
+                    r, o = swing[g]
+                    p, n = p @ r.T + o, n @ r.T
+                out.append((mat, p, n, t))
+        return out
+
+    def shoot(self, key, eye, at, fov, opened=(), hide=None, on=None, night=0.0, override=None):
+        car = Car(self.mod, key, self.parts, override)
+        self.lamps = car.glow()
+        on = on or {}
+        by = {}
+        for mat, p, n, t in self.gather(car, opened, hide, on):
+            by.setdefault(mat, []).append(np.hstack([p, n, t]).astype("f4"))
+        gl, w, h = self.gl, *self.size
+        batches = []
+        for mat, chunks in by.items():
+            data = np.concatenate(chunks)
+            m = self.material(mat, car, on)
+            if m["missing"] and self.mod.uid in mat:
+                print("no material", mat)
+            buf = gl.buffer(data.tobytes())
+            batches.append((m, gl.vertex_array(self.prog, [(buf, "3f 3f 4f", "p", "n", "t")]),
+                            gl.vertex_array(self.dark, [(buf, "3f 12x 4f", "p", "t")]), np.linalg.norm(data[:, :3].mean(0) - eye), buf))
+        batches.sort(key=lambda b: (b[0]["clear"], -b[3] if b[0]["clear"] else 0))
+        lit = np.diag([1 / 2.9, 1 / 2.9, -1 / 6, 1]) @ look(np.array([.45, -.55, .75]) * 6 / 1.03, (0, 0, .5))
+        lit[2, 3] -= 0
+        lit[2] = (np.array([0, 0, -1 / 6, -1]) @ look(np.array([.45, -.55, .75]) * 6 / 1.03, (0, 0, .5)))
+        self.shade.use()
+        self.shade.clear(depth=1)
+        gl.enable(moderngl.DEPTH_TEST)
+        gl.disable(moderngl.BLEND)
+        self.dark["vp"].write(lit.T.astype("f4").tobytes())
+        for m, _, vao, *_ in batches:
+            if not m["clear"]:
+                om = m["om"] and self.texture(m["om"])
+                self.dark["cut"], self.dark["second"] = m["cut"] if om else 0, m["second"]
+                om and om.use(3)
+                vao.render()
+        self.many.use()
+        ground = (.72, .76, .82) if not night else (.02, .022, .028)
+        self.many.clear(*ground, 1, depth=1)
+        gl.enable(moderngl.BLEND)
+        gl.blend_func = moderngl.SRC_ALPHA, moderngl.ONE_MINUS_SRC_ALPHA, moderngl.ONE, moderngl.ONE
+        P = self.prog
+        P["vp"].write((lens(fov, w / h) @ look(eye, at)).T.astype("f4").tobytes())
+        P["lit"].write(lit.T.astype("f4").tobytes())
+        P["eye"], P["night"] = tuple(eye), night
+        for k, u in (("cm", 0), ("nm", 1), ("rm", 2), ("om", 3), ("sh", 4)):
+            P[k] = u
+        self.shadow.use(4)
+        for m, vao, *_ in batches:
+            maps = [m[k] and self.texture(m[k]) for k in ("cm", "nm", "rm", "om")]
+            for i, x in enumerate(maps):
+                x and x.use(i)
+            P["second"], P["soft"] = m["second"], m["clear"]
+            P["has"] = tuple(float(bool(x)) for x in maps)
+            for k in ("base", "glow"):
+                P[k] = tuple(float(c) for c in m[k])
+            for k in ("rough", "metal", "coat", "alpha", "cut", "bump"):
+                P[k] = float(m[k])
+            self.many.depth_mask = not m["clear"]
+            vao.render()
+        self.many.depth_mask = True
+        gl.copy_framebuffer(self.one, self.many)
+        im = Image.frombytes("RGB", self.size, self.one.read(components=3)).transpose(Image.FLIP_TOP_BOTTOM)
+        for _, a, b, _, buf in batches:
+            a.release(), b.release(), buf.release()
+        return im
+
+
+def options(text):
+    out = {}
+    for word in text.split():
+        k, _, v = word.partition("=")
+        if k == "open":
+            out["opened"] = v.split(",")
+        elif k == "on":
+            out["on"] = {n.split(":")[0]: float((n + ":1").split(":")[1]) for n in v.split(",")}
+        elif k == "with":                               # another part: with=slot:part
+            out["override"] = dict(p.split(":") for p in v.split(","))
+        elif k == "night":
+            out["night"] = float(v or 1)
+        else:
+            out[k] = v
+    return out
+
+
+def main():
+    a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    a.add_argument("mod"), a.add_argument("out"), a.add_argument("jobs", nargs="+")
+    a.add_argument("-c", type=int, default=2), a.add_argument("-s", default="900x600")
+    a = a.parse_args()
+    size = tuple(map(int, a.s.split("x")))
+    studio, shots = Studio(Mod(a.mod), size), []
+    for job in a.jobs:
+        key, eye, at, fov, more = (job + "||||").split("|")[:5]
+        shots.append(studio.shoot(key, tuple(map(float, eye.split(","))), tuple(map(float, at.split(","))), float(fov or 36), **options(more)))
+    cols = min(a.c, len(shots))
+    sheet = Image.new("RGB", (cols * size[0], -(-len(shots) // cols) * size[1]))
+    for i, im in enumerate(shots):
+        sheet.paste(im, (i % cols * size[0], i // cols * size[1]))
+    sheet.save(a.out)
+
+
+if __name__ == "__main__":
+    main()
