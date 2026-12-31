@@ -349,7 +349,8 @@ def build(uid, dae, main, glow):
     screens = finish.screens(body, shell, looks)
     ends, rest = finish.bumpers(body, shell)
     ends_of = dict(ends)
-    rubber_line = strips.build(glow.plain("moulding", diffuseColor=[0.034, 0.034, 0.035, 1], roughnessFactor=0.60, normalMap="scharf_grain_n.dds", normalMapStrength=0.6), ends["bumper_r"] + rest)
+    rubber_mat = glow.plain("moulding", diffuseColor=[0.034, 0.034, 0.035, 1], roughnessFactor=0.60, normalMap="scharf_grain_n.dds", normalMapStrength=0.6)
+    rubber_line = strips.build(rubber_mat, ends["bumper_r"] + rest)
     fixed += rest + behind + underside.build(glow, looks) + safety.worn(looks, looks.belts, chairs, buckle)
     trim |= ends
     opening["boot"] += finish.plate_lights(looks) + black_edition.badge(outer.badge, skins["boot"], "200B", -58, high=3.3, edge=outer.black)[0]
@@ -376,6 +377,7 @@ def build(uid, dae, main, glow):
     for n, want in expected.items():
         if not want * 0.7 < count[n] < want * 1.3:
             raise SystemExit(f"patch failed: {n} has {count[n]} triangles, expected about {want}")
+    strips.nose(rubber_mat, trim)
 
     # The manual's plate stays put; the gaiter follows the stick half way.
     whole = tris.pop("stick")

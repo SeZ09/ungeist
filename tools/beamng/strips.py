@@ -173,6 +173,47 @@ def build(mat, bumper):
     return skins
 
 
+def nose(mat, trim):
+    """The front bumper's moulding in one sweep. The export has a slab in front and one on each side, with a step where
+    they meet; the new one keeps their faces and runs through the corners. Changes the three pieces in trim."""
+    names = ("bumper_strip", "bumper_strip_l", "bumper_strip_r")
+    skin = arrays([t for n in names for t in trim[n]])
+    low, mid, top = 24.5, 30.0, 36.0
+    line, normal = outline(skin, 160, mid, (15.5, 164.5), 0.8, 30)
+    keep = line[:, 1] > 183.8
+    line, normal = line[keep], normal[keep]
+    if len(line) < 200 or max(line[:, 1]) < 228 or max(abs(line[:, 0])) < 84:
+        raise SystemExit(f"patch failed: front bumper {len(line)}")
+    lean = np.array([[hits(skin, (q[0] - 25 * n[0], q[1] - 25 * n[1], z), (n[0], n[1], 0)) - 25 for z in (low, mid, top)] for q, n in zip(line, normal)])
+    lean = calm(np.where(np.abs(lean) < 4, lean, 0), 40)
+    r, face = 1.3, []
+    for z0, a0 in ((21.6 + r, -90), (37.9 - r, 0)):
+        face += [(-r + r * math.cos(math.radians(a0 + 18 * i)), z0 + r * math.sin(math.radians(a0 + 18 * i))) for i in range(6)]
+    face = [(-6.0, 21.6), *face[:6], (0.0, 27.0), (0.0, 32.5), *face[6:], (-6.0, 37.9)]
+    use = sorted({0, 1, 2, 4, 6, *range(0, len(line), 3), *(len(line) - k for k in (1, 2, 3, 5, 7))})
+    rows = []
+    for i in use:
+        end = min(i, len(line) - 1 - i)
+        back = {0: 1.1, 1: 0.42, 2: 0.12}.get(end, 0.0)     # rounded off at the wheel arch
+        ring = []
+        for d, z in face:
+            e = float(np.interp(z, (low, mid, top), lean[i])) + d - (back if d > -3 else 0)
+            y = line[i][1] + normal[i][1] * e + 0.22 * (37.9 - z) * max(0.0, 1 - end / 16)
+            ring.append((float(line[i][0] + normal[i][0] * e), float(y), z))
+        rows.append(ring)
+    whole = loft(mat, rows)
+    if sum(n[1] for _, t in whole for p, n, _ in t if abs(p[0]) < 50 and p[1] > 224) < 0:
+        whole = over(whole)
+    for ring in (rows[0], rows[-1]):
+        cap = disc(mat, ring)
+        whole += cap if sum(n[1] for _, t in cap for _, n, _ in t) < 0 else over(cap)
+    out = {n: [] for n in names}
+    for m, t in whole:
+        x, y = (sum(q[k] for q, _, _ in t) / 3 for k in (0, 1))
+        out[names[0] if y > 211 else names[1] if x < 0 else names[2]].append((m, t))
+    trim.update(out)
+
+
 def fit(main, uid, place):
     """The nine blocks show the new moulding, which is drawn in the body's own coordinates."""
     main, n = re.subn(rf'\["{uid}_efixturetype__eft_bumper_bar(\d+)0\d\d", (\["[^"]*"\]), \[\], \{{"pos".*?\}}\}}\]',
