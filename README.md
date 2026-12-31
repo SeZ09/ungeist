@@ -69,18 +69,6 @@ The pre-facelift E-segment sedan with the 2.0 litre G-family six is the base for
 
 **G20R6-12N67-A**: 2.0 L inline-6, 124 hp at 6,200 rpm, 161 Nm at 4,100 rpm, 6,700 rpm redline.
 
-### Press kit, 1982
-
-![Scharf 200B, sales brochure](media/press/200B-1982-brochure.jpg)
-
-![Scharf 200B, press print](media/press/200B-1982-press-print.jpg)
-
-| | |
-|---|---|
-| ![Front](media/press/200B-1982-press-front.jpg) | ![Rear](media/press/200B-1982-press-rear.jpg) |
-| ![Interior with open doors](media/press/200B-1982-press-doors-open.jpg) | ![Cockpit](media/press/200B-1982-press-cockpit.jpg) |
-| ![Engine bay](media/press/200B-1982-press-engine-bay.jpg) | ![200B Black Edition](media/press/200B-1982-press-black-edition.jpg) |
-
 ## Tools
 
 - [Automation: The Car Company Tycoon Game](https://www.automationgame.com/)
