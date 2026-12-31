@@ -132,6 +132,12 @@ def gasket(k, glass):
     return out, edging(glass, k.chrome, wide=-0.62, lift=0.72, upward=True)
 
 
+def lip(k, glass):
+    """The same rubber seen from the seats: it covers the bare sheet between the lining and the glass."""
+    from finish import edging
+    return inside_out(edging(glass, k.rubber, wide=-2.6, lift=-1.05, upward=True) + edging(glass, k.rubber, wide=0.9, lift=-1.05, upward=True))
+
+
 # Telescopic aerial on the left rear wing: foot on the sheet, the wing's slope there, and the way the mast points.
 MAST, MAST_SLOPE, MAST_WAY = (-72.0, -181.0, 80.55), (-0.30, -0.10, 0.95), unit((0.02, -0.22, 1.0))
 

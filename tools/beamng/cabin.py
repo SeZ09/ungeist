@@ -361,7 +361,7 @@ def build(uid, dae, main, glow):
             group += solid.case(looks.vinyl, (min(s * a, s * b), -241.72, 47.9), (max(s * a, s * b), -239.6, 49.25), 0.15, 0.1, 2)
     for glass in screens.values():
         rubber, strip = exterior.gasket(outer, glass)
-        fixed += rubber
+        fixed += rubber + exterior.lip(outer, glass)
         bright += strip
     panes = {}
     for d in panels.DOORS:
