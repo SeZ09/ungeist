@@ -124,7 +124,7 @@ The first car, and the base for all the others.
 
 <div align="center">
 
-<img src="media/eagle-badge.png" alt="Ungeist eagle" width="260">
+<img src="media/press/eagle-boot-lid.jpg" alt="Ungeist eagle" width="360">
 
 Built with [Automation](https://www.automationgame.com/) and [BeamNG.drive](https://www.beamng.com/). The road pictures are from the game; the press photos are rendered from the BeamNG version of the car, which [`tools/beamng`](tools/beamng) makes out of the Automation export.
 

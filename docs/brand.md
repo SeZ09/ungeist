@@ -2,7 +2,7 @@
 
 [Back to README](../README.md)
 
-![Ungeist eagle badge](../media/eagle-badge.png)
+![Ungeist eagle badge](../media/press/eagle-boot-lid.jpg)
 
 ![Ungeist eagle hood ornament](../media/eagle-hood-ornament-chrome.png)
 
