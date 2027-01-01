@@ -16,28 +16,28 @@ local wiperMode, wiperPhase = 0, 0
 local sequential, engine
 
 local LAMPS = {"low", "fog", "bulb", "reserve", "door", "belt", "oil", "battery", "brake", "temp", "stop", "washer", "abs", "left", "high", "right"}
-local BELT_REMINDER = 6                  -- seconds after switching on
 local TANK, RESERVE = 60, 0.12           -- litres, share of the tank
-local ECON_TOP, ECON_STEP = 20, 0.4      -- litres per 100 km at the end of the scale, seconds per reading
+local ECON_TOP, ECON_STEP = 40, 0.25     -- litres per 100 km at the end of the scale, seconds per reading
+local ECON_WAY = 250                     -- metres the gauge averages over, so that it settles instead of hitting its end
 local BULB_CHECK = 3                     -- seconds
-local switches = {ac = 0, rear = 0, seat = 0, rear_fog = 0, front_wiper = 0,
-                  window_fl = 0, window_fr = 0, window_rl = 0, window_rr = 0, visor_l = 0, visor_r = 0, glovebox = 0, sunroof = 0}
-local SWITCH_SPEED = {visor_l = 2.2, visor_r = 2.2, glovebox = 2.5, sunroof = 1.6}
+local switches = {rear_fog = 0, front_wiper = 0, window_fl = 0, window_fr = 0, window_rl = 0, window_rr = 0, dome = 0, sunroof = 0}
+local SWITCH_SPEED = {sunroof = 1.6}
 local WINDOW = {window_fl = true, window_fr = true, window_rl = true, window_rr = true}
 local GLASS_TIME = {fl = 3.5, fr = 3.5, rl = 2.2, rr = 2.2}   -- seconds from shut to open
 local glass, glassWay = {fl = 0, fr = 0, rl = 0, rr = 0}, {}  -- 0 shut, 1 open; and which way it is moving
 local lastWay = {}
-local dome, bootLight = 0, 0
-local KNOB_STEP = {temperature = {0, 40, 80, -80, -40}, fan = {0, 45, 90, -90, -45}, volume = {0, -60},
-                   flow = {0, 45, 90, -90, -45}, tuner = {0, 30, 60, -60, -30}}
-local knobStep = {temperature = 1, fan = 1, volume = 1, flow = 1, tuner = 1}
+local dome, domeTime, bootLight = 0, 0, 0
+local DOME_STAYS = 8                     -- seconds the interior light stays on after the last door is shut
+local KNOB_STEP = {volume = {0, -60}}
+local knobStep = {volume = 1}
 local moving = {}                        -- where every switch and knob stands right now
 local checkTime, radio, climate = 0, 0, 0
-local beltTime, revs, fuel = 0, 0, 0
+local revs, fuel = 0, 0
 local driven, tripStart = 0, nil         -- metres, in case the game does not count; reading at the last reset
 local tripPeg = 0
 local rearFog, fan, lightSwitch = 0, 0, 0
 local econ, econWant, econTime, econFuel, econWay = 0, 0, 0, nil, 0
+local econUsed, econRoad = 0.0045, 50       -- litres and metres that still count: starts at 9 litres per 100 km
 
 --LAMPS--
 -- How far the sheet metal around a lamp may bend before it goes out, in metres.
@@ -50,7 +50,7 @@ local damageTime, hornTime, hornDone = 0, 0, false
 
 local CLICK, BUTTON, THUMP = "event:>Vehicle>Interior>Light>BM1_On", "event:>Vehicle>Interior>Handbrake_Ratchet>Ratchet_07_Button",
                             "event:>Vehicle>Interior>Handbrake_Ratchet>Ratchet_07_Thump"
-local SWITCH_SOUND = {sunroof = {THUMP, 0.4}, glovebox = {BUTTON, 0.6}, visor_l = {THUMP, 0.25}, visor_r = {THUMP, 0.25}}
+local SWITCH_SOUND = {sunroof = {THUMP, 0.4}}
 local dashNode, frontFogs = 0, false     -- where clicks come from; whether the fog light key has lamps of its own
 
 -- Sounds are an extra: nothing else may stop because the game does not know one.
@@ -93,7 +93,6 @@ local function moveStick(dt, e)
   end
   -- Positive tilts to the rear and to the right.
   e.scharf_stick = pack(throw * THROW, plane * GATE)
-  e.scharf_gaiter = pack(throw * THROW / 2, plane * GATE / 2)
 end
 
 local function moveClock(e)
@@ -112,8 +111,8 @@ local function moveSwitches(dt, e, on)
     if not WINDOW[name] then e["scharf_on_" .. name] = on and target or 0 end
   end
   e.scharf_on_hazard = 0
-  -- Rear fog lamps only work with the headlamps on. The fog light key works them too, unless the car has front ones.
-  local fogOn = on and (switches.rear_fog > 0 or not frontFogs and (e.fog or 0) > 0) and ((e.lowbeam or 0) > 0 or (e.highbeam or 0) > 0)
+  -- The switch is enough, whatever the other lamps do. The fog light key works them too, unless the car has front ones.
+  local fogOn = (e.ignitionLevel or 0) >= 1 and (switches.rear_fog > 0 or not frontFogs and (e.fog or 0) > 0)
   rearFog = approach(rearFog, fogOn and 1 or 0, dt * 9)
   e.rearfog_filament = rearFog
   fan = (fan + math.min(e.rpm or 0, 2600) * 6 * dt) % 360
@@ -121,7 +120,6 @@ local function moveSwitches(dt, e, on)
   local lamps = ((e.lowbeam or 0) > 0 or (e.highbeam or 0) > 0) and 90 or (e.lights or 0) > 0 and 45 or 0
   lightSwitch = approach(lightSwitch, lamps, dt * 500)
   e.scharf_knob_lights = lightSwitch
-  e.scharf_glove_lamp = moving.glovebox or 0
   for name, step in pairs(knobStep) do
     moving[name] = approach(moving[name] or 0, KNOB_STEP[name][step], dt * 300)
     e["scharf_knob_" .. name] = moving[name]
@@ -136,11 +134,14 @@ local function moveGlass(dt, e)
   for d, at in pairs(glass) do e["scharf_glass_" .. d] = at end
 end
 
--- The courtesy light follows the doors, the boot has its own.
+-- The interior light: on with its switch, and with any door, for a few seconds longer. The boot has its own.
 local function courtesy(dt, e)
   local open = false
   for d in pairs(glass) do open = open or (e["scharf_open_door_" .. d] or 0) > 0.03 end
-  dome = approach(dome, open and 1 or 0, dt * (open and 5 or 1.2))
+  if open then domeTime = DOME_STAYS else domeTime = math.max(0, domeTime - dt) end
+  if (e.ignitionLevel or 0) >= 2 and not open then domeTime = math.min(domeTime, 1) end
+  local lit = switches.dome > 0 or domeTime > 0
+  dome = approach(dome, lit and 1 or 0, dt * (lit and 6 or 1.2))
   bootLight = approach(bootLight, (e.scharf_open_boot or 0) > 0.05 and 1 or 0, dt * 6)
   e.scharf_dome, e.scharf_boot_light = dome, bootLight
 end
@@ -174,7 +175,7 @@ local function resetTrip()
   sound(CLICK, 0.3)
 end
 
--- Consumption from what leaves the tank; it rests while standing still.
+-- Consumption from what leaves the tank, averaged over the last stretch of road; it rests while standing still.
 local function gauges(dt, e, level)
   revs = revs + ((e.rpm or 0) - revs) * math.min(1, dt * 18)
   e.scharf_revs = level >= 1 and revs or 0
@@ -185,17 +186,21 @@ local function gauges(dt, e, level)
   econTime, econWay = econTime + dt, econWay + math.abs(e.wheelspeed or 0) * dt
   if econTime >= ECON_STEP then
     local used = math.max(0, econFuel - litres)
-    econWant = econWay / econTime > 4 and math.min(ECON_TOP, used / econWay * 100000) or 0
+    if econWay / econTime > 2 then
+      -- Fuel and road both fade with the distance, so a burst of full throttle counts for what it is.
+      local keep = math.exp(-econWay / ECON_WAY)
+      econUsed, econRoad = econUsed * keep + math.min(used, 0.02), econRoad * keep + econWay
+      econWant = math.min(ECON_TOP, econUsed / econRoad * 100000)
+    end
     econTime, econWay, econFuel = 0, 0, litres
   end
-  econ = econ + (econWant - econ) * math.min(1, dt * 3)
+  econ = econ + ((math.abs(e.wheelspeed or 0) > 1.5 and econWant or 0) - econ) * math.min(1, dt * 1.5)
   e.scharf_econ = econ
 end
 
 local function warnings(dt, e, level, coolant)
   local on = level >= 2
   if on then checkTime = math.max(checkTime - dt, 0) else checkTime = BULB_CHECK end
-  if on then beltTime = math.max(beltTime - dt, 0) else beltTime = BELT_REMINDER end
   local ajar = false
   for d in pairs(glass) do ajar = ajar or (e["scharf_open_door_" .. d] or 0) > 0.01 end
   local check = on and checkTime > 0
@@ -204,7 +209,7 @@ local function warnings(dt, e, level, coolant)
   local lit = {
     high = (e.highbeam or 0) > 0, low = (e.lowbeam or 0) > 0, bulb = check, abs = check,
     temp = check or on and hot > 115,
-    fog = rearFog > 0.5, belt = on and beltTime > 0 and (e.scharf_belt_l or 0) < 0.5, washer = check,
+    fog = rearFog > 0.5, belt = on and (e.scharf_belt_l or 0) < 0.5, washer = check,
     reserve = check or on and (e.fuel or 1) < RESERVE, door = check or on and ajar,
     oil = stalled, battery = stalled,
     stop = check or on and hot > 122,
@@ -260,7 +265,10 @@ local function damage(dt, e)
     hornTime = hornTime - dt
     if hornTime <= 0 and electrics.horn then pcall(electrics.horn, false) end
   end
-  for _, l in ipairs(lamps) do e[l.name] = (e[l.from] or 0) * l.on end
+  for _, l in ipairs(lamps) do
+    local lit = (e[l.from] or 0) * l.on
+    e[l.name] = lit > 0.02 and lit or 0    -- the smoothing fades for ever, and the dark shows it
+  end
 end
 
 -- The aerial leans in the wind and swings when the car pitches: degrees, a lightly damped spring at 3 Hz.
@@ -435,8 +443,9 @@ local function reset()
   for name in pairs(switches) do switches[name] = 0 end
   for name in pairs(knobStep) do knobStep[name] = 1 end
   moving, checkTime, radio, climate = {}, BULB_CHECK, 0, 0
-  beltTime, revs, fuel, tripPeg, rearFog = BELT_REMINDER, 0, 0, 0, 0
+  revs, fuel, tripPeg, rearFog = 0, 0, 0, 0
   econ, econWant, econTime, econFuel, econWay = 0, 0, 0, nil, 0
+  econUsed, econRoad, domeTime = 0.0045, 50, 0
   board.time, board.way, board.moving, board.used, board.fuel, board.shown = 1, 0, 0, 0, nil, {}
   for _, c in ipairs(corners) do c.bent = 0 end
   for _, l in ipairs(lamps) do l.on = 1 end

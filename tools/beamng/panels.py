@@ -352,19 +352,32 @@ def capped(tris, y, ahead):
     return tris
 
 
-LIP = 0.15                                          # this much of a panel gap's walls is paint; below it is dark
+LIP = 0.28                                          # this much of a panel gap's walls is paint; below it is dark
 
 
-def shade(tris, deep, dark):
-    """Panel gaps read as dark lines: the lower part of the grooves' walls gets a dark material. deep: gap bottoms -> way in."""
-    out, count, seen, bottoms = [], 0, {}, list(deep)
+def shade(tris, deep, dark, floor):
+    """Panel gaps read as dark lines: the lower part of the grooves' walls gets a dark material.
+    deep: gap bottoms -> way in. floor: the edges along the bottoms."""
+    out, count, seen = [], 0, {}
+
+    def under(p):
+        """The nearest point on a gap's bottom; its corners can be far apart."""
+        if p not in seen:
+            best = (1e9, p)
+            for a, d, l in floor:
+                if abs(a[1] - p[1]) > 60:
+                    continue
+                t = min(1, max(0, sum((x - y) * e for x, y, e in zip(p, a, d)) / l))
+                q = (a[0] + t * d[0], a[1] + t * d[1], a[2] + t * d[2])
+                best = min(best, (math.dist(p, q), q))
+            seen[p] = best[1]
+        return seen[p]
     for m, t in tris:
         foot = [p for p, _, _ in t if key(p) in deep]
         if "m_carpaint" in m and 0 < len(foot) < 3:
             way = deep[key(foot[0])]
-            near = lambda p: min(bottoms, key=lambda q: math.dist(p, q)) if key(p) not in seen else seen[key(p)]
-            rise = [0 if key(p) in deep else -dot(add(p, seen.setdefault(key(p), near(p)), -1), way) for p, _, _ in t]
-            if max(rise) > 2 * LIP and all(r == 0 or r > 2 * LIP for r in rise) and abs(dot(t[0][1], way)) < 0.8:
+            rise = [0 if key(p) in deep else -dot(add(p, under(p), -1), way) for p, _, _ in t]
+            if max(rise) > LIP and all(r == 0 or r > LIP for r in rise) and abs(dot(t[0][1], way)) < 0.8:
                 level = {p: LIP if r else LIP - 1.63 for (p, _, _), r in zip(t, rise)}      # the grooves are 16 mm deep all over
                 lit, low = clip([(m, t)], level.get)
                 out += lit + [(dark, x) for _, x in low]
@@ -482,28 +495,31 @@ def cut(body, paint, black, looks):
     turn = lambda p: (p[0] + 0.02 * (p[0] - c[0]), p[1] + 0.025 * (p[1] - c[1]), p[2] + 1.4)
     band = rim(looks.quilt, border(mat).values(), lambda p: p, turn)
     mesh["bonnet"] += mat + band + [(m, [(p, tuple(-k for k in n), uv) for p, n, uv in reversed(t)]) for m, t in band]
-    deep = {}
+    deep, floor = {}, []
     for n, skin in uncut.items():
         way = inward(n)
         for loop in loops(border(skin)):
             if n in ("bonnet", "boot") or min(p[2] for e in loop.values() for p in e) < 60:
                 deep |= {key(p): way(p) for e in loop.values() for p in e}
+                for a, b in loop.values():
+                    d = add(b, a, -1)
+                    floor.append((a, d, max(1e-9, dot(d, d))))
     count = 0
     for n in mesh:
-        mesh[n], c = shade(mesh[n], deep, looks.gap)
+        mesh[n], c = shade(mesh[n], deep, looks.gap, floor)
         count += c
     walls = [r for r in shell if r not in body.gone and r not in body.tags and "m_carpaint" in body.rows[r][1]
              and any(key(body.pos[v]) in deep for v in body.corners[r])]
     lined = []
     for r in walls:
-        new, c = shade(body.copy([r]), deep, looks.gap)
+        new, c = shade(body.copy([r]), deep, looks.gap, floor)
         if c:
             body.gone.add(r)
             lined += new
             count += c
     if count < 400 or not lined:
         raise SystemExit(f"patch failed: panel gaps {count} {len(lined)}")
-    fixed, c = shade(fixed, deep, looks.gap)
+    fixed, c = shade(fixed, deep, looks.gap, floor)
     return mesh, fixed + lined, side, skins
 
 

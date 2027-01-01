@@ -14,6 +14,16 @@ STRETCH = {"mi_plastic_matte": 1 / PLASTIC, "mi_plastic_matte_black": 1 / PLASTI
 BAY = 106.0                                                 # the floor pan is painted ahead of this, undersealed behind
 
 
+def clear_glass(materials):
+    """The export's windows let three per cent of the light through, and only from outside. Ordinary slightly green glass instead."""
+    count = 0
+    for m, v in materials.items():
+        if "_cp_windows_" in m:
+            v["Stages"][0].update({"diffuseColor": [0.10, 0.16, 0.145, 1], "opacityFactor": 0.16, "roughnessFactor": 0.02, "metallicFactor": 0})
+            count += 1
+    return count
+
+
 def short(material, uid):
     return re.sub(rf"^material_\d+_|_{uid}$", "", material)
 
@@ -154,9 +164,13 @@ def apply(materials, uid):
         elif what == "fixtureglass_headlight_002":
             stage.update(normalMap="scharf_flutes_n.dds", normalMapStrength=1)
             count["flutes"] = count.get("flutes", 0) + 1
+        elif what.startswith("fixtureglass_indicatorlight"):
+            # The export's yellow mirrors whatever light there is, and glows at night. Plain deep amber instead.
+            stage.update(diffuseColor=[0.76, 0.30, 0.022, stage.get("opacityFactor", 0.9)], metallicFactor=0, roughnessFactor=0.10)
+            count["amber"] = count.get("amber", 0) + 1
         elif what in ("chassis_steel", "m_seamsealer"):
             stage.update(diffuseColor=[0.030, 0.030, 0.031, 1], roughnessFactor=0.75, metallicFactor=0)
             count["underseal"] = count.get("underseal", 0) + 1
-    if set(count) != {"grain", "velour", "pepita", "nappa", "flutes", "underseal"}:
+    if set(count) != {"grain", "velour", "pepita", "nappa", "flutes", "underseal", "amber"}:
         raise SystemExit(f"patch failed: surfaces {count}")
     return materials, count

@@ -79,6 +79,9 @@ class Looks:
         self.check = glow.plain("check", "cs_cloth_lines_inst", diffuseMap="scharf_pepita_d.dds", normalMap="scharf_pepita_n.dds", normalMapStrength=1, metallicFactor=0,
                                 useAnisotropic=True, roughnessFactor=0.90)
         self.thread = glow.plain("thread", diffuseColor=[0.50, 0.32, 0.23, 1], roughnessFactor=0.85)
+        self.shift = glow.plain("shift_cap", diffuseMap="scharf_shift_d.dds", normalMap="scharf_shift_n.dds", diffuseColor=[1, 1, 1, 1], roughnessFactor=0.28)
+        self.seam = glow.plain("seam", diffuseColor=[0.20, 0.045, 0.045, 1], roughnessFactor=0.8)
+        self.foam = glow.plain("foam", diffuseColor=[0.020, 0.020, 0.021, 1], roughnessFactor=0.62)
         self.fan = glow.plain("fan", diffuseColor=[0.52, 0.49, 0.38, 1], roughnessFactor=0.5)
         self.print = glow.plain("print", diffuseColor=[0.34, 0.34, 0.34, 1], roughnessFactor=0.6)
         self.chrome = glow.plain("chrome", CHROME, diffuseColor=[0.80, 0.80, 0.80, 1], roughnessFactor=0.08, metallicFactor=1)
@@ -158,7 +161,7 @@ def prepare(body, looks):
     stray = body.part(*STRAY)
     if not 400 < len(stray) < 800:
         raise SystemExit(f"patch failed: stray cylinder {len(stray)}")
-    count = {"chrome": 0, "dome": 0, "placeholder": 0}
+    count = {"chrome": 0, "dome": 0, "placeholder": 0, "pins": 0}
     for p in body.pieces:
         lo, hi = ([f(body.pos[v][k] for r in p for v in body.corners[r]) for k in range(3)] for f in (min, max))
         painted = [r for r in p if "m_carpaint" in body.rows[r][1]]
@@ -177,10 +180,17 @@ def prepare(body, looks):
             glass = [r for r in p if GLASS in body.rows[r][1]]
             body.tag(glass, looks.dome)
             count["dome"] += len(glass)
+            if lo[1] > -20:                                # the front one is a switch
+                body.dome = glass
         for r in p:
             if "worldgridmaterial" in body.rows[r][1]:
                 body.tag([r], looks.chrome if abs(body.pos[body.corners[r][0]][0]) > 70 else looks.white)
                 count["placeholder"] += 1
+        # The rear doors' lock pins stand behind the window, outside the car. Into the door's top, as in the front.
+        if hi[1] < -118 and hi[2] - lo[2] < 9 and hi[0] - lo[0] < 2 and abs(lo[0]) > 76 and "cs_suede" in body.rows[p[0]][1]:
+            for v in {v for r in p for v in body.corners[r]}:
+                body.pos[v] = panels.add(body.pos[v], (0, 14.5, -2.6))
+            count["pins"] += 1
         # Seat belts and the floor in front and behind the seats.
         size = [b - a for a, b in zip(lo, hi)]
         if len(p) in (100, 102) and size[0] < 6 and size[2] > 40 and all("plastic_matte_black" in body.rows[r][1] for r in p):

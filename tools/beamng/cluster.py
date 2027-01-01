@@ -31,7 +31,7 @@ PER_RPM, TOP_RPM = 0.03, 8000
 FACES = {"standard": (220, 6700), "7000": (220, 7000), "6600": (220, 6600), "6200": (240, 6200), "6500": (240, 6500), "sperber": (260, 6500), "tuned": (260, 6200), "s30b": (280, 7200)}
 SWING = 58                              # the small needles, to either side
 COLD, HOT = 50, 130
-ECON, ECON_R, ECON_SWING, ECON_TOP = (REVS[0], REVS[1] - 4.35), 1.75, 52, 20    # litres per 100 km
+ECON, ECON_R, ECON_SWING, ECON_TOP = (REVS[0], REVS[1] - 4.35), 1.75, 52, 40    # litres per 100 km
 
 DIGIT, PITCH, DRUM = 0.42, 0.52, 0.80   # counters: digit height, spacing, drum radius
 ODOMETER = [(SPEED[0] + (i - 2.5) * PITCH, SPEED[1] - 1.90) for i in range(6)]
@@ -251,10 +251,10 @@ def small_scales(looks):
         for path in icon(name):
             out += pen(W, [(c[0] + x * .40, c[1] - 1.45 + y * .40) for x, y in path], .05, printed(DIAL), OUT)
     # Consumption, in the foot of the rev counter.
-    for k in (0, 5, 10, 15, 20):
+    for k in (0, 10, 20, 30, 40):
         a = -ECON_SWING + 2 * ECON_SWING * k / ECON_TOP
-        out += tick(W, ECON, ECON_R, ECON_R + (.26 if k % 10 == 0 else .18), a, .06)
-        if k % 10 == 0:
+        out += tick(W, ECON, ECON_R, ECON_R + (.26 if k % 20 == 0 else .18), a, .06)
+        if k % 20 == 0:
             out += text(W, str(k), *polar(ECON, ECON_R + .52, a), .27, .048)
     out += band(W, ECON, ECON_R - .02, ECON_R + .02, -ECON_SWING, ECON_SWING)
     out += text(W, "l/100 km", REVS[0], REVS[1] - 1.42, .21, .036)

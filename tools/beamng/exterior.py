@@ -4,6 +4,7 @@ Coordinates are the body mesh's (centimetres, x right, y forward, z up).
 """
 import math
 
+import panels
 import solid
 from solid import hose, lathe, loft, mix, rounded
 from vectors import cross, dot, unit
@@ -67,6 +68,19 @@ def handle(k, door):
     return solidify(out)
 
 
+def catch(k):
+    """The tongue of the bonnet's safety catch, in the gap above the grille."""
+    return solid.case(k.black, (-2.6, 203.0, 65.6), (2.6, 209.2, 66.3), 0.5, 0.2, 3)
+
+
+def lock(k, skin):
+    """The boot's lock, between the badge and the number plate."""
+    y = min(p[1] for _, t in skin for p, _, _ in t if abs(p[0]) < 14 and 60 < p[2] < 72)
+    c, back = (0, y + 0.1, 65.0), (0, -1, 0)
+    return lathe(k.rubber, c, back, [(1.55, -0.6), (1.55, 0.14), (1.36, 0.22)], 26) + lathe(k.chrome, c, back, [(1.36, 0.14), (1.36, 0.44), (1.16, 0.62), (0.98, 0.62), None, (0.98, 0.62), (0.98, 0.48), (0, 0.48)], 26) \
+        + solid.case(k.black, (-0.11, y - 0.55, 64.5), (0.11, y - 0.35, 65.5), 0.05, 0.02, 1)
+
+
 def wiper(k):
     """Pressed arm with a spring, bridge, two yokes and the rubber; where the exported one stood, resting on the glass."""
     a, b, pivot = (22.5, 94.6, 79.1), (66.8, 83.15, 76.3), (-0.4, 99.2, 77.0)
@@ -125,17 +139,127 @@ def inside_out(tris):
     return [(m, [(p, tuple(-c for c in n), uv) for p, n, uv in reversed(t)]) for m, t in tris]
 
 
+def around(glass, step=2.5, soft=3.0):
+    """Sections round a screen: (point on its edge, way in, outward normal, how much further in the rounded corner reaches).
+    The export's edge is a polygon with knees in it, so each side is drawn again as one smooth line between its corners."""
+    edges = next(l for l in panels.loops(panels.border(glass)) if len(l) > 8)
+    line = max(panels.chains(edges.values()), key=len)
+    normal = {}
+    for _, t in glass:
+        for p, n, _ in t:
+            normal.setdefault(panels.key(p), []).append(n if n[2] > 0 else tuple(-c for c in n))
+    normal = {k: unit(tuple(map(sum, zip(*v)))) for k, v in normal.items()}
+    mid = tuple(sum(c) / len(line) for c in zip(*line))
+    # Sharp corners: where the edge turns by more than 40 degrees within a few centimetres.
+    n = len(line)
+
+    def ahead(i, way, reach):
+        """The point a little further along the edge."""
+        long, p = 0, line[i]
+        while long < reach:
+            i = (i + way) % n
+            long, p = long + math.dist(p, line[i]), line[i]
+        return p
+    turn = [dot(unit(solid.sub(line[i], ahead(i, -1, 1.5))), unit(solid.sub(ahead(i, 1, 1.5), line[i]))) for i in range(n)]
+    at = [i for i in range(n) if turn[i] < math.cos(math.radians(40))]
+    if len(at) != 4:                                        # rounded all the way: one line, cut open somewhere
+        at, sharp = [0], False
+    else:
+        sharp = True
+    sides = []
+    for i, j in zip(at, at[1:] + at[:1]):
+        pts = [line[(i + k) % n] for k in range(((j - i) % n or n) + 1)]
+        ns = [normal[panels.key(p)] for p in pts]
+        way = [0]
+        for p, q in zip(pts, pts[1:]):
+            way.append(way[-1] + math.dist(p, q))
+        count = max(8, round(way[-1] / step))
+
+        def read(values, s):
+            k = next((m for m in range(1, len(way) - 1) if way[m] >= s), len(way) - 1)
+            t = (s - way[k - 1]) / max(1e-9, way[k] - way[k - 1])
+            return [a + (b - a) * t for a, b in zip(values[k - 1], values[k])]
+        where = [way[-1] * m / count for m in range(count + 1)]
+        p, q = [read(pts, s) for s in where], [read(ns, s) for s in where]
+        for _ in range(40):                                 # knees out, ends stay
+            p = [p[0], *([(a + 2 * b + c) / 4 for a, b, c in zip(*w)] for w in zip(p, p[1:], p[2:])), p[-1]]
+            q = [q[0], *([(a + 2 * b + c) / 4 for a, b, c in zip(*w)] for w in zip(q, q[1:], q[2:])), q[-1]]
+        sides.append((p, [unit(v) for v in q], where))
+    if not sharp:
+        p, q, _ = sides[0]
+        out = []
+        for i in range(len(p) - 1):
+            up = q[i]
+            into = unit(cross(up, solid.sub(p[i + 1], p[i - 1 if i else -2])))
+            out.append((tuple(p[i]), into if dot(into, solid.sub(mid, p[i])) > 0 else tuple(-c for c in into), up, 0.0))
+        return out
+    out = []
+    for (p, q, where), (p2, q2, _) in zip(sides, sides[1:] + sides[:1]):
+        long, rows = where[-1], []
+        cut = soft * 0.293
+        stops = sorted({cut, cut * 1.6, cut * 2.5, soft, *(s for s in where if soft < s < long - soft), long - soft, long - cut * 2.5, long - cut * 1.6, long - cut})
+
+        def read(values, s):
+            k = min(len(where) - 2, max(0, int(s / long * (len(where) - 1))))
+            t = (s - where[k]) / (where[k + 1] - where[k])
+            return tuple(a + (b - a) * t for a, b in zip(values[k], values[k + 1]))
+        for s in stops:
+            o, up = read(p, s), unit(read(q, s))
+            along = solid.sub(read(p, min(long, s + 0.5)), read(p, max(0, s - 0.5)))
+            into = unit(cross(up, along))
+            if dot(into, solid.sub(mid, o)) < 0:
+                into = tuple(-c for c in into)
+            d = min(s, long - s)
+            rows.append((o, into, up, soft - math.sqrt(max(0, soft ** 2 - (soft - d) ** 2)) if d < soft else 0.0))
+        out += rows
+        # The corner itself: along the diagonal.
+        end = tuple(p[-1])
+        a = rows[-1]
+        up = unit(tuple(c + d for c, d in zip(q[-1], q2[0])))
+        b = solid.sub(tuple(p2[1]), end)
+        other = unit(cross(up, b))
+        other = other if dot(other, solid.sub(mid, end)) > 0 else tuple(-c for c in other)
+        both = tuple(c + d for c, d in zip(a[1], other))
+        out.append((end, tuple(c / (dot(both, both) / 2) for c in both), up, soft * 0.293))
+    return out
+
+
+def swept(mat, sections, profile):
+    """profile: (how far in, 0 outside to 1 inside the rubber, height). Widths come with the sections."""
+    rings = []
+    for o, into, up, more in sections + sections[:1]:
+        rings.append([tuple(c + d * i + h * n for c, i, n in zip(o, into, up)) for d, h in ((d + more * k, h) for d, h, k in profile)])
+    out = loft(mat, rings, closed=False)
+    mid = tuple(sum(c) / len(sections) for c in zip(*(s[0] for s in sections)))
+    up = unit(tuple(map(sum, zip(*(s[2] for s in sections)))))
+    return out if sum(dot(n, up) for _, t in out for _, n, _ in t) > 0 else inside_out(out)
+
+
 def gasket(k, glass):
-    """Rubber around a screen with a chrome strip set into it."""
-    from finish import edging
-    out = edging(glass, k.rubber, wide=-1.35, lift=0.58, upward=True) + edging(glass, k.rubber, wide=0.75, lift=0.58, upward=True)
-    return out, edging(glass, k.chrome, wide=-0.62, lift=0.72, upward=True)
+    """Rubber around a screen, round in its corners, with a slim chrome strip set into it."""
+    s = around(glass)
+    rubber = swept(k.rubber, s, [(-1.70, -0.35, 0), (-1.70, 0.30, 0), (-1.56, 0.56, 0), (-1.25, 0.72, 0), (-0.60, 0.78, 0), (-0.05, 0.76, 0.2), (0.45, 0.70, 0.5), (0.95, 0.52, 0.9), (1.20, 0.30, 1), (1.30, 0.04, 1), (1.30, -0.25, 1)])
+    return rubber, swept(k.chrome, s, [(-1.08, 0.70, 0), (-1.05, 0.83, 0), (-0.92, 0.91, 0), (-0.60, 0.92, 0), (-0.47, 0.84, 0), (-0.44, 0.74, 0)])
+
+
+def no_seal(body, glass):
+    """The export's angular seal in the same place."""
+    at = [p for p, *_ in around(glass)]
+    near = {}
+
+    def close(v):
+        if v not in near:
+            near[v] = min(math.dist(body.pos[v], p) for p in at) < 4.5
+        return near[v]
+    rows = [r for p in body.pieces for r in p if r not in body.gone and "mp_plastic_inst" in body.rows[r][1] and all(close(v) for v in body.corners[r])]
+    if len(rows) < 60:
+        raise SystemExit(f"patch failed: old seal {len(rows)}")
+    body.gone.update(rows)
 
 
 def lip(k, glass):
     """The same rubber seen from the seats: it covers the bare sheet between the lining and the glass."""
-    from finish import edging
-    return inside_out(edging(glass, k.rubber, wide=-2.6, lift=-1.05, upward=True) + edging(glass, k.rubber, wide=0.9, lift=-1.05, upward=True))
+    return inside_out(swept(k.rubber, around(glass), [(-2.9, -0.55, 0), (-2.8, -1.05, 0), (-2.3, -1.25, 0), (0.55, -1.25, 0.8), (1.05, -1.05, 1), (1.25, -0.6, 1), (1.25, -0.1, 1)]))
 
 
 # Telescopic aerial on the left rear wing: foot on the sheet, the wing's slope there, and the way the mast points.

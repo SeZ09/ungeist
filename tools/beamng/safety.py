@@ -1,7 +1,6 @@
-"""What protects the people inside: the driver's airbag going off, and front belts that can be buckled. Also the tape in the radio.
+"""Front seat belts that can be buckled, and the tape in the radio.
 
-The game cannot stretch a mesh, so each stage is a mesh of its own that is only there while a value is set
-(Glow.show). The airbag turns with the steering wheel and uses its coordinates, see wheel.at.
+The game cannot stretch a mesh, so each state is a mesh of its own that is only there while a value is set (Glow.show).
 """
 import io
 import math
@@ -10,93 +9,8 @@ import wave
 import numpy as np
 
 import solid
-import wheel
 from solid import loft
 from vectors import cross, dot, unit
-
-STAGES = ("rise", "full", "sag", "limp")                    # scharf_bag_1 to scharf_bag_4
-SEAM = 20.5                                                 # how far out the widest part of the full bag is
-
-
-def closed(mat, rings):
-    """A skin over rings that run around one axis, turned so that it faces outwards."""
-    tris = loft(mat, rings)
-    volume = sum(dot(t[0][0], cross(t[1][0], t[2][0])) for _, t in tris)
-    return tris if volume > 0 else loft(mat, [r[::-1] for r in rings])
-
-
-def turned(profile, around, shape):
-    """profile: (radius, height) from the neck to the middle of the front. shape(a, r, y) gives u, v, y."""
-    return [[wheel.at(*shape(2 * math.pi * i / around, r, y)) for i in range(around)] for r, y in profile]
-
-
-def bell(x, wide):
-    return math.exp(-(x / wide) ** 2)
-
-
-def full(mat, thread):
-    """Taut, with the puckers that a sewn seam makes around the edge."""
-    profile = [(1, 10.0), (7.5, 10.0), (14, 10.2), (20, 10.7), (25.5, 12.0), (29.2, 14.6), (31.0, 17.4), (31.6, SEAM), (31.0, 23.6), (29.0, 26.8), (25.0, 29.6),
-               (19.5, 31.7), (13.5, 32.7), (8.0, 32.6), (4.0, 32.1), (0.4, 31.9)]
-
-    def shape(a, r, y):
-        pucker = bell(y - SEAM, 5.5) * (0.34 * math.cos(34 * a) + 0.16 * math.cos(21 * a + 1))
-        r += pucker
-        return r * math.cos(a), r * math.sin(a) - 0.6, y + 0.5 * bell(r - 24, 7) * math.sin(5 * a + 0.7)
-    seam = [wheel.at(*shape(2 * math.pi * i / 136, 31.75, SEAM)) for i in range(137)]
-    return closed(mat, turned(profile, 136, shape)) + solid.hose(thread, seam, 0.28, 6, 1)
-
-
-def rise(mat):
-    """The first hundredths of a second: a bundle that comes out folded."""
-    profile = [(1, 9.6), (7, 9.6), (10.5, 10.4), (13, 12.2), (13.6, 14.8), (12.4, 17.6), (9.6, 19.8), (5.5, 20.8), (0.4, 20.9)]
-
-    def shape(a, r, y):
-        k = 1 + 0.13 * math.sin(5 * a + y * 0.5) + 0.07 * math.sin(9 * a - y * 0.8)
-        return r * k * math.cos(a), r * k * math.sin(a) * 0.8 - 0.5, y + 0.8 * math.sin(3 * a + r)
-    return closed(mat, turned(profile, 90, shape))
-
-
-def sag(mat):
-    """Half empty: the front falls in and the lower part fills last."""
-    profile = [(1, 10.0), (8, 10.0), (15, 10.3), (21, 10.8), (25.5, 12.0), (27.4, 14.2), (26.6, 16.6), (23, 18.4), (17.5, 19.2), (11, 18.6), (5, 17.6), (0.4, 17.2)]
-
-    def shape(a, r, y):
-        fold = min(1, r / 20) * (0.055 * math.sin(6 * a + 0.12 * r) + 0.035 * math.sin(13 * a - 0.2 * r))
-        low = max(0, -math.sin(a)) * r / 27
-        front = max(0, y - 11) / 8
-        return r * (1 + fold) * math.cos(a), r * (1 + fold) * math.sin(a) * 0.96 - 2.6 * r / 27, y + front * (3.4 * low - 1.6 * (1 - low)) + front * 1.1 * math.sin(7 * a + 0.35 * r)
-    return closed(mat, turned(profile, 120, shape))
-
-
-def limp(mat):
-    """Empty: a cloth that hangs over the cushion and the lower rim."""
-    long, steps, around = 29.0, 22, 128
-
-    def on(t, a):
-        r = long * t * (0.92 + 0.05 * math.cos(3 * a + 1) + 0.03 * math.cos(8 * a))
-        u, v = r * math.cos(a), r * math.sin(a)
-        v = v * (0.50 if v > 0 else 1.05) - 1.2 * t
-        u *= 0.80 + 0.12 * min(1, max(0, -v) / 20)          # gathers towards the bottom
-        d = math.hypot(u, v)
-        ground = 10.15 if d < 9 else 10.15 - 0.9 * min(1, (d - 9) / 6)
-        if v < -19:                                         # over the rim and down
-            ground = 9.25 - (-19 - v) * 0.55
-        fold = 0.5 + 0.5 * math.sin(6 * a + 2.6 * t + 0.4 * math.sin(3 * a))
-        fine = 0.5 + 0.5 * math.sin(15 * a - 5 * t)
-        return u, v, ground + 0.35 + t ** 0.7 * (2.3 * fold ** 1.5 + 0.7 * fine) * (1.15 if v < 0 else 0.8)
-    front = [[wheel.at(*on(max(0.012, i / steps), 2 * math.pi * k / around)) for k in range(around)] for i in range(steps + 1)]
-    back = [[(p[0], p[1] - 0.45, p[2]) for p in ring] for ring in front]
-    return closed(mat, back + front[::-1])
-
-
-def airbag(glow, looks):
-    """The four stages, for the mesh of the steering wheel."""
-    cloth = glow.plain("airbag", diffuseColor=[0.70, 0.67, 0.60, 1], roughnessFactor=0.86, normalMap="scharf_headliner_n.dds", normalMapStrength=0.6)
-    mats = [glow.show(f"airbag_{n}", f"scharf_bag_{i + 1}", cloth, looks.gone) for i, n in enumerate(STAGES)]
-    looks.repeat |= dict.fromkeys(mats, 9)
-    seam = glow.show("airbag_seam", "scharf_bag_2", glow.plain("airbag_thread", diffuseColor=[0.42, 0.40, 0.35, 1], roughnessFactor=0.9), looks.gone)
-    return rise(mats[0]) + full(mats[1], seam) + sag(mats[2]) + limp(mats[3])
 
 
 class Belts:
@@ -191,17 +105,6 @@ def buckles(kit):
         rows.append([f"scharf_{n}", *f.nodes(), "sphere", 0.05, zero, zero, zero, zero, {"mesh": f"{kit.uid}_seats_rear"}])
         links.append([f"scharf_{n}", "action0", f"scharf_{n}"])
     return kit.structure(nodes, {"weight": 0.1, "spring": 20000, "damp": 10, "deform": 10000, "strength": '"FLT_MAX"'}) + kit.triggers(rows, links)
-
-
-def bang(rate=22050):
-    """An airbag: a crack, then gas rushing out."""
-    rng = np.random.default_rng(7)
-    t = np.arange(int(rate * 0.9)) / rate
-    noise = rng.normal(size=len(t))
-    dull = np.convolve(noise, np.ones(9) / 9, "same") * 3
-    sound = noise * np.exp(-t / 0.012) * 1.2 + dull * np.exp(-t / 0.045) + np.sin(2 * np.pi * (95 * t - 60 * t * t)) * np.exp(-t / 0.05) * 1.4
-    sound += np.convolve(noise, [1, -0.6], "same") * 0.10 * np.exp(-t / 0.28) * (1 - np.exp(-t / 0.02))
-    return wav(np.tanh(sound * 0.9), rate)
 
 
 def wav(sound, rate):

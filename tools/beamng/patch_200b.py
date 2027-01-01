@@ -30,6 +30,7 @@ import rennsport
 import safety
 import selector
 import skins
+import slim
 import sound
 import surfaces
 import textures
@@ -234,6 +235,10 @@ def main(src, dst):
     def put(rel, data):
         new[(car / rel).relative_to(src).as_posix()] = data if isinstance(data, bytes) else data.encode()
 
+    def made(rel):
+        """A file as it has been changed so far."""
+        return new[(car / rel).relative_to(src).as_posix()].decode()
+
     def dump(obj):
         return json.dumps(obj, indent=2, ensure_ascii=False) + "\n"
 
@@ -242,6 +247,7 @@ def main(src, dst):
     need(faded == 16 and beams == main_file.count('"SPOTLIGHT"'), f"fading lamps {faded}, beams {beams}")
     old_materials = (car / f"{uid}.materials.json").read_text()
     materials = json.loads(patch_materials(old_materials, log))
+    need(surfaces.clear_glass(materials) > 1, "glass")
     glow = lighting.Glow(uid, materials)
     body, meshes, props, manual, auto, main_file, count, panel_table, trim, (options, extra) = cabin.build(
         uid, (car / uid / f"{uid}_bodymesh.dae").read_text(), main_file, glow)
@@ -347,7 +353,6 @@ def main(src, dst):
     put("lua/controller/scharfDuty.lua", (Path(__file__).parent / "scharfDuty.lua").read_text())
     put("lua/controller/scharfSafety.lua", (Path(__file__).parent / "scharfSafety.lua").read_text())
     put("sounds/twotone.wav", duty.two_tone())
-    put("sounds/airbag.wav", safety.bang())
     put("sounds/cassette.wav", safety.tape())
     put("input_actions_scharf.json", dump(cabin.panel_actions() | duty.ACTIONS | {"scharf_wipers": {
         "order": 1, "title": "Windscreen wiper", "desc": "Off, slow, fast",
@@ -388,8 +393,8 @@ def main(src, dst):
         need(n == parts, rel)
         put(rel, text)
 
-    put(f"{uid}/camso_suspension_F_{uid}.jbeam", extras.tie_rods((car / uid / f"camso_suspension_F_{uid}.jbeam").read_text()))
-    options = [extras.springs(uid, axle, (car / uid / f"camso_suspension_{axle}_{uid}.jbeam").read_text(), kind) for kind in extras.KINDS for axle in "FR"]
+    put(f"{uid}/camso_suspension_F_{uid}.jbeam", extras.tie_rods(made(f"{uid}/camso_suspension_F_{uid}.jbeam")))
+    options = [extras.springs(uid, axle, made(f"{uid}/camso_suspension_{axle}_{uid}.jbeam"), kind) for kind in extras.KINDS for axle in "FR"]
     options.append(dump(extras.driveline(uid)).strip()[1:-1])
     options.append(dump(black.differential(uid)).strip()[1:-1])
     options.append(dump(rennsport.driveline(uid)).strip()[1:-1])
@@ -564,6 +569,7 @@ def main(src, dst):
             rel = p.relative_to(src).as_posix()
             if p.is_file() and rel not in new:
                 new[rel] = p.read_bytes()
+        slim.apply(new)
         for rel, data in sorted(new.items()):
             z.writestr(*own_names(rel, data, car.name, uid))
     print(*log, *sorted(new), sep="\n")

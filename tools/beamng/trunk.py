@@ -38,16 +38,12 @@ def tub(mat):
 
 
 def seal(looks, top):
-    """One rubber around the whole opening."""
+    """A rubber on the sheet's edge, from one tail lamp round the front to the other."""
     line = max(chains(top), key=len)
     line = line if line[0][0] < 0 else line[::-1]           # from the left end over the front to the right
     inner = [(p[0] * (1 - 1.1 / max(12, abs(p[0]))), p[1] - (1.1 if abs(p[0]) < 55 and p[1] > -200 else 0), p[2] - 3.4) for i, p in enumerate(line) if p[1] > -223.5]
     inner = [p for i, p in enumerate(inner) if not i or math.dist(p, inner[i - 1]) > 1.5]
-    y = -224.2
-    end = lambda s: [(s * 60.5, y, SHELF + 1.2), (s * 48, y, SHELF + 0.8), (s * 38.5, y, SHELF + 0.7), (s * 36.2, y, SHELF - 1.0), (s * 36.0, y, SILL + 2.6), (s * 34.4, y, SILL + 1.1)]
-    path = end(-1)[::-1] + inner + end(1)
-    middle = [(34.4 - 68.8 * i / 12, y, SILL + 1.1) for i in range(1, 12)]
-    return solid.hose(looks.vinyl, path + middle + [path[0]], 0.62, 8, 2)
+    return solid.hose(looks.vinyl, inner, 0.62, 8, 2)
 
 
 def sill(looks, paint):

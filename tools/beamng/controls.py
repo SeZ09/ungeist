@@ -7,11 +7,11 @@ from solid import curve, flat, loft, rounded
 from vectors import cross, dot, unit
 
 LEVER_Y, CONSOLE = 45.85, 43.5                              # middle of the gate, top of the console
-GAITER = (4.75, 4.95, 43.7, 51.6)                           # half sizes at the foot, bottom, top
-PADS = {"clutch": -48.8, "brake": -37.2}                    # sideways
+GAITER = (4.85, 5.0, 42.9, 51.4)                            # half sizes at the foot, bottom, top
+PADS = {"clutch": -43.2, "brake": -32.2}                    # sideways
 PAD = (67.0, 30.5)                                          # their middle (y, z)
 HUNG = (0.0, 80.0, 56.0)                                    # clutch and brake hang from here
-ORGAN = (-26.8, 69.6, 18.6)                                 # the accelerator stands on the floor
+ORGAN = (-22.8, 69.6, 18.6)                                 # the accelerator stands on the floor
 
 
 def stitches(looks, path, normals, long=0.20, gap=0.12, wide=0.05, lift=0.03):
@@ -35,52 +35,60 @@ def stitches(looks, path, normals, long=0.20, gap=0.12, wide=0.05, lift=0.03):
     return out
 
 
+TILT = 0.20                                                 # the knob leans towards the driver, and so does the lever's upper end
+
+
 def knob(stick, looks, shift):
-    """A leather knob, sewn down the side that faces the driver, with the shift pattern under a clear lens."""
+    """A leather knob on its lever, with the shift pattern let into the cap. Lever, collar and knob share one axis.
+    Returns it and how far the lever leans for every centimetre up."""
     round_ = lambda t: "suede" in t[0] and min(p[2] for p, _, _ in t[1]) > 54
     ball = [t for t in stick if round_(t)]
     if not 800 < len(ball) < 1100:
         raise SystemExit(f"patch failed: gear knob {len(ball)}")
     pts = [p for _, t in ball for p, _, _ in t]
     x, y, z = ((min(c) + max(c)) / 2 for c in zip(*pts))
-    lean = unit((0, -0.26, 1))
-    p = Panel((x, y, z), (1, 0, 0), unit(cross(lean, (1, 0, 0))))
-    ring = lambda r, n, k=1.0: p.ring([(u * (1 - 0.05 * k), v * (1 + 0.07 * k)) for u, v in solid.circle(0, 0, r, 48)], n)
-    shape = [(0.98, -2.95), (1.14, -2.80), (1.30, -2.35), (1.56, -1.65), (1.88, -0.85), (2.16, -0.05), (2.33, 0.70), (2.34, 1.25), (2.22, 1.68), (2.02, 1.92), (1.90, 1.97)]
+    x, z = 0.0, z - 0.3
+    axis = unit((0, -TILT, 1))
+    p = Panel((x, y, z), (1, 0, 0), unit(cross(axis, (1, 0, 0))))
+    ring = lambda r, n: p.ring([(u, v * 1.04) for u, v in solid.circle(0, 0, r, 40)], n)
+    shape = [(0.92, -2.62), (1.06, -2.50), (1.16, -2.20), (1.32, -1.65), (1.58, -0.95), (1.86, -0.20), (2.05, 0.50), (2.12, 1.05), (2.06, 1.50), (1.92, 1.78), (1.80, 1.86)]
     out = loft(looks.nappa, [ring(*s) for s in shape])
-    out += loft(looks.chrome, [ring(0.66, -3.75, 0), ring(0.90, -3.70, 0), ring(0.97, -3.60, 0), ring(0.97, -3.05, 0), ring(0.90, -2.92, 0)])
-    out += loft(looks.chrome, [ring(1.92, 1.93), ring(1.90, 2.05), ring(1.83, 2.10), ring(1.76, 2.05)])
-    out += loft(looks.dark, [ring(1.78, 2.05), ring(1.2, 2.12), ring(0.0, 2.15)])
-    for s in (-1, 1):                                       # two rows of thread beside the seam
-        line, normals = [], []
-        for (r0, n0), (r1, n1) in zip(shape[2:], shape[3:-1]):
-            line.append(p.at(s * 0.13, -r0 * 1.07, n0))
-            normals.append(unit(tuple(-a * (n1 - n0) - b * (r1 - r0) for a, b in zip(p.u, p.n))))
-        out += stitches(looks, line, normals)
-    lever = [(LEVER_Y + (y - LEVER_Y) * t, 45.9 + (z - 3.3 - 45.9) * t) for t in (0, 0.5, 1)]
-    out += solid.hose(looks.satin, [(x, *q) for q in lever], 0.58, 20, 3)
-    for path in shift["lines"]:
-        out += p.pen(looks.white, [(1.12 * u, 1.05 * v) for u, v in path], 0.095, 2.17)
-    for text, u, v in shift["text"]:
-        out += p.text(looks.white, text, 1.12 * u, 1.17 * v, 0.40, 0.080, 2.17)
-    return out
+    out += loft(looks.satin, [ring(0.60, -3.30), ring(0.84, -3.26), ring(0.90, -3.16), ring(0.90, -2.66), ring(0.96, -2.58)])
+    out += loft(looks.chrome, [ring(1.83, 1.82), ring(1.81, 1.95), ring(1.74, 1.99), ring(1.68, 1.95)])
+    # The cap is drawn: see textures.shift. One picture across it.
+    cap = solid.circle(0, 0, 1.70, 40)
+    at = lambda u, v: (p.at(u, v * 1.04, 1.95 + 0.08 * (1 - (u * u + v * v) / 2.9)), p.n, (0.5 + u / 3.4, 0.5 + v / 3.4))
+    for s0, s1 in ((1, 0.66), (0.66, 0.33), (0.33, 0)):
+        for (a, b), (c, d) in zip(cap, cap[1:] + cap[:1]):
+            q = [at(a * s0, b * s0), at(c * s0, d * s0), at(c * s1, d * s1), at(a * s1, b * s1)]
+            out += [(looks.shift, [q[0], q[1], q[2]])] + ([(looks.shift, [q[0], q[2], q[3]])] if s1 else [])
+    seam, normals = [], []                                  # one sewn seam down the side that faces the driver
+    for (r0, n0), (r1, n1) in zip(shape[2:], shape[3:-1]):
+        seam.append(p.at(0, -r0 * 1.04, n0))
+        normals.append(unit(tuple(-a * (n1 - n0) - b * (r1 - r0) for a, b in zip(p.u, p.n))))
+    out += stitches(looks, seam, normals, 0.17, 0.11, 0.035, 0.02)
+    foot, head = (x, LEVER_Y, 44.5), p.at(0, 0, -2.9)
+    bend = p.at(0, 0, -6.0)
+    slope = (bend[1] - foot[1]) / (bend[2] - foot[2])
+    return out + solid.hose(looks.satin, [foot, solid.mix(foot, bend, 0.6), bend, head], 0.50, 16, 4), slope
 
 
-def gaiter(looks):
-    """Soft leather, sewn at the corners, gathered under the knob."""
+def gaiter(looks, slope):
+    """Soft leather, sewn at the corners, gathered around the lever. It moves with the lever: its foot lies under the frame."""
     wide, deep, low, high = GAITER
-    sides, steps, rings = 80, 26, []
+    sides, steps, rings = 56, 22, []
 
     def on(t, a):
         c, s = math.cos(a), math.sin(a)
         e = 0.30 + 0.70 * min(1, t * 1.25) ** 0.8           # from a rounded square to round
-        body = 1 - 0.80 * t ** 0.92 + 0.10 * math.sin(math.pi * min(1, t * 1.15))
-        folds = 0.16 * math.sin(math.pi * min(1, t / 0.96)) ** 0.7
-        roll = 0.20 * math.sin(2 * math.pi * (3.4 * t + 0.10 * math.cos(2 * a) + 0.05 * math.sin(5 * a))) * min(1, max(0, (t - 0.12) * 4)) * max(0, 1 - t ** 6)
-        k = roll + folds * 0.5 * math.cos(4 * a) + 0.06 * math.sin(7 * a + 5 * t) * folds * 6
+        body = 1 - 0.82 * t ** 0.85 + 0.06 * math.sin(math.pi * min(1, t * 1.15))
+        folds = 0.13 * math.sin(math.pi * min(1, t / 0.96)) ** 0.7
+        roll = 0.13 * math.sin(2 * math.pi * (3.2 * t + 0.10 * math.cos(2 * a) + 0.05 * math.sin(5 * a))) * min(1, max(0, (t - 0.12) * 4)) * max(0, 1 - t ** 6)
+        k = roll + folds * 0.5 * math.cos(4 * a) + 0.05 * math.sin(7 * a + 5 * t) * folds * 6
         u = (wide * body + k) * math.copysign(abs(c) ** e, c)
         v = (deep * body + k) * math.copysign(abs(s) ** e, s)
-        return u, LEVER_Y + v, low + (high - low) * (t ** 0.88)
+        up = low + (high - low) * (t ** 0.88)
+        return u, LEVER_Y + v + slope * (up - 44.5) * t, up
     for i in range(steps + 1):
         rings.append([on(i / steps, 2 * math.pi * k / sides) for k in range(sides)])
     out = loft(looks.boot, rings)
@@ -88,9 +96,10 @@ def gaiter(looks):
         a = q * math.pi / 4
         path = [on(i / 40, a) for i in range(37)]
         way = unit((math.cos(a), math.sin(a), 0.35))
-        out += stitches(looks, path, [way] * 36, 0.26, 0.16, 0.05, 0.05)
-    neck = lambda r, z: [(r * math.cos(a), LEVER_Y + r * math.sin(a), z) for a in (2 * math.pi * k / 32 for k in range(32))]
-    return out + loft(looks.satin, [neck(0.62, high - 0.55), neck(1.10, high - 0.5), neck(1.22, high - 0.3), neck(1.22, high + 0.25), neck(1.10, high + 0.42), neck(0.60, high + 0.45)])
+        out += stitches(looks, path, [way] * 36, 0.22, 0.13, 0.035, 0.03)
+    back = slope * (high - 44.5)
+    neck = lambda r, z: [(r * math.cos(a), LEVER_Y + back + r * math.sin(a), z) for a in (2 * math.pi * k / 24 for k in range(24))]
+    return out + loft(looks.satin, [neck(0.95, high - 0.5), neck(1.02, high - 0.3), neck(1.02, high + 0.15), neck(0.90, high + 0.32), neck(0.44, high + 0.36)])
 
 
 def frame(looks):
@@ -101,45 +110,50 @@ def frame(looks):
         + line([(0.58, 0.58), (1.00, 0.55), (1.18, 0.42), (1.22, -0.2)], looks.satin)
 
 
-BRAKE_X, BRAKE_Y = -2.1, (14.9, 27.6)                        # the handbrake's slot in the console
+BRAKE_X, BRAKE_Y = -2.1, (15.0, 23.4)                        # the handbrake's slot in the console
+BRAKE_AT = (-2.1, 17.6, 43.0)                                # where its lever turns
 
 
 def handbrake(looks):
-    """A leather grip with a push button on a flat steel arm, and the framed slot it stands in. Returns (lever, slot)."""
+    """A leather grip with a push button. A leather boot belongs to the lever and runs from the grip down into the framed
+    slot, so that there is no gap however far it is pulled. Returns (lever, slot)."""
     x, (y0, y1) = BRAKE_X, BRAKE_Y
-    mid = (y0 + y1) / 2
+    mid, half = (y0 + y1) / 2, (y1 - y0) / 2
     p = Panel((x, mid, CONSOLE), (1, 0, 0), (0, 1, 0))
-    half = (y1 - y0) / 2
-    edge = lambda inset: rounded(-1.95 + inset, -half + inset, 1.95 - inset, half - inset, max(0.2, 0.9 - 0.6 * inset), 6)
-    slot = loft(looks.satin, [p.ring(edge(i), n) for i, n in ((0, -0.3), (0, 0.22), (0.08, 0.36), (0.22, 0.42), (0.40, 0.40), (0.48, 0.25))])
-    # Soft leather with a slit, a little raised along it.
-    slot += loft(looks.boot, [p.ring(edge(i), n) for i, n in ((0.46, 0.20), (0.75, 0.34), (1.1, 0.52), (1.45, 0.72), (1.62, 0.76))])
-    slot += loft(looks.gap, [p.ring(edge(i), n) for i, n in ((1.62, 0.76), (1.70, 0.55), (1.80, 0.2))]) + solid.disc(looks.gap, p.ring(edge(1.80), 0.2))
-    for s in (-1, 1):
-        line = [p.at(s * 0.62, v, 0.71) for v in (-half + 1.5, 0, half - 1.5)]
-        slot += stitches(looks, line, [p.n, p.n], 0.26, 0.16, 0.05, 0.03)
-    a, b = (x, 15.9, 46.0), (x, 28.0, 49.3)
-    axis = unit(solid.sub(b, a))
+    edge = lambda inset: rounded(-2.15 + inset, -half + inset, 2.15 - inset, half - inset, max(0.2, 1.0 - 0.6 * inset), 6)
+    slot = loft(looks.satin, [p.ring(edge(i), n) for i, n in ((0, -0.3), (0, 0.24), (0.08, 0.40), (0.22, 0.48), (0.42, 0.46), (0.52, 0.30), (0.52, 0.03))])
+    slot += solid.disc(looks.gap, p.ring(edge(0.50), 0.03))
+    a, b = (x, 19.6, 46.9), (x, 30.2, 50.2)
+    axis, long = unit(solid.sub(b, a)), math.dist(a, b)
     up = unit(cross((1, 0, 0), axis))
-    long = math.dist(a, b)
-    ring = lambda t, wide, high, sides=40: [tuple(o + axis[i] * t + (wide * math.cos(q), 0, 0)[i] + up[i] * high * math.sin(q) for i, o in enumerate(a))
-                                            for q in (-2 * math.pi * k / sides for k in range(sides))]
-    lever = loft(looks.nappa, [ring(t * long, w, h) for t, w, h in ((0.02, 0.95, 1.02), (0.05, 1.12, 1.20), (0.12, 1.22, 1.32), (0.28, 1.28, 1.38), (0.46, 1.22, 1.30), (0.62, 1.16, 1.22),
-                                                                  (0.78, 1.20, 1.26), (0.90, 1.28, 1.36), (0.965, 1.24, 1.30), (1.0, 1.04, 1.08))])
-    lever += loft(looks.satin, [ring(-0.55, 0.70, 0.78), ring(-0.50, 0.92, 1.0), ring(0.2, 1.0, 1.08), ring(0.42, 0.92, 1.0)]) + solid.disc(looks.satin, ring(-0.55, 0.70, 0.78)[::-1])
-    lever += loft(looks.chrome, [ring(long - 0.10, 1.00, 1.04), ring(long + 0.10, 1.00, 1.04), ring(long + 0.22, 0.90, 0.94), ring(long + 0.22, 0.62, 0.62), ring(long + 1.05, 0.60, 0.60),
-                                 ring(long + 1.20, 0.50, 0.50)]) + solid.disc(looks.chrome, ring(long + 1.20, 0.50, 0.50))
-    seam = [tuple(o + axis[i] * t * long - up[i] * h * 1.005 for i, o in enumerate(a)) for t, h in ((0.12, 1.32), (0.28, 1.38), (0.46, 1.30), (0.62, 1.22), (0.78, 1.26), (0.90, 1.36))]
-    for s in (-1, 1):
-        lever += stitches(looks, [(q[0] + s * 0.16, *q[1:]) for q in seam], [tuple(-c for c in up)] * 5, 0.24, 0.15, 0.05, 0.03)
-    # The arm, bent, down into the console.
-    bar = [(9.5, 33.0), (15.2, 38.0), (17.3, 42.0), (17.6, 45.0), (18.6, 46.7)]
-    out = []
-    for (ya, za), (yb, zb) in zip(bar, bar[1:]):
-        out.append((ya, za, unit((0, yb - ya, zb - za))))
-    out.append((*bar[-1], out[-1][2]))
-    rings = [[(x + sx * 0.32, y - d[2] * sy * 0.85, z + d[1] * sy * 0.85) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for y, z, d in out]
-    return lever + solid.outward(loft(looks.arm, rings, smooth=False)), slot
+    sides = 36
+    ring = lambda t, wide, high: [tuple(o + axis[i] * t + (wide * math.cos(q), 0, 0)[i] + up[i] * high * math.sin(q) for i, o in enumerate(a))
+                                  for q in (-2 * math.pi * k / sides for k in range(sides))]
+    lever = loft(looks.nappa, [ring(t * long, w, h) for t, w, h in ((-0.03, 0.86, 0.92), (0.01, 1.02, 1.08), (0.07, 1.12, 1.20), (0.25, 1.20, 1.28), (0.46, 1.16, 1.22), (0.62, 1.12, 1.16),
+                                                                  (0.78, 1.15, 1.20), (0.90, 1.20, 1.27), (0.965, 1.16, 1.22), (1.0, 0.98, 1.02))])
+    lever += loft(looks.satin, [ring(long - 0.10, 0.96, 1.0), ring(long + 0.12, 0.96, 1.0), ring(long + 0.24, 0.86, 0.90), ring(long + 0.24, 0.56, 0.56)])
+    lever += loft(looks.chrome, [ring(long + 0.20, 0.55, 0.55), ring(long + 0.80, 0.55, 0.55), ring(long + 0.94, 0.45, 0.45)]) + solid.disc(looks.chrome, ring(long + 0.94, 0.45, 0.45))
+    seam = [tuple(o + axis[i] * t * long - up[i] * h * 1.005 for i, o in enumerate(a)) for t, h in ((0.10, 1.21), (0.25, 1.28), (0.46, 1.22), (0.62, 1.16), (0.78, 1.20), (0.90, 1.27))]
+    lever += stitches(looks, seam, [tuple(-c for c in up)] * 5, 0.17, 0.11, 0.035, 0.02)
+    # The boot: from a long rounded foot inside the slot to a ring around the grip's rear end.
+    foot = [(x + u, mid + v, 42.5) for u, v in (q for q in rounded(-1.72, -half + 0.45, 1.72, half - 0.45, 0.9, 8))]
+    rings = []
+    for i in range(15):
+        t = i / 14
+        line = []
+        for q in foot:
+            w = math.atan2((q[1] - mid) / half, (q[0] - x) / 1.72)
+            # Front of the foot goes to the grip's underside, its rear end over the top.
+            n = tuple(o + axis[j] * 0.35 + (1.06 * math.cos(w), 0, 0)[j] - up[j] * 1.12 * math.sin(w) for j, o in enumerate(a))
+            s = t ** 0.9
+            bulge = math.sin(math.pi * t)
+            fold = 0.10 * bulge * math.sin(2 * math.pi * 2.6 * t + 0.6 * math.cos(2 * w))
+            c = solid.mix(q, n, s)
+            line.append((c[0] + (0.22 * bulge + fold) * math.cos(w), c[1] + (0.25 * bulge + fold) * math.sin(w), c[2] + (0.5 * bulge if math.sin(w) < 0 else -0.15 * bulge)))
+        rings.append(line)
+    lever += loft(looks.boot, rings)
+    lever += loft(looks.satin, [ring(0.05, 1.00, 1.06), ring(0.08, 1.14, 1.21), ring(0.16, 1.18, 1.25), ring(0.55, 1.18, 1.25), ring(0.63, 1.12, 1.19)])
+    return lever, slot
 
 
 def pad(looks, p, half_wide, half_high, ribs):

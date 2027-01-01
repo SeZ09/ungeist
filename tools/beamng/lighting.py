@@ -147,7 +147,7 @@ def rear_heater(body, glow, lines=13):
                  point(b[0] + wide[0], b[1] + wide[1]), point(a[0] + wide[0], a[1] + wide[1])]
             shape.quad(mat, *(q if flat else q[::-1]))
     low, high = 0.14, 0.86
-    edge = lambda t: 55.0 - 6.5 * t
+    edge = lambda t: 61.5 - 10.2 * t
     at = lambda x, t: span(x)[0] + t * (span(x)[1] - span(x)[0])
     for i in range(lines):
         t = low + (high - low) * i / (lines - 1)

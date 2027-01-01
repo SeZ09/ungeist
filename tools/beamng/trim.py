@@ -3,6 +3,7 @@ import math
 
 import solid
 from dash import Panel, rimmed
+import dash
 import doors
 import panels
 from panels import clip
@@ -174,6 +175,52 @@ def nets(looks):
     return [t for x, low, front, wide, high in RESTRAINTS["front"] for t in net(looks, x, low + 0.4, front, wide, high)]
 
 
+def rest(body, looks, d):
+    """The end of the console between the front seats: a padded lid to lean on, and for the people in the back two vents,
+    an ashtray and a tray at the foot. The export had a bare box here. d: the dashboard's materials"""
+    old = body.part((-9.4, -33.6, 34.2), (9.4, 15.8, 46.2))
+    if not 1500 < len(old) < 2300:
+        raise SystemExit(f"patch failed: armrest {len(old)}")
+    wide, y0, y1, low, high = 7.85, -31.5, 9.0, 27.0, 39.4
+    ring = lambda g, z: [(x, y, z) for x, y in rounded(-wide - g, y0 - g, wide + g, y1 + g, 1.1 + g, 6)]
+    # The body, open at the back.
+    line = ring(0, 0)
+    out = loft(looks.nappa, [[(x, y, z) for x, y, _ in line] for z in (low, high - 0.5)] + [ring(-0.35, high - 0.12), ring(-0.8, high)])
+    out += solid.disc(looks.nappa, ring(-0.8, high))
+    # The lid: thick, soft, its front edge a little higher, sewn all round.
+    lo, hi, front = (-8.1, -32.0), (8.1, 13.6), 0.55
+    shape = lambda g, z: [(x, y, z + front * max(0, (y + 10) / 24) ** 1.5) for x, y in rounded(lo[0] - g, lo[1] - g, hi[0] + g, hi[1] + g, max(0.25, 2.3 + g), 9)]
+    out += loft(looks.satin, [shape(-1.0, high), shape(-0.45, high + 0.05), shape(-0.45, high + 0.55)])
+    edge = [(-0.5, 0.50), (-0.12, 0.62), (0.08, 1.05), (0.10, 2.0), (0.02, 3.0), (-0.20, 3.75), (-0.62, 4.30), (-1.15, 4.62), (-1.45, 4.66), (-1.62, 4.60), (-1.80, 4.68), (-2.6, 4.92), (-4.2, 5.10)]
+    out += loft(looks.nappa, [shape(g, high + z) for g, z in edge]) + solid.disc(looks.nappa, shape(-4.2, high + 5.10), (0, (lo[1] + hi[1]) / 2, high + 5.25))
+    seam = shape(-1.30, high + 4.70)
+    for i, (a, b) in enumerate(zip(seam, seam[1:] + seam[:1])):
+        size = math.dist(a, b)
+        for k in range(max(1, round(size / 0.55))):
+            n = max(1, round(size / 0.55))
+            p, q = solid.mix(a, b, (k + 0.18) / n), solid.mix(a, b, (k + 0.82) / n)
+            w = unit(cross(solid.sub(q, p), (0, 0, 1)))
+            quad = [tuple(c + e * s for c, e in zip(v, w)) for v, s in ((p, 0.035), (p, -0.035), (q, -0.035), (q, 0.035))]
+            up = cross(solid.sub(quad[1], quad[0]), solid.sub(quad[2], quad[0]))
+            out += solid.flat(looks.seam, quad if up[2] > 0 else quad[::-1], (0, 0, 1))
+    out += solid.case(looks.satin, (-1.9, hi[1] - 0.35, high + 1.0), (1.9, hi[1] + 0.55, high + 1.75), 0.3, 0.2, 3)    # its catch
+    # What faces the back seat.
+    p = Panel((0, y0 - 0.02, 33.4), (1, 0, 0), (0, 0, 1))
+    frame = lambda g: rounded(-wide + 0.55 - g, -6.0 - g, wide - 0.55 + g, 5.45 + g, 0.9 + g, 5)
+    out += p.boss(looks.satin, frame, [(-0.05, -0.1), (-0.05, 0.28), (0.05, 0.42), (0.25, 0.46)])
+    holes = [dash.vent_hole(s * 3.45, 2.35, 6.2, 5.0) for s in (-1, 1)]
+    out += p.plate(d.face, frame(-0.25), holes, 0.46)
+    q = Panel((0, y0 - 0.48, 33.4), (1, 0, 0), (0, 0, 1))
+    for s in (-1, 1):
+        out += dash.vent(d, q, s * 3.45, 2.35, 6.2, 5.0, 3.0)
+    lid = lambda g: rounded(-6.3 - g, -4.85 - g, 6.3 + g, -1.15 + g, 0.5 + g, 5)
+    out += q.boss(looks.satin, lid, [(-0.12, 0), (-0.10, 0.10), (0, 0.12), (0.06, 0.02)])
+    out += q.boss(looks.nappa, lid, [(0.10, 0.0), (0.10, 0.42), (0.20, 0.60), (0.45, 0.68)]) + q.face(looks.nappa, lid(-0.45), 0.68)
+    lip_ = lambda g: rounded(-2.1 - g, -1.95 - g, 2.1 + g, -1.45 + g, 0.25 + g, 4)
+    out += q.boss(looks.chrome, lip_, [(0, 0.6), (0, 0.84), (0.08, 0.92)]) + q.face(looks.chrome, lip_(-0.08), 0.92)
+    return out
+
+
 def backs(body, looks):
     """A pocket for maps on the back of each front seat."""
     out = []
@@ -276,4 +323,4 @@ def old_pulls(body):
 
 def door(looks, name):
     side, axle = (-1 if name[1] == "l" else 1), name[0]
-    return armrest(looks, side, axle) + release(looks, side, axle)
+    return armrest(looks, side, axle)

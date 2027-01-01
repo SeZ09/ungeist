@@ -1,4 +1,4 @@
-"""The steering wheel: four spokes and a large airbag cushion, as the big German cars had them from 1981.
+"""The steering wheel: one moulding with three spokes, a small cushion with the eagle on it, and a leather rim.
 
 It hangs on the exported wheel's own pivot. Positions are (u, v, y) in centimetres from there: to the
 driver's right, up, and out along the column towards the driver.
@@ -7,32 +7,60 @@ import math
 
 import panels
 import solid
-from solid import circle, flat, loft, rounded
+from solid import circle, flat, loft
 from vectors import cross, unit
 
-RADIUS, TUBE, RIM_Y = 17.55, (1.38, 1.52), 6.75     # rim: middle of the tube, its half sizes, how far out
-CUSHION = (-8.7, -7.3, 8.7, 4.15)
-BACK, EDGE, CROWN = 4.3, 8.55, 9.80                 # depth of the cushion: back, front edge, around the emblem
-EMBLEM, FLOOR = 2.98, 9.76
-SPOKES = [((6.8, 0.6), (12.0, 0.9), 2.5, 5.4, 3.3, 4.6), ((4.9, -5.2), (8.4, -9.8), -51.5, 4.8, 3.1, 4.6)]   # start, bend, angle at the rim, widths
+RADIUS, TUBE, RIM_Y = 17.5, (1.40, 1.48), 6.75     # rim: middle of the tube, its half sizes, how far out
+EMBLEM, FLOOR = 3.0, 9.62                           # the eagle's radius, and how far out its seat lies
+DEEP = 1.9                                          # thickness of the moulding at its edge
 
 
 def at(u, v, y):
     return (-u, y, v)
 
 
-def outline(grow=0.0, count=112):
-    """The cushion from the front: flat top with a little bow, narrower at the foot. Points run evenly."""
-    x0, z0, x1, z1 = CUSHION
-    raw = rounded(x0 - grow, z0 - grow, x1 + grow, z1 + grow, 2.3 + grow, 10)
+def melt(a, b, k):
+    """The smaller of two distances, with a fillet of about k where they meet."""
+    h = max(0.0, k - abs(a - b)) / k
+    return min(a, b) - h * h * k / 4
 
-    def bent(x, z):
-        k = max(0, (z1 - z) / (z1 - z0))
-        return x * (1 - 0.13 * k ** 1.5), z + 0.45 * (1 - (x / x1) ** 2) * (1 if z > -1 else -0.8)
+
+def strut(u, v, a, b, wa, wb):
+    """Distance from a bar between two points that changes its half width on the way."""
+    d = (b[0] - a[0], b[1] - a[1])
+    t = max(0, min(1, ((u - a[0]) * d[0] + (v - a[1]) * d[1]) / (d[0] ** 2 + d[1] ** 2)))
+    return math.hypot(u - a[0] - t * d[0], v - a[1] - t * d[1]) - (wa + (wb - wa) * t)
+
+
+def frame(u, v):
+    """The moulding: a hub with three spokes growing out of it. Below zero inside."""
+    u, far = abs(u), RADIUS + 0.2
+    hub = math.hypot(u, v + 0.3) - 5.9
+    side = strut(u, v, (3.0, 0.1), (far, 0.9), 2.5, 1.75)
+    foot = strut(u, v, (0, -3.0), (0, -far), 2.7, 2.0)
+    flare = min(strut(u, v, (far, -0.5), (far, 2.4), 0.9, 0.9), strut(u, v, (0, -far), (1.7, -far), 0.9, 0.9))
+    return melt(melt(melt(hub, side, 3.4), foot, 3.4), flare, 2.4)
+
+
+def pad(u, v):
+    """The cushion on top of it: the same figure, smaller."""
+    u = abs(u)
+    hub = math.hypot(u, v + 0.1) - 4.75
+    side = strut(u, v, (2.0, 0.25), (8.6, 0.55), 2.3, 1.25)
+    foot = strut(u, v, (0, -2.0), (0, -8.3), 2.5, 1.45)
+    return melt(melt(hub, side, 3.2), foot, 3.2)
+
+
+def border(shape, count, level=0.0):
+    """The line where a shape's distance is `level`, as evenly spaced points, anticlockwise. Every ray from the middle meets it once."""
     dense = []
-    for a, b in zip(raw, raw[1:] + raw[:1]):
-        n = max(1, int(math.dist(a, b) / 0.4))
-        dense += [bent(a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n) for i in range(n)]
+    for i in range(2400):
+        c, s = math.cos(2 * math.pi * i / 2400), math.sin(2 * math.pi * i / 2400)
+        lo, hi = 0.5, 20.0
+        for _ in range(26):
+            mid = (lo + hi) / 2
+            lo, hi = (mid, hi) if shape(mid * c, mid * s) < level else (lo, mid)
+        dense.append((lo * c, lo * s))
     way = [0]
     for a, b in zip(dense, dense[1:] + dense[:1]):
         way.append(way[-1] + math.dist(a, b))
@@ -46,106 +74,83 @@ def outline(grow=0.0, count=112):
     return out
 
 
+def skin(mat, shape, height, count, shares):
+    """A surface over a shape, seen from the front, with the normals of its height."""
+    edge = border(shape, count, -0.02)
+    rings = [[(u * s, v * s) for u, v in edge] for s in shares]
+
+    def vertex(p):
+        e = 0.04
+        du, dv = ((height(p[0] + a, p[1] + b) - height(p[0] - a, p[1] - b)) / (2 * e) for a, b in ((e, 0), (0, e)))
+        n = unit((-du, -dv, 1))
+        return at(*p, height(*p)), at(n[0], n[1], n[2]), (0, 0)
+    made = [[vertex(p) for p in r] for r in rings]
+    out = []
+    for a, b in zip(made, made[1:]):
+        for k in range(count):
+            j = (k + 1) % count
+            out += [(mat, [a[k], a[j], b[j]])] + ([(mat, [a[k], b[j], b[k]])] if b is not made[-1] or shares[-1] > 0.01 else [])
+    return out
+
+
+def rolled(depth, r):
+    """How far a rounded edge of radius r lies below the top, at a depth inside the outline."""
+    k = 1 - min(1, max(0, depth) / r)
+    return r * (1 - math.sqrt(max(0.0, 1 - k * k)))
+
+
+def top(u, v):
+    """Front of the moulding: dished towards the hub, its edges round."""
+    r = math.hypot(u, v)
+    return 6.95 + 0.95 * math.exp(-(r / 7.5) ** 2) - 0.25 * math.sin(math.pi * min(1, max(0, (r - 6) / 11))) - rolled(-frame(u, v), 0.95)
+
+
+def crown(u, v):
+    """Front of the cushion: nearly flat around the eagle, falling towards its edge."""
+    r, d = math.hypot(u, v), -pad(u, v)
+    return 9.72 - 1.05 * max(0, (r - EMBLEM) / 6.0) ** 1.3 - rolled(d, 0.85)
+
+
 def cushion(looks):
-    edge = outline()
-    round_ = [(EMBLEM * math.cos(a), EMBLEM * math.sin(a)) for a in (math.atan2(v, u) for u, v in edge)]
-    ring = lambda s, y: [at(a[0] + (b[0] - a[0]) * s, a[1] + (b[1] - a[1]) * s, y) for a, b in zip(edge, round_)]
-    out_ = lambda grow, y: [at(*p, y) for p in outline(grow)]
-    dome = lambda s: EDGE + (CROWN - EDGE) * (1 - (1 - s) ** 2.2)
-    rings = [out_(-1.6, BACK), out_(-0.5, BACK + 0.25), out_(0, BACK + 0.9), out_(0.05, EDGE - 1.3), out_(0, EDGE - 0.55), out_(-0.22, EDGE - 0.17)]
-    # The seam where the lid tears open.
-    rings += [ring(0.085, dome(0.085)), ring(0.10, dome(0.10) - 0.03), ring(0.112, dome(0.11) - 0.16), ring(0.124, dome(0.12) - 0.03), ring(0.14, dome(0.14))]
-    rings += [ring(s, dome(s)) for s in (0.22, 0.32, 0.44, 0.56, 0.68, 0.80, 0.90, 0.96)] + [ring(1, CROWN - 0.05)]
-    skin = loft(looks.vinyl, rings)
-    ringed = [(EMBLEM - 0.02 + 0.17 * math.cos(a), CROWN - 0.05 + 0.17 * math.sin(a)) for a in (math.pi * k / 6 for k in range(7))]
-    bright = loft(looks.chrome, [[at(*p, y) for p in circle(0, 0, r)] for r, y in ringed])
-    floor = flat(looks.dark, [at(*p, FLOOR) for p in circle(0, 0, EMBLEM - 0.1)], (0, 1, 0))
-    return skin, bright + floor
-
-
-def spoke(which, side):
-    """Where a spoke runs: t -> (middle of its section, across, half width, half depth)."""
-    (x0, z0), bend, angle, w0, w1, w2 = SPOKES[which]
-    end = (RADIUS * math.cos(math.radians(angle)), RADIUS * math.sin(math.radians(angle)))
-
-    def on(t):
-        x, z = ((1 - t) ** 2 * a + 2 * t * (1 - t) * b + t * t * c for a, b, c in ((x0, bend[0], end[0]), (z0, bend[1], end[1])))
-        dx, dz = (2 * (1 - t) * (b - a) + 2 * t * (c - b) for a, b, c in ((x0, bend[0], end[0]), (z0, bend[1], end[1])))
-        across = cross(unit(at(side * dx, dz, 0)), (0, 1, 0))
-        wide = w1 + (w0 - w1) * max(0, 1 - t / 0.5) ** 1.8 + (w2 - w1) * max(0, (t - 0.55) / 0.45) ** 1.8
-        return at(side * x, z, 7.25 + (RIM_Y - 7.25) * t - 0.10 * math.sin(math.pi * t)), across, wide / 2, 1.0 - 0.22 * math.sin(math.pi * t)
-    return on
+    """(the cushion, what sits in its middle)"""
+    shares = (1, 0.99, 0.975, 0.955, 0.93, 0.90, 0.86, 0.81, 0.75, 0.68, 0.60, 0.50, 0.38, 0.24, 0.0)
+    front = skin(looks.vinyl, pad, crown, 132, shares)
+    line = border(pad, 132, -0.02)
+    wall = lambda g, y: [at(u * g, v * g, y(u, v)) for u, v in line]
+    front += loft(looks.vinyl, [wall(0.985, lambda u, v: top(u, v) - 0.35), wall(1, lambda u, v: top(u, v) + 0.1), wall(1, crown)])
+    ring = lambda r, y: [at(*p, y) for p in circle(0, 0, r, 64)]
+    bright = loft(looks.chrome, [ring(EMBLEM + 0.16, 9.66), ring(EMBLEM + 0.14, 9.77), ring(EMBLEM + 0.06, 9.82), ring(EMBLEM - 0.03, 9.77), ring(EMBLEM - 0.05, 9.70)])
+    return front, bright + flat(looks.dark, ring(EMBLEM, 9.735), (0, 1, 0))
 
 
 def spokes(looks):
-    """Flat faces with crisp edges, a shallow channel along them, and covers that wrap around the rim."""
-    out = []
-    # Section: (across, height) as parts of the half width and depth, from the left edge over the front.
-    front = [(-1.0, -0.20), (-0.985, 0.35), (-0.94, 0.72), (-0.86, 0.94), (-0.76, 1.0), (-0.62, 0.99), (-0.55, 0.90), (-0.46, 0.84)]
-    section = front + [(-u, v) for u, v in reversed(front)] + [(0.90, -0.70), (0.62, -0.98), (0.0, -1.05), (-0.62, -0.98), (-0.90, -0.70)]
-    for which in range(len(SPOKES)):
-        for side in (1, -1):
-            on, rings, steps = spoke(which, side), [], 22
-            for i in range(steps + 1):
-                t = i / steps
-                c, across, wide, deep = on(t)
-                fade = min(1, max(0, (t - 0.12) / 0.10)) * min(1, max(0, (0.86 - t) / 0.10))   # the channel runs out at both ends
-                ring = []
-                for u, v in section:
-                    if abs(u) < 0.6 and v > 0:
-                        v = 1.0 + (v - 1.0) * fade
-                    ring.append(tuple(o + deep * v * up + wide * u * s for o, up, s in zip(c, (0, 1, 0), across)))
-                rings.append(ring[::-1])
-            out += loft(looks.satin, rings) if solid.dot(loft(looks.satin, rings[:2])[0][1][0][1], solid.sub(rings[0][0], on(0)[0])) > 0 else loft(looks.satin, [r[::-1] for r in rings])
-            # The cover around the rim's inner half.
-            angle = math.radians(SPOKES[which][2] if side > 0 else 180 - SPOKES[which][2])
-            half = (SPOKES[which][5] / 2 + 0.35) / RADIUS
-            shells = []
-            for i in range(15):
-                s = -1 + 2 * i / 14
-                lift = 0.10 if abs(s) < 0.93 else 0.02
-                shells.append([tube_at(angle + half * s, math.radians(88 + 184 * k / 22), lift)[0] for k in range(23)])
-            skin = loft(looks.satin, shells, closed=False)
-            mid = tube_at(angle, math.pi, -1.0)[0]
-            out += skin if solid.dot(skin[len(skin) // 2][1][0][1], solid.sub(skin[len(skin) // 2][1][0][0], mid)) > 0 else loft(looks.satin, [r[::-1] for r in shells], closed=False)
-    return out
-
-
-HORN = [[(-0.62, -0.13), (-0.62, 0.13), (-0.36, 0.13), (0.18, 0.42), (0.18, -0.42), (-0.36, -0.13), (-0.62, -0.13)],
-        [(0.40, -0.20), (0.46, 0.0), (0.40, 0.20)], [(0.58, -0.32), (0.68, 0.0), (0.58, 0.32)]]
-
-
-def horns(looks):
-    """A horn button on each upper spoke."""
-    out = []
-    for side in (1, -1):
-        c, across, wide, deep = spoke(0, side)(0.50)
-        u0, v0, y = -c[0], c[2], c[1] + deep * 0.84
-        place = lambda g, n: [at(u0 + u, v0 + v, y + n) for u, v in rounded(-1.45 - g, -0.92 - g, 1.45 + g, 0.92 + g, 0.42 + g, 6)]
-        out += loft(looks.dark, [place(0.12, -0.05), place(0.12, 0.02)]) + loft(looks.vinyl, [place(0, 0), place(0, 0.18), place(-0.06, 0.27), place(-0.20, 0.30)]) + flat(looks.vinyl, place(-0.20, 0.30), (0, 1, 0))
-        for path in HORN:
-            out += solid.pen(looks.print, [(side * a, b) for a, b in path], 0.07, lambda u, v: at(u0 + u, v0 + v, y + 0.32), (0, 1, 0))
-    return out
+    """One moulding from the hub to the rim."""
+    shares = (1, 0.992, 0.98, 0.965, 0.945, 0.92, 0.89, 0.85, 0.80, 0.74, 0.67, 0.58, 0.48, 0.36)
+    out = skin(looks.foam, frame, top, 220, shares)
+    line = border(frame, 220, -0.02)
+    wall = lambda g, d: [at(u * g, v * g, top(u, v) - d) for u, v in line]
+    back = [[at(u * s, v * s, 4.7 - 0.6 * (1 - s)) for u, v in line] for s in (0.97, 0.7, 0.4)]
+    return out + loft(looks.foam, [*back[::-1], wall(0.985, DEEP - 0.95), wall(1, DEEP - 1.3), wall(1, 0)])
 
 
 def swell(a):
     """Thumb rests above the upper spokes."""
     a = math.degrees(a) % 360
-    return 0.20 * sum(math.exp(-((x - 27) / 9) ** 2) for x in (abs(a), abs(180 - a))) if a < 181 else 0
+    return 0.17 * sum(math.exp(-((x - 24) / 11) ** 2) for x in (abs(a), abs(180 - a))) if a < 181 else 0
 
 
 def tube_at(a, b, lift=0.0):
     """Point and normal on the rim: a around the wheel, b around the tube. The back has soft finger grips."""
     back = max(0, -math.sin(b)) ** 2
-    g = swell(a) * (1 - back) + 0.055 * back * math.cos(44 * a)
+    g = swell(a) * (1 - back) + 0.035 * back * math.cos(44 * a)
     r, y = (TUBE[0] + g + lift) * math.cos(b), (TUBE[1] + g + lift) * math.sin(b)
     n = unit((math.cos(b) / TUBE[0], math.sin(b) / TUBE[1], 0))
     return at((RADIUS + r) * math.cos(a), (RADIUS + r) * math.sin(a), RIM_Y + y), at(n[0] * math.cos(a), n[0] * math.sin(a), n[1])
 
 
-def rim(looks):
-    """Leather with a grip swelling where the thumbs go, and the seam on the inside."""
-    around, sides = 176, 24
+def rim(looks, leather=None, thread=None):
+    """Leather with a grip swelling where the thumbs go, and one fine seam on the inside. Returns the rim."""
+    around, sides = 120, 18
     out, size = [], 12.0
 
     on = tube_at
@@ -157,61 +162,37 @@ def rim(looks):
                 p, n = on(a, b)
                 # Whole repeats around, so that the leather meets itself.
                 q.append((p, n, (9 * (i + di) / around, (k + dk) / sides * 9.1 / size)))
-            out += [(looks.rim, [q[0], q[1], q[2]]), (looks.rim, [q[0], q[2], q[3]])]
-    b0, stitches = math.radians(142), 172
-    for i in range(stitches):
-        a = 2 * math.pi * i / stitches
-        long, thick = 0.26 / RADIUS, 0.055
-        for s in (-1, 1):                                   # one slanted thread on each side of the seam
-            p = [on(a + s * 0.0 + da * long, b0 + s * (0.05 + db * 0.17), 0.0)[0] for da, db in ((-0.6, 0), (0.6, 1))]
-            n = on(a, b0 + s * 0.13)[1]
-            w = unit(cross(solid.sub(p[1], p[0]), n))
-            foot = [tuple(c + e * thick * t for c, e in zip(q, w)) for q, t in ((p[0], -1), (p[0], 1), (p[1], 1), (p[1], -1))]
-            top = [tuple(c + e * 0.05 for c, e in zip(solid.mix(q, solid.mix(p[0], p[1], .5), .25), n)) for q in foot]
-            out += flat(looks.thread, top, n) if solid.dot(cross(solid.sub(top[1], top[0]), solid.sub(top[2], top[0])), n) > 0 else flat(looks.thread, top[::-1], n)
-            for j in range(4):
-                m = (j + 1) % 4
-                e = unit(solid.sub(solid.mix(foot[j], foot[m], .5), solid.mix(p[0], p[1], .5)))
-                f = [foot[j], foot[m], top[m], top[j]]
-                f = f if solid.dot(cross(solid.sub(f[1], f[0]), solid.sub(f[2], f[0])), e) > 0 else f[::-1]
-                out += flat(looks.thread, f, unit(tuple(c + d for c, d in zip(e, n))))
+            out += [(leather or looks.rim, [q[0], q[1], q[2]]), (leather or looks.rim, [q[0], q[2], q[3]])]
+    b0, stitches = math.radians(160), 150
+    for i in range(stitches):                               # one thread across the seam, then the next
+        a, turn = 2 * math.pi * i / stitches, 0.10 / RADIUS
+        (p, n), (q, m) = on(a - turn, b0 - 0.085, 0.022), on(a + turn, b0 + 0.085, 0.022)
+        w = tuple(0.035 * c for c in unit(cross(solid.sub(q, p), n)))
+        strip = [solid.sub(p, w), solid.sub(q, w), tuple(c + d for c, d in zip(q, w)), tuple(c + d for c, d in zip(p, w))]
+        if solid.dot(cross(solid.sub(strip[1], strip[0]), solid.sub(strip[2], strip[0])), n) < 0:
+            strip.reverse()
+        out += flat(thread or looks.seam, strip, n)
     return out
 
 
-def surface(skin):
-    """Height of the cushion's front at (u, v)."""
-    front = [[(-p[0], p[2], p[1]) for p, _, _ in t] for _, t in skin if t[0][1][1] > 0.5]
-
-    def height(u, v):
-        best = 0
-        for a, b, c in front:
-            if not (min(a[0], b[0], c[0]) - .01 <= u <= max(a[0], b[0], c[0]) + .01 and min(a[1], b[1], c[1]) - .01 <= v <= max(a[1], b[1], c[1]) + .01):
-                continue
-            d = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])
-            if abs(d) < 1e-9:
-                continue
-            s = ((u - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (v - a[1])) / d
-            t = ((b[0] - a[0]) * (v - a[1]) - (u - a[0]) * (b[1] - a[1])) / d
-            if s >= -1e-4 and t >= -1e-4 and s + t <= 1 + 2e-4:
-                best = max(best, a[2] + s * (b[2] - a[2]) + t * (c[2] - a[2]))
-        return best
-    return height
+def build(looks, eagle):
+    """The whole wheel. eagle: the exported emblem's triangles, flat around the middle; they belong to the mesh, so nothing can slip."""
+    front, middle = cushion(looks)
+    letters = solid.write(looks.print, "AIRBAG", 0, -6.75, .34, .05, lambda u, v: at(u, v, crown(u, v) + 0.02), (0, 1, 0))
+    column = loft(looks.vinyl, [[at(*p, y) for p in circle(0, 0, r, 40)] for r, y in ((5.6, -0.5), (5.6, 2.6), (5.4, 3.4), (5.0, 4.6))])
+    return rim(looks) + spokes(looks) + front + middle + placed(eagle, 9.79) + letters + column
 
 
-def build(looks):
-    skin, emblem = cushion(looks)
-    height = surface(skin)
-    letters = solid.write(looks.print, "AIRBAG", 4.55, -5.75, .46, .075, lambda u, v: at(u, v, height(u, v) + 0.025), (0, 1, 0))
-    column = loft(looks.vinyl, [[at(*p, y) for p in circle(0, 0, r, 40)] for r, y in ((5.6, -0.5), (5.6, 2.6), (5.9, 3.4), (6.6, 4.2), (6.6, 4.9))])
-    return rim(looks) + spokes(looks) + horns(looks) + skin + emblem + letters + column
+def placed(eagle, y):
+    return [(m, [((p[0], p[1] + y, p[2]), n, uv) for p, n, uv in t]) for m, t in eagle]
 
 
 HUB, BOLTS = 2.35, 6                                        # how far out the sport wheel's plate lies in the middle
 
 
-def sport(looks):
-    """An accessory wheel of the time: three flat spokes with holes, a horn button, no airbag."""
-    out = rim(looks)
+def sport(looks, eagle):
+    """An accessory wheel of the time: black leather, three flat spokes with holes, the eagle in the middle, no airbag."""
+    out = rim(looks, looks.boot, looks.print)
     dish = lambda r: HUB + (RIM_Y - 0.35 - HUB) * min(1, max(0, (r - 5.6) / 10.2)) ** 0.9
     thick = 0.30
     for turn in (0, 180, 270):
@@ -249,10 +230,8 @@ def sport(looks):
         c = (4.75 * math.cos(a), 4.75 * math.sin(a))
         bolt = lambda r, y: [at(c[0] + p[0], c[1] + p[1], y) for p in circle(0, 0, r, 18)]
         out += loft(looks.chrome, [bolt(0.44, HUB + 0.2), bolt(0.44, HUB + 0.42), bolt(0.34, HUB + 0.52), bolt(0.22, HUB + 0.52)]) + loft(looks.dark, [bolt(0.22, HUB + 0.52), bolt(0.20, HUB + 0.30), bolt(0, HUB + 0.30)])
-    # The horn button.
-    out += loft(looks.vinyl, [ring(3.75, HUB + 0.1), ring(3.75, HUB + 0.75), ring(3.62, HUB + 0.95), ring(3.3, HUB + 1.02), ring(3.12, HUB + 0.92)])
-    out += loft(looks.dark, [ring(3.12, HUB + 0.92), ring(2.95, HUB + 1.12), ring(2.4, HUB + 1.32), ring(1.5, HUB + 1.45), ring(0, HUB + 1.5)])
-    for path in HORN:
-        out += solid.pen(looks.print, [(1.9 * a, 1.9 * b) for a, b in path], 0.12, lambda u, v: at(u, v, HUB + 1.52 - 0.021 * (u * u + v * v)), (0, 1, 0))
+    # The cap in the middle.
+    out += loft(looks.vinyl, [ring(3.95, HUB + 0.1), ring(3.95, HUB + 0.75), ring(3.82, HUB + 0.98), ring(3.5, HUB + 1.10), ring(3.2, HUB + 1.12)])
+    out += loft(looks.chrome, [ring(3.20, HUB + 1.10), ring(3.18, HUB + 1.20), ring(3.10, HUB + 1.24), ring(3.0, HUB + 1.18)]) + flat(looks.dark, ring(3.02, HUB + 1.15), (0, 1, 0)) + placed(eagle, HUB + 1.20)
     column = [(5.2, -0.5), (5.2, 1.2), (4.4, 1.7), (4.4, HUB)]
     return out + loft(looks.vinyl, [ring(r, y, 40) for r, y in column])

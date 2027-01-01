@@ -88,7 +88,7 @@ class Looks:
         self.white, self.red = dials.white, dials.red
         self.blue = glow.add("dash_blue", None, {"taillight_filament": 1}, [0.05, 0.16, 0.8], diffuseColor=[0.06, 0.18, 0.55, 1], roughnessFactor=0.6)
         self.radio = glow.add("radio", None, {"scharf_radio": 1}, [0.95, 0.36, 0.05], diffuseColor=[0.04, 0.036, 0.034, 1])
-        self.lamp = glow.add("glove_lamp", "mi_plastic_matte_white", {"scharf_glove_lamp": 1}, [1, 0.80, 0.50])
+        self.lamp = looks.white
         self.hand = dials.needle
 
 
@@ -424,10 +424,6 @@ def radio(looks):
     out += p.face(looks.deep, rounded(-5.4, 0.85, 1.3, 2.25, 0.12, 3), top + 0.01)
     out += digits(looks.radio, p, "F  98.4", -4.9, 1.13, 0.84, top + 0.03)
     out += p.text(looks.radio, "MHz", 0.15, 1.27, 0.32, 0.05, top + 0.03) + p.text(looks.radio, "ST", 0.15, 1.84, 0.26, 0.045, top + 0.03)
-    # Tape slot with its door.
-    out += p.boss(looks.key, lambda g: rounded(-5.4 - g, -0.95 - g, 5.4 + g, 0.45 + g, 0.12 + g, 3), [(-0.08, top), (0, top + 0.07), (0, top - 0.02)])
-    out += p.face(looks.key, rounded(-5.4, -0.95, 5.4, 0.45, 0.12, 3), top + 0.01)
-    out += p.pen(looks.deep, [(-5.2, -0.62), (5.2, -0.62)], 0.06, top + 0.02) + p.text(looks.white, "CASSETTE", 0, -0.18, 0.28, 0.045, top + 0.02)
     for i in range(6):
         u = -4.62 + 1.85 * i
         out += key(looks, p, u, -1.82, 1.66, 0.92, top, top + 0.26) + p.text(looks.white, str(i + 1), u, -1.82, 0.36, 0.06, top + 0.27)
@@ -436,6 +432,15 @@ def radio(looks):
         out += key(looks, p, u, 1.55, 1.22, 0.62, top, top + 0.20) + p.text(looks.white, name, u, 1.55, 0.26, 0.045, top + 0.21)
     out += p.text(looks.white, "UNGEIST", -7.5, 2.02, 0.24, 0.042, top + 0.01) + p.text(looks.white, "STEREO", 7.5, 2.02, 0.24, 0.042, top + 0.01)
     out += p.text(looks.white, "VOL", -7.55, -2.0, 0.24, 0.042, top + 0.01) + p.text(looks.white, "TUNE", 7.55, -2.0, 0.24, 0.042, top + 0.01)
+    return out
+
+
+def tape(looks):
+    """The door of the tape slot, which is clicked."""
+    p, top = stack("radio"), 0.36
+    out = p.boss(looks.key, lambda g: rounded(-5.4 - g, -0.95 - g, 5.4 + g, 0.45 + g, 0.12 + g, 3), [(-0.08, top), (0, top + 0.07), (0, top - 0.02)])
+    out += p.face(looks.key, rounded(-5.4, -0.95, 5.4, 0.45, 0.12, 3), top + 0.01)
+    out += p.pen(looks.deep, [(-5.2, -0.62), (5.2, -0.62)], 0.06, top + 0.02) + p.text(looks.white, "CASSETTE", 0, -0.18, 0.28, 0.045, top + 0.02)
     return out
 
 
@@ -493,7 +498,7 @@ def ashtray(looks):
     """Ashtray with a flap, and the lighter."""
     p = stack("ashtray")
     shape = lambda g: rounded(-9.2 - g, -2.5 - g, 5.2 + g, 2.5 + g, 0.5 + g, 4)
-    out = p.boss(looks.hide, shape, [(0, 0), (0, 0.35), (0.12, 0.50), (0.35, 0.55)]) + p.face(looks.hide, shape(-0.35), 0.55)
+    out = p.boss(looks.deep, shape, [(0, 0), (0, 0.35), (0.12, 0.50), (0.35, 0.55)]) + p.face(looks.deep, shape(-0.35), 0.55)
     out += p.boss(looks.deep, lambda g: rounded(-4.6 - g, 1.1 - g, 0.6 + g, 1.8 + g, 0.3 + g, 4), [(-0.10, 0.55), (0, 0.60), (0.06, 0.50)]) + p.face(looks.deep, rounded(-4.54, 1.16, 0.54, 1.74, 0.24, 4), 0.565)
     c = (7.4, 0)
     out += loft(looks.trim, [p.ring(circle(*c, r, 36), n) for r, n in ((1.55, 0), (1.55, 0.18), (1.42, 0.28), (1.15, 0.28), (1.10, 0.1))])

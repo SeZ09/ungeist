@@ -36,11 +36,10 @@ ENGINES = {
 # ---------------------------------------------------------------- outside
 
 SIDE = [(-1.5, 25.6), (0.55, 25.8), (1.35, 26.5), (1.62, 27.8), (1.62, 29.6), (1.30, 29.9), (1.22, 30.7), (1.30, 31.5), (1.62, 31.8), (1.62, 33.9), (1.35, 35.2), (0.55, 35.9), (-1.5, 36.1)]
-LINE = [(1.18, 29.95), (1.66, 30.1), (1.86, 30.45), (1.90, 30.7), (1.86, 30.95), (1.66, 31.3), (1.18, 31.45)]
 
 
-def moulding(kit, mat, bright):
-    """A moulding along the side as broad as the bumpers', with the same bright line. {group: triangles}"""
+def moulding(kit, mat):
+    """A moulding along the side as broad as the bumpers', with the same groove. {group: triangles}"""
     sheets, out = kit.sheets.sheets, {}
     doors = {"f": (77.6, -31.6), "r": (-32.8, -101.8)}
     pieces = [(f"scharf_door_{e}{d}", f"scharf_trim_side_{e}{d}", s, *doors[e]) for e in "fr" for d, s in (("l", -1), ("r", 1))]
@@ -58,7 +57,7 @@ def moulding(kit, mat, bright):
             end = min(i, 24 - i)
             rows.append((y, x + 0.9, {0: 0.72}.get(end, 1.0)))
         whole = []
-        for line, m in ((SIDE, mat), (LINE, bright)):
+        for line, m in ((SIDE, mat),):
             rings = [[(s * (x + (d * k if d > 0 else d)), y, 30.85 + (z - 30.85) * (0.96 if k < 1 else 1)) for d, z in line] for y, x, k in rows]
             bar = loft(m, rings, closed=False)
             if sum(n[0] * s for _, t in bar for _, n, _ in t) < 0:
@@ -188,7 +187,7 @@ def parts(kit, k):
             rows.append((n, g))
         return rows
     kit.rubber = glow.plain("moulding", diffuseColor=[0.034, 0.034, 0.035, 1], roughnessFactor=0.60, normalMap="scharf_grain_n.dds", normalMapStrength=0.6)
-    table.append(("scharf_kit", "1986", "1986 Body-Colour Bumpers and Side Mouldings", 640, add("mopf", merged(aprons(kit, k.paint), moulding(kit, kit.rubber, k.chrome))), ""))
+    table.append(("scharf_kit", "1986", "1986 Body-Colour Bumpers and Side Mouldings", 640, add("mopf", merged(aprons(kit, k.paint), moulding(kit, kit.rubber))), ""))
     table.append(("scharf_kit_touring", "1986", "1986 Body-Colour Bumpers and Side Mouldings", 640, table[-1][4], ""))
     mesh[f"{uid}_front_1986"], kit.front = standard_front(glow, looks, k.paint)
     table.append(("scharf_front", "1986", "1986 Front with Ellipsoid Lamps", 420, [("front_1986", "CarBody")], ""))
@@ -198,7 +197,7 @@ def parts(kit, k):
     ahead = lambda q: q[1] > 185
     chin = editions.skirt(k.vinyl, kit.sheets.sheets["scharf_trim_bumper_f"], 160, 11.0, (17.0, 163.0), [(-2.0, 11.6), (0.4, 11.2), (0.7, 10.4), (1.2, 6.0), (2.3, 1.6), (2.4, 0.9), (1.9, 0.6), (-1.5, 1.8), (-3.0, 6.0)], ahead, fade=6.0)
     table.append(("scharf_kit", "werk", "Werk Bumpers with Front Lip and Boot Lip", 1350, add("werk_kit", merged(
-        aprons(kit, k.paint), moulding(kit, kit.rubber, k.black), {"scharf_trim_bumper_f": chin, "scharf_boot": editions.boot_lip(k.vinyl, kit.sheets, 2.8)})), ""))
+        aprons(kit, k.paint), moulding(kit, kit.rubber), {"scharf_trim_bumper_f": chin, "scharf_boot": editions.boot_lip(k.vinyl, kit.sheets, 2.8)})), ""))
     dark, _ = standard_front(glow, looks, k.paint, shell=k.black)
     mesh[f"{uid}_front_werk"] = dark
     table.append(("scharf_front", "werk", "Werk Front: Black Grille, Ellipsoid Lamps", 460, [("front_werk", "CarBody")], ""))

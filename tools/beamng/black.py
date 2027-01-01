@@ -278,7 +278,7 @@ def packages(uid, look, looks, place, skins, tip, glow):
                 return new
         return m
     for host, tris in look.items():
-        group = "CarBody" if host in ("lens", "lampframe") else host
+        group = "CarBody" if host in ("lens", "lampframe") else host.removeprefix("grip_")
         mesh[f"{uid}_look_{host}"] = tris
         mesh[f"{uid}_black_{host}"] = [(looks.dark if host == "lampframe" else swap(m, t), t) for m, t in tris]
         for kind, prefix in (("standard", "look"), ("black", "black")):

@@ -130,9 +130,9 @@ def plate(k, grille):
 
 def emblem(k, looks):
     """The stripes on the airbag's cover, below the middle."""
-    height, out = wheel.surface(wheel.cushion(looks)[0]), []
-    for m, o in zip((k.blue, k.grey, k.chrome), slants(3.1, -5.9, 0.42, 1.0, 0.13, 0.30)):
-        q = [wheel.at(u, v, height(u, v) + 0.05) for u, v in o]
+    out = []
+    for m, o in zip((k.blue, k.grey, k.chrome), slants(-0.92, -5.55, 0.42, 1.0, 0.13, 0.30)):
+        q = [wheel.at(u, v, wheel.crown(u, v) + 0.03) for u, v in o]
         f = panels.face(m, *q)
         out += f if f[0][1][0][1][1] > 0 else inside_out(f)
     return out
@@ -222,7 +222,7 @@ def parts(kit, cars):
     d, low = 2.6, -0.6
     apron = editions.skirt(k.paint, rear, -156, 11.0, (-12.0, -168.0), [(-2.0, 20.0), (0.2, 18.4), (0.5 + 0.18 * d, 13.6), (0.6 + 0.55 * d, 8.0), (d, low + 1.0), (d - 0.3, low), (-1.5, low + 0.8), (-3.0, 6.0)], behind, fade=4.0)
     apron += livery.Sheets({"tail": apron}).shape(k.mesh, "tail", "rear", [rounded(-69.5, 1.0, -47.7, 11.6, 5.0, 8)], 0.06)
-    body = facelift.merged(facelift.aprons(kit, k.paint), facelift.moulding(kit, kit.rubber, k.dark), editions.flares(k.paint, sheets.sheets, {"f": 1.7, "r": 2.2}), {
+    body = facelift.merged(facelift.aprons(kit, k.paint), facelift.moulding(kit, kit.rubber), editions.flares(k.paint, sheets.sheets, {"f": 1.7, "r": 2.2}), {
         "scharf_trim_bumper_f": chin + lip, "scharf_trim_bumper_r": apron, "scharf_boot": editions.boot_lip(k.paint, sheets, 3.4),
         "CarBody": editions.sills(k.paint, skin, [(-1.0, 13.6), (0.8, 13.2), (2.0, 9.0), (2.7, 3.4), (2.6, 1.8), (2.0, 1.2), (-3.0, 1.6), (-4.0, 6.0)])})
     table.append(("scharf_kit", "rennsport", "Rennsport Bumpers, Sills and Boot Lip", 5400, add("rs_kit", body), ""))

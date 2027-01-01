@@ -63,7 +63,7 @@ def split(axle, tris, move):
     put = lambda part, side, some: out.setdefault((part, side), []).extend(some)
     for some in pieces(tris):
         spots = [at(p) for _, t in some for p, _, _ in t]
-        if min(p[0] for p in spots) < -0.1 and max(p[0] for p in spots) > 0.1:
+        if min(abs(p[0]) for p in spots) < 0.1:             # roll bar and rack, which the export draws as two halves
             left, rest = clip(some, lambda p: at(p)[0] - line)
             right, middle = clip(rest, lambda p: -at(p)[0] - line)
             put(arm, "l", left), put(arm, "r", right), put("bar", "", middle)
@@ -99,7 +99,8 @@ def parts(uid, axle, shapes, rows, nodes):
         row = re.search(rf'^(\s*\["{n}",[^\n]*?)\](,?[^\n]*)$', nodes, re.M)
         if not row:
             raise SystemExit(f"patch failed: suspension node {n}")
-        before = re.findall(r'\{"group":(\[[^\]]*\]|"[^"]*")\}', nodes[:row.start()])[-1]
+        # The group in force here: the last one on a line of its own, not one that belongs to a node.
+        before = re.findall(r'^\s*\{"group":(\[[^\]]*\]|"[^"]*")\}', nodes[:row.start()], re.M)[-1]
         old = [g for g in re.findall(r'"([^"]*)"', before) if g]
         nodes = nodes[:row.start()] + f'{row[1]}, {{"group":[{", ".join(chr(34) + g + chr(34) for g in old + groups)}]}}]{row[2]}' + nodes[row.end():]
     if axle == "R":

@@ -10,9 +10,11 @@ from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 import plate
+
+FONT = "/usr/share/fonts/opentype/inter/Inter-SemiBold.otf"
 
 
 def relief(height, strength):
@@ -226,7 +228,29 @@ def cracks():
     return im.filter(ImageFilter.GaussianBlur(0.8)).resize((n, n), Image.LANCZOS)
 
 
-DRAWN = {f.__name__: f for f in (walnut, burr, grain, leather, nappa, velour, pepita, carpet, belt, headliner, quilt, fins, flutes)}
+def shift():
+    """The cap of the gear knob: the gates and their numbers, cut into black plastic and filled with white. Set in a real typeface."""
+    n, k = 512, 4
+    im = Image.new("L", (n * k, n * k), 0)
+    d = ImageDraw.Draw(im)
+    here = lambda u, v: (n * k * (0.5 + u / 2), n * k * (0.5 - v / 2))
+    font = ImageFont.truetype(FONT, int(n * k * 0.150))
+    wide = int(n * k * 0.020)
+    u = (-0.52, -0.18, 0.18, 0.52)                          # reverse, first and second, third and fourth, fifth
+    for a, b in [((u[0], 0), (u[3], 0)), ((u[0], 0), (u[0], 0.24)), ((u[1], 0.24), (u[1], -0.24)), ((u[2], 0.24), (u[2], -0.24)), ((u[3], 0), (u[3], 0.24))]:
+        d.line([here(*a), here(*b)], fill=255, width=wide)
+        for p in (a, b):
+            x, y = here(*p)
+            d.ellipse([x - wide / 2, y - wide / 2, x + wide / 2, y + wide / 2], fill=255)
+    for text, x, y in (("R", u[0], 0.44), ("1", u[1], 0.44), ("3", u[2], 0.44), ("5", u[3], 0.44), ("2", u[1], -0.44), ("4", u[2], -0.44)):
+        d.text(here(x, y), text, fill=255, font=font, anchor="mm")
+    im = im.resize((n, n), Image.LANCZOS)
+    cut = np.asarray(im, np.float32) / 255
+    soft = np.asarray(im.filter(ImageFilter.GaussianBlur(1.2)), np.float32) / 255
+    return grey(0.035 + 0.80 * cut), relief(-soft, 2.2)
+
+
+DRAWN = {f.__name__: f for f in (walnut, burr, grain, leather, nappa, velour, pepita, carpet, belt, headliner, quilt, fins, flutes, shift)}
 
 
 def made(name):
