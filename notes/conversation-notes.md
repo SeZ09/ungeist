@@ -48,6 +48,8 @@ These were built before the lore existed; badges and figures are wrong by design
 
 - **BeamNG cars that became lore** (owner's decision, 2026-12-31): Taxi, Polizei, Fahrschule and the rally car (`docs/models.md`, `docs/motorsport.md`).
 - **Tuner cars on the B made for BeamNG** (version 12): Sperber B2 2.8, Wolfrath Sturm, Rauhfeld 3.4. Their entries in `docs/tuners.md`, the years of the Sturm (1983) and the Rauhfeld (1984), and the rally results are proposals written into the docs; the owner can change them.
+- **Check panel (idea only, owner, 2027-01-01):** a small panel above the inner mirror that reports failed lamps and low fluids, after the BMW E28 of 1981, which watched seven things. Not for now.
+- **Smaller ideas from real cars, not discussed:** service lights that count down (E28), rear headrests that fold at a switch (W124 option).
 - **Shelved presets** (owner's decision, 2027-01-01): Test Front, Handling Test, Sunroof, Fourteen Years Later, Winter, Fahrschule, 200B Taxi, 200B Sport, 200B Polizei, 203B Taxi, 233B Polizei, 230TB, 270TB and 273TB are out of the BeamNG car selector. The tests are no longer needed, the others are not polished enough, and the tourings have big mistakes. Their parts stay in the mod and the lore stays. The main cars come first.
 - **Airbag:** it stays standard on every B in the lore; only its going off was cut from the BeamNG car (owner, 2027-01-01).
 - **Cars that are only trials:** winter, sunroof, sport, travel, handling test, the flat pointed front and the aged car. The 230B, 270B, 230TB and 270TB in BeamNG are stand-ins until the Automation builds; the touring's shape is a proposal.
