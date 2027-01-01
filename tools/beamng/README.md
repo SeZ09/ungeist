@@ -2,7 +2,7 @@
 
 ![200B](menu_base.png) ![270TB](menu_270tb.png)
 
-`patch_200b.py` takes the 200B as Automation exports it, unpacked, and writes a finished BeamNG mod with its own name (`ungeist_200b`), 28 cars and their parts.
+`patch_200b.py` takes the 200B as Automation exports it, unpacked, and writes a finished BeamNG mod with its own name (`ungeist_200b`), 14 cars and their parts. Fourteen more are shelved (`SHELVED`): their parts are in the mod, but not the cars.
 
 ```bash
 python3 patch_200b.py path/to/unpacked/export ungeist_scharf_200b_beamng.zip

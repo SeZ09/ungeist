@@ -216,6 +216,8 @@ def own_names(name, data, folder, uid):
 
 
 # Which number plate a car carries, where it is not the 200B's.
+# Not in the car selector until they are good enough. Their parts stay in the mod; take a name out to bring the car back.
+SHELVED = {"front", "handling", "sunroof", "aged", "winter", "school", "taxi", "sport", "police", "taxi86", "police86", "230tb", "270tb", "273tb"}
 PLATES = {"230b": "230", "230tb": "230", "270b": "270", "270tb": "270", "203b": "203", "273b": "273", "273tb": "273", "273w": "273", "s30b": "s30", "rally": "rally", "sperber": "sperber", "rauhfeld": "rauhfeld",
           "sturm": "sturm", "taxi": "taxi", "taxi86": "taxi", "police": "police", "police86": "police", "aged": "aged"}
 
@@ -523,6 +525,8 @@ def main(src, dst):
              part("scharf_dirt", "aged") | feet("steel"), "Elfenbein matt", {}),
             ("winter", "200B Winter", "Winter tyres on steel wheels, skis on the roof, yellow fog lamps, mud flaps.", 13600,
              part("scharf_rack", "skis") | part("scharf_flaps", "rubber") | part("scharf_fogs", "yellow") | part("scharf_dirt", "road") | feet("winter"), "Rauchsilber", {})):
+        if key in SHELVED:
+            continue
         values = more.pop("vars", {})
         row = dict(base, **{"Configuration": name, "Description": text, "Value": value, "defaultPaintName1": colour}, **more)
         row["Config Type"] = {"police": "Police", "police86": "Police", "rally": "Race"}.get(key, "Custom" if key in ("sperber", "sturm", "rauhfeld", "handling", "front") else "Factory")
