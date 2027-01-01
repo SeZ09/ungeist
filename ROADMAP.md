@@ -37,11 +37,10 @@ Suggested order: Pfeil 1500, Pfeil 2, Gleiter L, Brandt, Typ 4 Roadster, Typ 1, 
 
 Agreed on 1 January 2027; the mod is the owner's own for now and may be released one day. Always built for the latest BeamNG.
 
-1. What the test of version 14 brings up
-2. Performance: one car alone costs frames today
-3. The new standards of BeamNG 0.40: engine volume, camera name, cabin sound
-4. The game's own driver in every car
-5. After everything else is finished: career mode
+1. Version 15, in work: performance, polish and fixes of the 200B (decisions in [the notes](notes/conversation-notes.md))
+2. What the test of version 14 brings up
+3. Later: the game's own driver, a light version for traffic
+4. After everything else is finished: career mode
 
 ## Later
 

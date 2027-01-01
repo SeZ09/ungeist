@@ -180,7 +180,7 @@ def prepare(body, looks):
             glass = [r for r in p if GLASS in body.rows[r][1]]
             body.tag(glass, looks.dome)
             count["dome"] += len(glass)
-            if lo[1] > -20:                                # the front one is a switch
+            if glass and lo[1] > -20:                      # the front one is a switch
                 body.dome = glass
         for r in p:
             if "worldgridmaterial" in body.rows[r][1]:

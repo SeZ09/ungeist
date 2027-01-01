@@ -24,6 +24,7 @@ import editions
 import extras
 import facelift
 import lamps
+import lean
 import lighting
 import plate
 import rennsport
@@ -32,6 +33,7 @@ import selector
 import skins
 import slim
 import sound
+import sparse
 import surfaces
 import textures
 import suspension
@@ -218,7 +220,8 @@ def own_names(name, data, folder, uid):
 
 
 # Which number plate a car carries, where it is not the 200B's.
-# Not in the car selector until they are good enough. Their parts stay in the mod; take a name out to bring the car back.
+# Not in the car selector until they are good enough. Their parts are left out by shelf.py; to bring a car back, take its name
+# out here and its parts out of the list there.
 SHELVED = {"front", "handling", "sunroof", "aged", "winter", "school", "taxi", "sport", "police", "taxi86", "police86", "230tb", "270tb", "273tb"}
 PLATES = {"230b": "230", "230tb": "230", "270b": "270", "270tb": "270", "203b": "203", "273b": "273", "273tb": "273", "273w": "273", "s30b": "s30", "rally": "rally", "sperber": "sperber", "rauhfeld": "rauhfeld",
           "sturm": "sturm", "taxi": "taxi", "taxi86": "taxi", "police": "police", "police86": "police", "aged": "aged"}
@@ -569,6 +572,12 @@ def main(src, dst):
             rel = p.relative_to(src).as_posix()
             if p.is_file() and rel not in new:
                 new[rel] = p.read_bytes()
+        new = {n: d.encode() if isinstance(d, str) else d for n, d in new.items()}
+        log.append(lean.apply(new, uid))
+        path = next(n for n in new if n.endswith(f"{uid}_main.jbeam"))
+        text, done = sparse.apply(new[path].decode())
+        new[path] = text.encode()
+        log.append(done)
         slim.apply(new)
         for rel, data in sorted(new.items()):
             z.writestr(*own_names(rel, data, car.name, uid))

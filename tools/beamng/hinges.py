@@ -11,7 +11,7 @@ from vectors import dot, turned, unit
 
 MASS = {**{f"door_{d}": 15.0 for d in ("fl", "fr", "rl", "rr")}, "bonnet": 14.0, "boot": 12.0, "tailgate": 24.0}
 # Newtons one beam carries before its group lets go: latch, hinge.
-HOLD = {"door": (6000, 8000), "bonnet": (5000, 6000), "boot": (5000, 6000), "tailgate": (6000, 9000)}
+HOLD = {"door": (6000, 8000), "bonnet": (5000, 6000), "boot": (8000, 7000), "tailgate": (6000, 9000)}
 PIN = 1.3                                                   # kg of the nodes at hinges and latches
 NEAR = 48                                                   # cm; nodes further apart only get a light brace
 SKIN = {"beamSpring": 130000, "beamDamp": 30, "beamDeform": 2400}

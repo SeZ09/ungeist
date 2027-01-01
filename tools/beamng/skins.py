@@ -272,10 +272,12 @@ def bumper(main, name, tris, shell, world, insert, anchors, near_by={}):
         for side in (1, -1):
             for j, z in enumerate((8, 20, 33)):
                 at[f"{'l' if side > 0 else 'r'}{i + 5}{j}"] = on_skin(tris, (-side * 99, y, z), 0)
-    at = {k: p for k, p in at.items() if p and (abs(p[1]) > 180)}
-    if len(at) < 38:
+    at = {k: p for k, p in at.items() if p and abs(p[1]) > 180 and (int(k[1]) < 5 or abs(p[0]) > 70)}
+    if len(at) < 34:
         raise SystemExit(f"patch failed: {name} has {len(at)} nodes")
     back = {f"{k[:2]}b": (p[0] * 0.86, p[1] - s * (9 if int(k[1]) < 5 else 0), 20) for k, p in at.items() if k[2] == "1"}
+    # The upper edge stands out furthest and takes the first knock: a row of its own behind it keeps it from folding in.
+    back |= {f"{k[:2]}t": (p[0] * 0.9, p[1] - s * 13, 30) for k, p in at.items() if k[2] == "2" and int(k[1]) < 5}
     if s > 0:                                               # the underside of the spoiler runs a long way back
         back |= {f"{'l' if x < 0 else 'r'}{i}u": (x, 191, 3) for i, x in ((0, 0), (2, -31), (2, 31), (4, -62), (4, 62))}
     nodes = {f"{group}_{k}": world(p) for k, p in at.items()}
@@ -284,7 +286,7 @@ def bumper(main, name, tris, shell, world, insert, anchors, near_by={}):
     for m, mine in MOUNTS.items():
         beams.append(f'\t\t\t{{"beamStrength":{BUMPER["strength"]}}}, {{"breakGroup":"{group}_{m}"}},')
         for k, p in back.items():
-            if mine(p[0]):
+            if mine(p[0]) and (s < 0 or k[2] != "t"):   # the rear one stands out so far that it tips over a single row
                 n = f"{group}_{k}"
                 near = {a: q for a, q in shell.items() if 0.06 < math.dist(q, hidden[n]) < 0.75}
                 beams += [tie(n, a, BUMPER["mount"]) for a in anchors(hidden[n], near, 4)]

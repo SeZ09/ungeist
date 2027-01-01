@@ -391,6 +391,8 @@ def build(uid, dae, main, glow):
     latches = {f"release_{d}": (f"scharf_door_{d}", inside.release(looks, -1 if d[1] == "l" else 1, d[0])) for d in panels.DOORS}
     latches |= {"catch_bonnet": ("scharf_bonnet", exterior.catch(outer)), "lock_boot": ("scharf_boot", exterior.lock(outer, skins["boot"]))}
     latches["dome_lamp"] = ("CarBody", body.take(body.dome))
+    if not latches["dome_lamp"][1]:
+        raise SystemExit("patch failed: front interior lamp")
     count = {n: len(t) for n, t in (tris | trim | opening).items()}
     expected = {"clutch": 1764, "brake": 1952, "throttle": 2072, "handbrake": 644,
                 "key": 3848, "stick": 1434,
@@ -894,7 +896,7 @@ def breakaway(uid, main, trim, world, hosts, hold=STRIP):
                             [*beams, '\t\t\t{"breakGroup":""},']), made
 
 
-def anchors(p, shell, many=6):
+def anchors(p, shell, many=3):
     """Nearby body nodes that hold a point firmly in every direction."""
     near = sorted(shell, key=lambda s: math.dist(shell[s], p))[:30]
     ways = {s: unit(tuple(a - b for a, b in zip(shell[s], p))) for s in near}
@@ -927,7 +929,7 @@ def hang(main, frames, props, hosts={}):
         names = list(points)
         nodes += [f'\t\t\t["{n}", {", ".join(f"{c:.6f}" for c in p)}, {{ "collision":false }}],' for n, p in points.items()]
         beams += [f'\t\t\t["{a}", "{b}", {{  }}],' for a, b in ((names[0], names[1]), (names[0], names[2]), (names[1], names[2]))]
-        beams += [f'\t\t\t["{n}", "{s}", {{  }}],' for n, p in points.items() for s in anchors(p, hosts.get(f.name) or shell)]
+        beams += [f'\t\t\t["{n}", "{s}", {{  }}],' for n, p in points.items() for s in anchors(p, hosts.get(f.name) or shell, 6 if "glass" in f.name else 3)]
     main = insert_structure(main, ['\t\t\t{"group":""}, {"selfCollision":false}, {"nodeWeight":0.05},', *nodes],
                             ['\t\t\t{"beamStrength":"FLT_MAX"}, {"beamDeform":10000}, {"breakGroup":""}, '
                              '{"breakGroupType":0}, {"beamSpring":10000,"beamDamp":15},', *beams])
