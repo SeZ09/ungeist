@@ -637,14 +637,14 @@ def variant(uid, whole, estate, looks, tools):
     # Gas struts and the lamps over the plate.
     frames, hosts, props, mesh = [], {}, [], {}
     (foot, top) = finish.STRUTS["tailgate"]
-    for side, (tube, rod) in finish.struts(looks, "tailgate").items():
-        s = -1 if side == "l" else 1
-        for what, spot, tris, host in (("tube", foot, tube, shell), ("rod", top, rod, gate.nodes)):
-            f = Frame(uid, f"strut_gate_{side}_{what}", world((s * spot[0], *spot[1:])), (1, 0, 0), (0, 1, 0))
+    pairs = {}
+    for side, s in (("l", -1), ("r", 1)):
+        for what, spot, host in (("tube", foot, shell), ("rod", top, gate.nodes)):
+            f = Frame(uid, f"strut_boot_{side}_{what}", world((s * spot[0], *spot[1:])), (0, 1, 0), (1, 0, 0))
             frames.append(f)
             hosts[f.name] = host
-            mesh[f"{uid}_strut_gate_{side}_{what}"] = f.local(tris, world)
-            props.append(f.row(f"scharf_strut_boot_{what}", f"{uid}_strut_gate_{side}_{what}", 1, -180, 180))
+            pairs[side] = (*pairs.get(side, ()), f)
+    mesh, props = finish.strut_props(uid, "strut_gate", "scharf_gone_boot", pairs, finish.struts(looks, "tailgate"), world)
     for i, s in enumerate((-1, 1)):
         f = Frame(uid, f"gate_lamp_{i}", world((s * finish.PLATE_LAMPS, -244.5, 56)), (0, 0, 1), (0, 1, 0))
         frames.append(f)

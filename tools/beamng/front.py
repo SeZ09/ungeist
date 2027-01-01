@@ -8,7 +8,7 @@ import math
 import panels
 import solid
 from exterior import inside_out
-from solid import circle, lathe, loft
+from solid import circle, lathe, loft, rounded
 from vectors import unit
 
 LEAN = -0.45                                                # the front leans back: y per cm of height
@@ -63,12 +63,12 @@ class Looks:
         self.paint, self.chrome = paint, looks.chrome
         self.black = glow.plain("front_black", diffuseColor=[0.018, 0.018, 0.019, 1], roughnessFactor=0.38)
         self.edge = glow.plain("front_edge", diffuseColor=[0.36, 0.36, 0.37, 1], roughnessFactor=0.28, metallicFactor=1)
-        self.house = glow.plain("front_house", diffuseColor=[0.045, 0.045, 0.048, 1], roughnessFactor=0.4)
+        self.house = glow.plain("front_house", diffuseColor=[0.030, 0.030, 0.032, 1], roughnessFactor=0.62)
         self.glass = glow.add("front_glass", GLASS, {"lowbeam_filament": 1, "highbeam_filament": 1}, [0.10, 0.075, 0.045],
-                              opacityFactor=0.22, diffuseColor=[0.80, 0.82, 0.82, 0.22], normalMap="scharf_flutes_n.dds", normalMapStrength=0.45)
+                              opacityFactor=0.10, diffuseColor=[0.80, 0.82, 0.82, 0.10], roughnessFactor=0.03)
         self.mirror, self.bulb, self.projector = {}, {}, None
         for n, values in (("low", {"lowbeam_filament": 1}), ("high", {"highbeam_filament": 1})):
-            self.mirror[n] = glow.add(f"front_mirror_{n}", "chromefixture", values, [0.95, 0.70, 0.38], diffuseColor=[0.92, 0.92, 0.92, 1], roughnessFactor=0.06, metallicFactor=1)
+            self.mirror[n] = glow.add(f"front_mirror_{n}", "chromefixture", values, [0.95, 0.70, 0.38], diffuseColor=[0.78, 0.78, 0.79, 1], roughnessFactor=0.16, metallicFactor=1)
             self.bulb[n] = glow.add(f"front_bulb_{n}", "mi_plastic_matte_white", values, [1, 0.88, 0.62], diffuseColor=[0.55, 0.56, 0.58, 1], roughnessFactor=0.1)
 
 
@@ -178,22 +178,10 @@ def standing(k):
     for j in range(-13, 13):
         a, b = 2 * j, 2 * j + 2
         out += panels.face(k.black, bow(b, 39.5, -5.0), bow(a, 39.5, -5.0), bow(a, 60, -5.0), bow(b, 60, -5.0))
-    # Body colour below the grille and the lamps.
-    xs = [-27 + 54 * i / 36 for i in range(37)]
+    # Black from the bumper up to the shell.
+    xs = [-27.4 + 54.8 * i / 36 for i in range(37)]
     for a, b in zip(xs, xs[1:]):
-        out += panels.face(k.paint, surface(b, 38.4, 0.0), surface(a, 38.4, 0.0), bow(a, low(a), 0.0), bow(b, low(b), 0.0))
-    for s in (-1, 1):
-        edge = [s * (26.4 + 52.2 * i / 28) for i in range(29)]
-        for a, b in zip(edge, edge[1:]):
-            a, b = min(a, b), max(a, b)
-            for mat, z0, z1, n0, n1 in ((k.paint, 38.0, 40.4, 0.0, 0.0), (k.paint, 40.4, 40.8, 0.0, -2.0), (k.black, 58.8, 60.1, 0.05, 0.05)):
-                out += panels.face(mat, surface(b, z0, n0), surface(a, z0, n0), surface(a, z1, n1), surface(b, z1, n1))
-        a, b = sorted((s * 25.0, s * 28.2))
-        out += panels.face(k.black, surface(b, 40.0, -1.2), surface(a, 40.0, -1.2), surface(a, 60.0, -1.2), surface(b, 60.0, -1.2))
-        # A thin bright line under the lamps carries on from the shell.
-        rod = [(0.36 * math.cos(math.radians(22.5 * j)), 0.36 * math.sin(math.radians(22.5 * j))) for j in range(16)]
-        rings = [[surface(x, 40.75 + u, 0.18 + v) for u, v in rod] for x in (sorted(edge[1:-1], key=abs))]
-        out += upright(loft(k.chrome, rings), lambda p: surface(p[0], 40.75, 0.18))
+        out += panels.face(k.black, surface(b, 37.6, -0.5), surface(a, 37.6, -0.5), bow(a, low(a) + 0.6, -0.6), bow(b, low(b) + 0.6, -0.6))
     walk = [(-BOW, TOP), (0, TOP), (BOW, TOP), (BOW, CORNER), (0, KEEL), (-BOW, CORNER)]
     dense = []
     for a, b in zip(walk, walk[1:] + walk[:1]):
@@ -212,41 +200,41 @@ def standing(k):
 
 
 def cover(k):
-    """Clear glass over both lamps, flush with the shell, with fine flutes."""
+    """Clear smooth glass over both lamps, flush with the shell."""
     out = []
     for s in (-1, 1):
         xs = [26.4 + (DIVIDE - 26.4) * i / 24 for i in range(25)]
         for a, b in zip(xs, xs[1:]):
-            q = [(s * a, 41.0), (s * a, 59.0), (s * b, 59.0), (s * b, 41.0)]
-            for f in (panels.face(k.glass, *[surface(*c, -0.12) for c in (q if s > 0 else q[::-1])]),):
-                out += [(m, [(p, n, (p[0] / 12, p[2] / 12)) for p, n, _ in t]) for m, t in f]
+            q = [(s * a, 40.4), (s * a, 59.6), (s * b, 59.6), (s * b, 40.4)]
+            out += panels.face(k.glass, *[surface(*c, -0.12) for c in (q if s > 0 else q[::-1])])
     return out
 
 
+def facing(tris, way):
+    """Turned so that the faces look along `way` (or, if it is a point's function, towards it)."""
+    look = way if callable(way) else lambda p: way
+    return tris if sum(sum(a * b for a, b in zip(n, look(p))) for _, t in tris for p, n, _ in t) > 0 else inside_out(tris)
+
+
 def lamps(k, glass, cells=CELLS, edges=(34.5, 51.45, DIVIDE), radius=REFLECTOR):
-    """Two round reflectors on each side, in a dark housing behind the exported lamp's glass."""
+    """Two round reflectors on each side in one dark tub, with a plain black surround that closes the gaps to the sheet metal."""
     out = list(glass)
     for s in (-1, 1):
-        for i, (c, beam) in enumerate(cells):
-            x0, x1 = edges[i:i + 2]
-            y = surface(c, 50)[1] - 5.2
+        x0, x1, z0, z1 = edges[0], max(edges[2] - 0.75, cells[1][0] + radius + 0.3), 40.3, 59.8
+        back = lambda x: surface(x, 50)[1] - 5.2
+        flat = lambda a, b: (-a, back(a), b)                # seen from the front, x runs to the left
+        lo, hi = sorted((-s * x0, -s * x1))
+        frame = rounded(lo, z0, hi, z1, 1.1, 5)
+        out += facing([(k.house, [(flat(*p), (0, 1, 0), (0, 0)) for p in t]) for t in solid.sheet(frame, [circle(-s * c, 50, radius, 40) for c, _ in cells])], (0, 1, 0))
+        middle = (s * (x0 + x1) / 2, 208, 50)
+        wall = loft(k.house, [[surface(-a, b, -0.35) for a, b in frame], [flat(a, b) for a, b in frame]])
+        out += facing(wall, lambda p: tuple(m - q for m, q in zip(middle, p)))
+        lip = beading(k.black, [(s * x0, z1), (s * x1, z1), (s * x1, z0), (s * x0, z0)], [(0.55, -1.2), (0.55, 0.02), (0.40, 0.16), (-0.55, 0.16), (-0.70, 0.02), (-0.70, -1.2)] if s > 0 else
+                      [(-0.55, -1.2), (-0.55, 0.02), (-0.40, 0.16), (0.55, 0.16), (0.70, 0.02), (0.70, -1.2)], surface)
+        out += facing(lip, (0, 1, 0))
+        for c, beam in cells:
+            y = back(c)
             ahead = (0, 1, 0)
-            # The plate with its hole, seen from the front: x runs to the left.
-            flat = lambda a, b: (-a, y, b)
-            lo, hi = sorted((-s * x0, -s * x1))
-            hole = circle(-s * c, 50, radius, 40)
-            out += [(k.house, [(flat(*p), ahead, (0, 0)) for p in t]) for t in solid.sheet([(lo, 40.5), (hi, 40.5), (hi, 59.5), (lo, 59.5)], [hole])]
-            lip = lambda a, b: (a, surface(a, b, -0.35)[1], b)
-            corner = [(lo, 40.5), (hi, 40.5), (hi, 59.5), (lo, 59.5)]
-            for j, (p, q) in enumerate(zip(corner, corner[1:] + corner[:1])):
-                a, b = (-p[0], p[1]), (-q[0], q[1])
-                if max(abs(abs(a[0]) - edges[1]), abs(abs(b[0]) - edges[1])) < 0.5:
-                    continue                                # open towards the lamp beside it
-                out += panels.face(k.house, (a[0], y, a[1]), (b[0], y, b[1]), lip(*b), lip(*a))
-            if i == 0:                                      # the step between the two
-                y2 = surface(cells[1][0], 50)[1] - 5.2
-                quad = [(s * x1, y, 40.5), (s * x1, y, 59.5), (s * x1, y2, 59.5), (s * x1, y2, 40.5)]
-                out += panels.face(k.house, *(quad if s > 0 else quad[::-1]))
             m = (s * c, y, 50)
             bowl = [(1.5, -8.0)] + [(r, -8.0 + 8.0 * (r / radius) ** 2) for r in (0.3 * radius, 0.43 * radius, 0.56 * radius, 0.69 * radius, 0.81 * radius, 0.91 * radius, radius)]
             if beam == "low" and k.projector:

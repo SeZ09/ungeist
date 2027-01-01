@@ -239,5 +239,5 @@ def parts(kit, cars):
     mesh[f"{uid}_rennsport_wheel"] = kit.steer + emblem(k, looks)
     b = bay.Looks(glow, looks)
     mesh[f"{uid}_dress_s30"] = twin_cam(b, k)
-    table.append(("scharf_dress", "s30", "SH30 Twin-Cam Head and Six Throttles", 0, [("dress_s30", "engine")], ""))
+    table.append(("scharf_dress", "s30", "SH30 Twin-Cam Head and Six Throttles", 0, [("dress_s30", "engine"), ("airway", "engine")], ""))
     return table, mesh

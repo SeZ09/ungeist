@@ -69,6 +69,20 @@ def rows(section):
             yield dict(zip(head, r)), {**options, **more}
 
 
+def worth(v, known, default=0.0):
+    """A number, or a formula like "$=0.13 + ($offset or 0)\" with the variables at their defaults."""
+    if isinstance(v, bool) or v is None:
+        return default
+    if isinstance(v, (int, float)):
+        return float(v)
+    if v == "FLT_MAX":
+        return 1e30
+    if not isinstance(v, str) or not v.startswith("$"):
+        return default
+    text = re.sub(r"(\$\w+)(?:\s+or\s+([\d.-]+))?", lambda m: repr(float(known.get(m[1], m[2] or 0))), v.removeprefix("$=" if v.startswith("$=") else ""))
+    return float(eval(text, {"__builtins__": {}})) if re.fullmatch(r"[\d.eE+\-*/() ]+", text) else default
+
+
 def turn(rot):
     """Rotation matrix of a flexbody's angles."""
     x, y, z = (math.radians(rot.get(k, 0)) for k in "xyz")
@@ -174,13 +188,20 @@ class Car:
             if isinstance(p, dict):
                 by_slot[p.get("slotType")].append(n)
         self.by_slot = by_slot
+        self.offset, self.known = {}, {}
         for n in by_slot["main"]:
             self._add(n, "main")
+        for n, _ in self.used:
+            for r, _ in rows(self.all[n].get("variables")):
+                if isinstance(r.get("default"), (int, float)):
+                    self.known[r["name"]] = r["default"]
         self.nodes, self.group = {}, defaultdict(list)
         self.weight, self.collides = {}, {}
         for n, move in self.used:
             for r, o in rows(self.all[n].get("nodes")):
-                p = [r[k] if isinstance(r[k], (int, float)) else 0.0 for k in ("posX", "posY", "posZ")]
+                p = [worth(r[k], self.known) for k in ("posX", "posY", "posZ")]
+                out = [sum(worth(q.get(k, 0), self.known) for q in self.offset.get(n, ())) for k in "xyz"]
+                p = [p[0] + out[0] * (1 if p[0] > 0 else -1 if p[0] < 0 else 0), p[1] + out[1], p[2] + out[2]]
                 self.nodes[r["id"]] = tuple(a + b for a, b in zip(p, move))
                 w = o.get("nodeWeight", 1)
                 self.weight[r["id"]] = w if isinstance(w, (int, float)) else 1
@@ -190,9 +211,10 @@ class Car:
                     if g:
                         self.group[g].append(r["id"])
 
-    def _add(self, name, slot, move=(0, 0, 0)):
+    def _add(self, name, slot, move=(0, 0, 0), offset=()):
         part = self.all[name]
         self.used.append((name, move))
+        self.offset[name] = offset
         for r, o in rows(part.get("slots")):
             kind, default = r["type"], r.get("default", "")
             pick = self.chosen.get(kind, default)
@@ -204,7 +226,7 @@ class Car:
                 continue
             by = o.get("nodeMove") or {}
             by = tuple(by.get(k, 0) if isinstance(by.get(k, 0), (int, float)) else 0 for k in "xyz")
-            self._add(pick, kind, tuple(a + b for a, b in zip(move, by)))
+            self._add(pick, kind, tuple(a + b for a, b in zip(move, by)), (o["nodeOffset"],) if o.get("nodeOffset") else offset)
 
     def table(self, name):
         for n, move in self.used:

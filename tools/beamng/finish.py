@@ -322,6 +322,21 @@ def struts(looks, name):
     return out
 
 
+def strut_props(uid, name, func, pairs, struts, world):
+    """Tube and rod of each strut, always in line between its two pivots. pairs: {side: (frame on the body, frame on the panel)}
+    with a node to the side as their second. Returns the meshes and the props; func moves a strut out of sight."""
+    mesh, props, zero = {}, [], {"x": 0, "y": 0, "z": 0}
+    for side, (low, high) in pairs.items():
+        for what, tris, a, b in (("tube", struts[side][0], low, high), ("rod", struts[side][1], high, low)):
+            x = unit(panels.add(b.o, a.o, -1))
+            z = unit(panels.add(a.x, x, -dot(a.x, x)))
+            y = cross(z, x)
+            axes = lambda v: (dot(v, x), dot(v, y), dot(v, z))
+            mesh[f"{uid}_{name}_{side}_{what}"] = [(m, [(tuple(100 * c for c in axes(panels.add(world(p), a.o, -1))), axes(unit(world(n, True))), uv) for p, n, uv in t]) for m, t in tris]
+            props.append([func, f"{uid}_{name}_{side}_{what}", f"{a.name}_0", f"{b.name}_0", f"{a.name}_1", zero, zero, {"x": 0, "y": 0, "z": -400}, 0, 1, 0, 1, {"baseTranslation": zero}])
+    return mesh, props
+
+
 def plate_lights(looks):
     """Two lamps under the upper edge of the number plate recess."""
     out = []

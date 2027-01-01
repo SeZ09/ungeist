@@ -11,7 +11,7 @@ from vectors import dot, turned, unit
 
 MASS = {**{f"door_{d}": 15.0 for d in ("fl", "fr", "rl", "rr")}, "bonnet": 14.0, "boot": 12.0, "tailgate": 24.0}
 # Newtons one beam carries before its group lets go: latch, hinge.
-HOLD = {"door": (8000, 13500), "bonnet": (5500, 7500), "boot": (6000, 8000), "tailgate": (7000, 11000)}
+HOLD = {"door": (6000, 8000), "bonnet": (5000, 6000), "boot": (5000, 6000), "tailgate": (6000, 9000)}
 PIN = 1.3                                                   # kg of the nodes at hinges and latches
 NEAR = 48                                                   # cm; nodes further apart only get a light brace
 SKIN = {"beamSpring": 130000, "beamDamp": 30, "beamDeform": 2400}
@@ -216,10 +216,10 @@ def rows_of(n, h, shell, world, anchors, struts):
         hold += [k for k in sorted(frame, key=lambda k: math.dist(frame[k], h.nodes[x])) if k not in hold][:4]
         beams += [f'\t\t\t["{x}", "{s}", {{  }}],' for s in hold]
     # The rubber around the opening: pushes only, a little compressed when shut. Goes with the hinges.
-    beams.append(f'\t\t\t{options(beamStrength="FLT_MAX", beamDeform=9000, breakGroup=h.hinges[0], breakGroupType=1, beamSpring=60000, beamDamp=180, beamType="|SUPPORT", beamLongBound=20, beamPrecompression=1.008)},')
+    beams.append(f'\t\t\t{options(beamStrength="FLT_MAX", beamDeform=9000, breakGroup=h.hinges[0], breakGroupType=1, beamSpring=60000, beamDamp=180, beamType="|SUPPORT", beamLongBound=20, beamPrecompression=1.0)},')
     beams += [f'\t\t\t["{a}", "{s}", {{  }}],' for a, s in h.rests(shell)]
-    # Friction without a spring: calms the panel whether it is shut, moving or open.
-    beams.append(f'\t\t\t{options(beamType="|NORMAL", beamLongBound=1, beamPrecompression=1, beamSpring=0, beamDamp=CALM)},')
+    # Friction without a spring: calms the shut panel. The controller takes it away while a door hangs free; it goes with the latch.
+    beams.append(f'\t\t\t{options(beamType="|NORMAL", beamLongBound=1, beamPrecompression=1, beamSpring=0, beamDamp=CALM, breakGroup=g + "_latch")},')
     for k in h.outer():
         some = {s: q for s, q in shell.items() if 0.25 < math.dist(q, h.nodes[k]) < 0.95}
         beams += [f'\t\t\t["{k}", "{s}", {{  }}],' for s in anchors(h.nodes[k], some, 3)]
@@ -239,8 +239,9 @@ def rows_of(n, h, shell, world, anchors, struts):
     beams.append('\t\t\t{"beamType":"|NORMAL","beamLongBound":1,"beamShortBound":1,"beamLimitSpring":1,"beamLimitDamp":1}, {"breakGroupType":0},')
     strut = ""
     if n in struts:
-        foot, head = (add(world(p), h.o, -1) for p in struts[n])
-        strut = "strut = {" + ", ".join(f"{v:.5f}" for v in (*foot[1:], *head[1:])) + f", {round(h.axis[0])}}}, "
+        foot, head = map(world, struts[n])
+        longest = max(math.dist(foot, h.at(head, h.axis, h.angle * i / 20)) for i in range(21))
+        strut = f'strut = {{"{"boot" if n == "tailgate" else n}", {longest:.4f}}}, '
     table.append(f'  {"boot" if n == "tailgate" else n} = {{angle = {h.angle}, time = {h.time}, {strut}{", ".join(rows)}}},')
     return nodes, beams, hydros, table
 
@@ -285,6 +286,42 @@ def lighten(main, parts, shell):
             if k != 1:
                 raise SystemExit(f"patch failed: weight of {s}")
     return main
+
+
+MOUNT = {"beamSpring": 50000, "beamDamp": 25, "beamDeform": 60000}
+
+
+def mount(main, uid, fixture, host, insert, strength=4000, solid=True):
+    """Hangs a fixture on three nodes of its own, held by five beams each. With three nodes its picture can only move as
+    one piece: nothing on it wobbles or tears. They keep the names and the group of the exported box of eight."""
+    import skins
+    whole = f"{uid}_EFixtureType::{fixture}"
+    spots = [tuple(map(float, m.groups())) for m in re.finditer(rf'^\s*\["{re.escape(whole)}\d", (-?[\d.e-]+), (-?[\d.e-]+), (-?[\d.e-]+)', main, re.M)]
+    if len(spots) != 8:
+        raise SystemExit(f"patch failed: {fixture} has {len(spots)} nodes")
+    near, out = sorted((min(p[0] for p in spots), max(p[0] for p in spots)), key=abs)
+    low, high, y = min(p[2] for p in spots), max(p[2] for p in spots), sum(p[1] for p in spots) / 8
+    main = skins.drop(main, uid, fixture, (40, 110))
+    nodes = {f"{whole}{i}": p for i, p in enumerate(((near, y, low), (out, y, low), (near, y, high)))}
+    names = list(nodes)
+    beams = [skins.START, *(skins.tie(a, b, MOUNT) for a, b in ((names[0], names[1]), (names[0], names[2]), (names[1], names[2]))),
+             f'\t\t\t{{"beamStrength":{strength}}}, {{"breakGroup":"{whole}_bg"}},']
+    for n, p in nodes.items():
+        far = {k: q for k, q in host.items() if math.dist(p, q) > 0.05}
+        beams += [skins.tie(n, k, MOUNT) for k in spread(p, far, 5)]
+    rows = [f'\t\t\t{{"group":"{whole}"}}, {{"selfCollision":false}}, {{"collision":{"true" if solid else "false"}}}, {{"nodeWeight":0.2}},', *skins.place(nodes),
+            '\t\t\t{"collision":true}, {"group":""},']
+    return insert(main, rows, [*beams, '\t\t\t{"breakGroup":""}, {"beamStrength":"FLT_MAX"},'])
+
+
+def spread(p, host, many):
+    """Nodes of a panel that hold a point from as many sides as possible."""
+    ways = {k: unit(add(q, p, -1)) for k, q in host.items()}
+    near = sorted(host, key=lambda k: math.dist(host[k], p))
+    chosen = near[:1]
+    while len(chosen) < many:
+        chosen.append(min((k for k in near if k not in chosen), key=lambda k: sum(dot(ways[k], ways[c]) ** 2 for c in chosen) + 0.3 * math.dist(host[k], p)))
+    return chosen
 
 
 def rehang(main, fixture, host):

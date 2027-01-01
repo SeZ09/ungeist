@@ -19,9 +19,10 @@ NET = {"beamSpring": 90000, "beamDamp": 32, "beamDeform": 900}
 FLAT = {"beamSpring": 26000, "beamDamp": 14, "beamDeform": 330}         # over one node: keeps the sheet flat until it folds
 MOUNT = {"beamSpring": 60000, "beamDamp": 30, "beamDeform": 520}
 CORE = {"beamSpring": 80000, "beamDamp": 36, "beamDeform": 1100}
+LAMP = {"beamSpring": 100000, "beamDamp": 30, "beamDeform": 12000}         # around a tail lamp
 CORE_WEIGHT = 0.45
-BUMPER = {"weight": 0.21, "net": {"beamSpring": 60000, "beamDamp": 16, "beamDeform": 1300}, "flat": {"beamSpring": 22000, "beamDamp": 8, "beamDeform": 700},
-          "mount": {"beamSpring": 70000, "beamDamp": 20, "beamDeform": 2600}, "strength": 7000}
+BUMPER = {"weight": 0.21, "net": {"beamSpring": 60000, "beamDamp": 16, "beamDeform": 5500}, "flat": {"beamSpring": 24000, "beamDamp": 8, "beamDeform": 2800},
+          "mount": {"beamSpring": 70000, "beamDamp": 20, "beamDeform": 2400}, "push": {"beamSpring": 60000, "beamDamp": 20, "beamDeform": 5000}, "strength": 9000}
 MOUNTS = {"l": lambda x: x < -34, "c": lambda x: abs(x) <= 34, "r": lambda x: x > 34}
 
 
@@ -38,9 +39,6 @@ def lattice():
             yield f"rs{i}{j}", (-88, y, z), 0
         if y < -170:
             yield f"rt{i}", (-71.5, y, 100), 2
-    for i, x in enumerate((-70, -54, -36, -18, 0)):
-        for j, z in enumerate((42, 50, 57.5)):
-            yield f"nf{i}{j}", (x, 260, z), 1
     for i, x in enumerate((-74, -58, -42)):
         for j, z in enumerate((31, 45, 60)):
             yield f"nr{i}{j}", (x, -290, z), 1
@@ -59,7 +57,7 @@ def net(sheet, face, shell, world):
             w = world(q)
             if min(math.dist(w, o) for o in (*shell.values(), *made.values())) > 0.075:
                 made[f"scharf_skin_{n}{'l' if s > 0 else 'r'}"] = w
-    if not 80 < len(made) < 170:
+    if not 60 < len(made) < 170:
         raise SystemExit(f"patch failed: {len(made)} nodes on the skin")
     return made
 
@@ -132,6 +130,15 @@ def structure(main, shell, sheet, face, world, insert, anchors):
     beams += [tie(a, b, NET if close else FLAT) for a, b, close in pairs(made, skin, 0.27, 0.40)]
     inside = core(shell)
     beams += [tie(a, b, CORE if close else FLAT) for a, b, close in pairs(inside, {}, 0.48, 0.52)]
+    # Each tail lamp moves as one piece: the nodes around it, and two behind it, hold each other firmly.
+    hidden = {}
+    for side, s in (("l", 1), ("r", -1)):
+        lamp = {k: p for k, p in (made | skin).items() if 0.30 < s * p[0] < 0.76 and p[1] > 2.34 and 0.88 < p[2] < 1.16}
+        behind = {f"scharf_skin_nb{i}{side}": (s * x, 2.24, z) for i, (x, z) in enumerate(((0.42, 0.93), (0.68, 0.93), (0.42, 1.10), (0.68, 1.10)))}
+        if len(lamp) < 5:
+            raise SystemExit(f"patch failed: tail lamp {sorted(lamp)}")
+        hidden |= behind
+        beams += [tie(a, b, LAMP) for a, b, _ in pairs(lamp | behind, {}, 0.3, 0.6)]
     for k, p in inside.items():
         near = {s: q for s, q in (inner | {s: q for s, q in shell.items() if s not in ends}).items() if 0.09 < math.dist(p, q) < 0.7}
         beams += [tie(k, s, CORE) for s in anchors(p, near, 4)]
@@ -142,7 +149,99 @@ def structure(main, shell, sheet, face, world, insert, anchors):
         beams += [tie(k, s, MOUNT) for s in anchors(p, behind, 4)]
     return insert(main, [f'\t\t\t{{"group":"CarBody"}}, {{"selfCollision":false}}, {{"collision":true}}, {{"nodeWeight":{WEIGHT}}},', *place(made),
                          f'\t\t\t{{"group":"{GROUP}"}}, {{"nodeWeight":{CORE_WEIGHT}}},', *place({k: p for k, p in inside.items() if k[12:14] in ("f0", "r3")}),
-                         '\t\t\t{"collision":false},', *place({k: p for k, p in inside.items() if k[12:14] not in ("f0", "r3")}), '\t\t\t{"group":""}, {"collision":true},'], beams), made | inside
+                         '\t\t\t{"collision":false},', *place({k: p for k, p in inside.items() if k[12:14] not in ("f0", "r3")}), f'\t\t\t{{"group":""}}, {{"nodeWeight":{WEIGHT}}},', *place(hidden), '\t\t\t{"collision":true},'], beams), made | inside
+
+
+# The nose: the grille and both lamps are boxes of their own that keep their shape, and come off whole in a hard crash.
+NOSE = {"grille": ((-26.0, 26.0), 12), "fl": ((-77.5, -27.5), 15), "fr": ((27.5, 77.5), 15)}
+NOSE_BOX = {"weight": 0.42, "net": {"beamSpring": 150000, "beamDamp": 40, "beamDeform": 40000}, "mount": {"beamSpring": 80000, "beamDamp": 40, "beamDeform": 1500},
+            "link": {"beamSpring": 50000, "beamDamp": 24, "beamDeform": 900}, "strength": 14000}
+
+
+def unit_of(x, half=26.7):
+    return "grille" if abs(x) < half else "fl" if x < 0 else "fr"
+
+
+def in_nose(t, paint=False):
+    """Whether a triangle of the body belongs to one of the three boxes."""
+    x, y, z = (sum(p[k] for p, _, _ in t[1]) / 3 for k in range(3))
+    if "m_carpaint" in t[0]:
+        return y > 186 and abs(x) < 76 and 37.0 < z < 57
+    return y > 184 and abs(x) < 80.5 and 37.0 < z < 61.5
+
+
+def nose(tris):
+    """Cuts what belongs to the nose out of a heap of triangles. Returns ({unit: triangles}, the rest)."""
+    out, rest = {n: [] for n in NOSE}, []
+    for t in tris:
+        if in_nose(t):
+            out[unit_of(sum(p[0] for p, _, _ in t[1]) / 3)].append(t)
+        else:
+            rest.append(t)
+    return out, rest
+
+
+def nose_boxes(main, shell, made, surface, world, insert, anchors):
+    """Nodes and beams of the three boxes. made: nodes of the skin and the core. Returns the main file and {unit: nodes}."""
+    out, rows, beams = {}, [], [START]
+    for n, ((x0, x1), deep) in NOSE.items():
+        at = {}
+        for i, x in enumerate((x0, x1)):
+            for j, z in enumerate((41, 59)):
+                p = surface(x, z)
+                at[f"{i}{j}a"] = p
+                at[f"{i}{j}b"] = (x * (0.94 if abs(x) > 60 else 1), p[1] - deep, z)
+        out[n] = {f"scharf_nose_{n}_{k}": world(p) for k, p in at.items()}
+        rows += [f'\t\t\t{{"group":"scharf_nose_{n}"}}, {{"selfCollision":false}}, {{"collision":true}}, {{"nodeWeight":{NOSE_BOX["weight"]}}},', *place(out[n])]
+        names = list(out[n])
+        beams += [tie(a, b, NOSE_BOX["net"]) for i, a in enumerate(names) for b in names[i + 1:]]
+        behind = {k: p for k, p in (shell | made).items() if "_skin_" not in k and p[1] > min(q[1] for q in out[n].values()) + 0.02}
+        beams.append(f'\t\t\t{{"beamStrength":{NOSE_BOX["strength"]}}}, {{"breakGroup":"scharf_nose_{n}"}},')
+        for k in names:
+            if k.endswith("b"):
+                beams += [tie(k, s, NOSE_BOX["mount"]) for s in anchors(out[n][k], {s: p for s, p in behind.items() if 0.08 < math.dist(p, out[n][k]) < 0.8}, 5)]
+        beams.append('\t\t\t{"breakGroup":""}, {"beamStrength":9000},')
+        if n != "grille":                                   # neighbours stay neighbours: the wing, and the grille
+            skin = {k: p for k, p in made.items() if "_skin_f" in k and p[0] * out[n][names[0]][0] > 0}
+            outer = [k for k in names if abs(out[n][k][0]) > 0.6]
+            beams += [tie(k, s, NOSE_BOX["link"]) for k in outer for s in sorted(skin, key=lambda s: math.dist(skin[s], out[n][k]))[:3]]
+            inner = [k for k in names if abs(out[n][k][0]) < 0.4]
+            near = {k: p for k, p in out["grille"].items() if p[0] * out[n][names[0]][0] > 0}
+            beams += [tie(k, s, NOSE_BOX["link"]) for k in inner for s in near if k[-1] == s[-1]]
+        beams.append('\t\t\t{"beamStrength":"FLT_MAX"},')
+    return insert(main, [*rows, '\t\t\t{"group":""},'], beams), out
+
+
+def hang_fronts(meshes, texts, uid):
+    """Every mesh of a front end, and whatever else sits in the nose, goes to the box it belongs to."""
+    gone = set()
+    for file, text in texts.items():
+        for m in list(re.finditer(r'\["([^"]+)", \["CarBody"\], (\[\], \{.*?\}\}\])', text))[::-1]:
+            n = m[1]
+            tris = meshes.get(n)
+            if not tris:
+                continue
+            front = n.startswith(f"{uid}_front_")
+            share = sum(in_nose(t) for t in tris) / len(tris)
+            if not front and share < 0.9 or "_type_" in n:
+                continue
+            half = 33.2 if n.endswith(("_mesh", "_test")) else 26.7
+            parts = {}
+            for t in tris:
+                parts.setdefault(unit_of(sum(p[0] for p, _, _ in t[1]) / 3, half), []).append(t)
+            if not front:                                   # a badge or a lamp in one piece stays in one piece
+                parts = {max(parts, key=lambda k: len(parts[k])): tris}
+            new = []
+            for k, some in parts.items():
+                meshes[f"{n}_{k}"] = some
+                new.append(f'["{n}_{k}", ["scharf_nose_{k}"], {m[2]}')
+            text = text[:m.start()] + ",\n\t\t\t".join(new) + text[m.end():]
+            gone.add(n)
+        texts[file] = text
+    for n in gone:
+        if not any(f'"{n}"' in t for t in texts.values()):
+            del meshes[n]
+    return len(gone)
 
 
 def split(fixed, sheet):
@@ -161,7 +260,7 @@ def split(fixed, sheet):
     return skin, inner
 
 
-def bumper(main, name, tris, shell, world, insert, anchors):
+def bumper(main, name, tris, shell, world, insert, anchors, near_by={}):
     """A bumper with everything on it: a net round the corners with a second row behind it. It hangs on three mounts."""
     group, s = f"scharf_trim_{name}", 1 if name.endswith("f") else -1
     at = {}
@@ -189,8 +288,19 @@ def bumper(main, name, tris, shell, world, insert, anchors):
                 n = f"{group}_{k}"
                 near = {a: q for a, q in shell.items() if 0.06 < math.dist(q, hidden[n]) < 0.75}
                 beams += [tie(n, a, BUMPER["mount"]) for a in anchors(hidden[n], near, 4)]
+    # What stands behind the bumper is pushed along with it. Pushes only.
+    beams.append('\t\t\t{"breakGroup":""}, {"beamStrength":"FLT_MAX"}, {"beamType":"|SUPPORT"}, {"beamLongBound":4},')
+    for k, p in (nodes | hidden).items():
+        behind = {a: q for a, q in (shell | near_by).items() if (q[1] - p[1]) * s > 0.05 and math.dist(p, q) < 0.34}
+        beams += [tie(k, a, BUMPER["push"]) for a in sorted(behind, key=lambda a: math.dist(behind[a], p))[:2]]
+    beams.append('\t\t\t{"beamType":"|NORMAL"}, {"beamLongBound":1},')
+    # The nose stays above the bumper: both go back together.
+    beams.append('\t\t\t{"beamStrength":7000},')
+    for k, p in near_by.items():
+        if "_nose_" in k and p[2] < 1.0 and s > 0:
+            beams += [tie(k, a, BUMPER["mount"]) for a in sorted(hidden, key=lambda a: math.dist(hidden[a], p))[:3]]
     rows = [f'\t\t\t{{"group":"{group}"}}, {{"selfCollision":false}}, {{"collision":true}}, {{"nodeWeight":{BUMPER["weight"]}}},', *place(nodes),
-            '\t\t\t{"collision":false},', *place(hidden), '\t\t\t{"collision":true}, {"group":""},']
+            '\t\t\t{"collision":false}, {"group":""},', *place(hidden), '\t\t\t{"collision":true}, {"group":""},']
     return insert(main, rows, [*beams, '\t\t\t{"breakGroup":""}, {"beamStrength":"FLT_MAX"},']), nodes | hidden
 
 

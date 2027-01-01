@@ -362,7 +362,7 @@ def build(uid, dae, main, glow):
     fixed += rest + behind + underside.build(glow, looks) + safety.worn(looks, looks.belts, chairs + sport_seats, buckle)
     trim |= ends
     opening["boot"] += finish.plate_lights(looks)
-    bright, lip = strips.chrome(looks.chrome, looks.vinyl, body, [r for r, m in body.tags.items() if m == looks.chrome and r not in body.gone])
+    bright, lip = strips.chrome(looks.chrome, outer.black, body, [r for r, m in body.tags.items() if m == looks.chrome and r not in body.gone])
     fixed += lip
     for s in (-1, 1):                                       # the ledge between the tail lamp and the plate, half on the lid
         for group, a, b in ((fixed, 36.6, 39.2), (opening["boot"], 34.6, 36.5)):
@@ -449,7 +449,7 @@ def build(uid, dae, main, glow):
     frames["aerial"] = Frame(uid, "aerial", world(exterior.MAST), (1, 0, 0), REARWARD)
     props.append(add("aerial", "aerial", "scharf_aerial", 1, -12, 12, mast))
     fixed += foot
-    engine_side, bay_side = bay.build(glow, looks, paint)
+    engine_side, bay_side, airway = bay.build(glow, looks, paint)
     flex = {f"{uid}_bay": bay_side, f"{uid}_dashboard": moulding, f"{uid}_inside": fixtures + head, f"{uid}_mirror_int": inner_glass}
     main = hang(main, frames.values(), props)
     main = clickable(uid, main, frames)
@@ -481,15 +481,19 @@ def build(uid, dae, main, glow):
         part = {n: p for n, p in made.items() if some(p)}
         main = hinges.lighten(main, {"skin": (part, sum(nets.CORE_WEIGHT if "core" in n else nets.WEIGHT for n in part))}, body_nodes(main))
     for fixture, n in (("EFT_AERIAL0", "bonnet"), ("EFT_MIRROR1", "door_fr"), ("EFT_MIRROR2", "door_fl")):
-        main = hinges.rehang(main, fixture, hinged[n].nodes)
+        main = hinges.mount(main, uid, fixture, hinged[n].nodes, insert_structure)
     for fixture, many in (("EFT_GRILL4", (40, 110)), *((f"EFT_BUMPER_BAR{i}", (40, 110)) for i in range(6, 15))):
         main = nets.drop(main, uid, fixture, many)
     hung = {}
+    main, boxes = nets.nose_boxes(main, body_nodes(main), made, front.surface, world, insert_structure, anchors)
+    for n, some in boxes.items():
+        main = hinges.lighten(main, {f"nose_{n}": (some, nets.NOSE_BOX["weight"] * len(some))}, body_nodes(main))
+    behind_it = made | {k: p for some in boxes.values() for k, p in some.items()}
     for n in ends:
-        main, hung[n] = nets.bumper(main, n, trim[n], body_nodes(main), world, insert_structure, anchors)
+        main, hung[n] = nets.bumper(main, n, trim[n], body_nodes(main), world, insert_structure, anchors, behind_it)
     main = hinges.lighten(main, {"bumper_f": (hung["bumper_f"], nets.BUMPER["weight"] * len(hung["bumper_f"]))}, body_nodes(main))
     ends = hung
-    main = hinges.rehang(main, "EFT_NUMBER_PLATE5", ends["bumper_f"])
+    main = hinges.mount(main, uid, "EFT_NUMBER_PLATE5", ends["bumper_f"], insert_structure, 6000, False)
     hosts = {f"side_{d}": hinged[f"door_{d}"].nodes for d in panels.DOORS}
     main, _ = breakaway(uid, main, {n: t for n, t in trim.items() if n not in ends}, world, hosts)
     main = fittings(uid, main, world, hinged, panes, looks, mesh)
@@ -500,9 +504,17 @@ def build(uid, dae, main, glow):
                            + [(f"{uid}_mirror_int", tuple(frames["mirror"].nodes()), *inner_view, "mirrorInteriorMiddle")])
     # The chrome line's ends on the wings belong to the trim package like the rest of it.
     line, fixed = finish.split(fixed, lambda t: t[0] == looks.chrome and abs(t[1][0][0][0]) > 82 and 35 < t[1][0][0][2] < 40)
+    loose = [r for r in range(len(body.rows)) if r not in body.gone and "m_carpaint" not in body.rows[r][1] and nets.in_nose((body.rows[r][1], [(body.pos[v], 0, 0) for v in body.corners[r]]))]
+    noses, fixed = nets.nose(fixed)
+    for t in body.take(loose):
+        noses[nets.unit_of(sum(p[0] for p, _, _ in t[1]) / 3)].append(t)
+    # The exported lamp boxes' lids lay on top of the radiator panel.
+    lower = lambda p: (p[0], p[1], p[2] - 0.6) if p[2] > 59 and p[1] < 207 else p
+    noses = {n: [(m, [(lower(p), *more) for p, *more in t]) if "mi_plastic" in m else (m, t) for m, t in some] for n, some in noses.items()}
     flex[f"{uid}_openings"], behind_skin = nets.split(fixed, sheet)
     # The estate shares all of it but the tail.
     _, rest = finish.split(estate.fixed, lambda t: t[0] == looks.chrome and abs(t[1][0][0][0]) > 82 and 35 < t[1][0][0][2] < 40)
+    _, rest = nets.nose(rest)
     estate.skin, estate.inner = nets.split(rest + estate.sheet, estate.sheet)
     flex[f"{uid}_openings"], flex[f"{uid}_saloon_tail"], estate.skin = touring.shared(flex[f"{uid}_openings"], estate.skin + estate.close)
     behind_skin, saloon_inner, estate.inner = touring.shared(behind_skin, estate.inner)
@@ -514,13 +526,16 @@ def build(uid, dae, main, glow):
     row = re.search(r'^(\s*)\["\w*_body0", \["CarBody"\], \[\], (\{"pos".*?\}\})\],$', main, re.M)
     rows = [f'["{n}", ["CarBody"], [], {row[2]}],' for n in flex]
     main = strips.fit(main, uid)
-    mesh[f"{uid}_engine_dress"] = engine_side
+    mesh[f"{uid}_engine_dress"], mesh[f"{uid}_airway"] = engine_side, airway
     mesh[f"{uid}_inner"] = behind_skin
     mesh[f"{uid}_saloon_inner"] = saloon_inner
     mesh |= {f"{uid}_touring_tail": estate.skin, f"{uid}_touring_inner": estate.inner, f"{uid}_gate": estate.gate, f"{uid}_glass_gate": estate.glass, f"{uid}_gate_wires": estate.wires,
              f"{uid}_look_quarter": estate.bright} | {f"{uid}_glass_q{s}": t for s, t in estate.side.items()}
     rows += [f'["{uid}_{n}", ["{nets.GROUP}"], [], {row[2]}],' for n in ("inner", "saloon_inner")]
     rows = [r.replace('"CarBody"', f'"{nets.GROUP}"') if f'"{uid}_bay"' in r else r for r in rows]
+    for n, some in noses.items():
+        mesh[f"{uid}_nose_{n}"] = some
+        rows.append(f'["{uid}_nose_{n}", ["scharf_nose_{n}"], [], {row[2]}],')
     rows += [f'["{uid}_{n}", ["scharf_{n}"], [], {row[2]}],' for n in opening]
     rows += [f'["{uid}_trim_{n}", ["scharf_trim_{n}"], [], {row[2]}],' for n in trim]
     for s, (glass, bezel, *_) in side_mirrors.items():
@@ -534,7 +549,7 @@ def build(uid, dae, main, glow):
         raise SystemExit("patch failed: chassis")
     grille = re.search(rf'^\s*(\["{uid}_efixturetype__eft_grill4\w*", .*\]),?\s*$\n', main, re.M)
     main = main.replace(grille[0], "", 1)
-    grille_row = re.sub(r"\"[^\"]*EFT_GRILL4\"", '"CarBody"', grille[1])
+    grille_row = re.sub(r"\"[^\"]*EFT_GRILL4\"", '"scharf_nose_grille"', grille[1])
     fronts = old_front, *front.build(glow, looks, paint, *lamp_glass)
     kit = SimpleNamespace(uid=uid, glow=glow, looks=looks, world=world, Frame=Frame, props=accessories.prop_rows, strips=moulded,
                           sheets=livery.Sheets(outside | {"rear": screens["rear"]} | {f"scharf_trim_{n}": t for n, t in ends_of.items()}),
@@ -565,7 +580,8 @@ def build(uid, dae, main, glow):
     main, wheels = wheel_parts(uid, main)
     options, more, extra = accessories.parts(uid, glow, looks, paint, row[2], world, body_nodes(main), anchors, fronts, grille_row, [
         wheels, dial_parts(uid, frames["dial_speed"], dials), at_work, on_gravel, overhead, in_town, lambda extra, structure: facelift.parts(kit, extra.cars), lambda extra, structure: rennsport.parts(kit, extra.cars),
-        lambda extra, structure: ([("scharf_dress", "standard", "G Engine", 0, [("engine_dress", "engine")], "")], {}), lambda extra, structure: dirt.parts(kit)])
+        lambda extra, structure: ([("scharf_dress", "standard", "G Engine", 0, [("engine_dress", "engine"), ("airway", "engine")], ""),
+                                      ("scharf_dress", "turbo", "G Engine with Wolfrath Turbo", 0, [("engine_dress", "engine"), ("turbo", "engine")], "")], {f"{uid}_turbo": bay.turbo(glow, looks)}), lambda extra, structure: dirt.parts(kit)])
     mesh |= more
     main, k = re.subn(r'(\["scharf_look", [^\n]*\n)', lambda m: m[1] + accessories.slots(uid), main, count=1)
     if k != 1:
@@ -676,11 +692,11 @@ def fittings(uid, main, world, hinged, panes, looks, mesh):
         add(f"glass_{d}", f, f"scharf_glass_{d}", finish.GLASS_TRAVEL[d[0]], 0, 1, tris, deformGroup=f"scharf_glass_{d}")
     for n in (n for n in panels.NAMES if n in finish.STRUTS):
         foot, head = finish.STRUTS[n]
-        for side, (tube, rod) in finish.struts(looks, n).items():
-            s = -1 if side == "l" else 1
-            for what, at, tris, host in (("tube", foot, tube, None), ("rod", head, rod, hinged[n].nodes)):
-                f = frame(f"strut_{n}_{side}_{what}", (s * at[0], *at[1:]), (1, 0, 0), REARWARD, host)
-                add(f"strut_{n}_{side}_{what}", f, f"scharf_strut_{n}_{what}", 1, -180, 180, tris)
+        pairs = {side: tuple(frame(f"strut_{n}_{side}_{what}", (s * at[0], *at[1:]), (0, 1, 0), (1, 0, 0), host) for what, at, host in (("tube", foot, None), ("rod", head, hinged[n].nodes)))
+                 for side, s in (("l", -1), ("r", 1))}
+        some, rows = finish.strut_props(uid, f"strut_{n}", f"scharf_gone_{n}", pairs, finish.struts(looks, n), world)
+        mesh.update(some)
+        props += rows
     for name, at in finish.DOME.items():
         props.append(finish.lamp("scharf_dome", frame(f"dome_{name}", at, UP, REARWARD).nodes(), 2.4, 0.22))
     props.append(finish.lamp("scharf_boot_light", frame("boot_lamp", (0, -181, 75), UP, REARWARD).nodes(), 1.6, 0.12))

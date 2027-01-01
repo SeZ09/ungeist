@@ -10,7 +10,7 @@ import panels
 import solid
 from dash import Panel
 from solid import case, circle, hose, lathe, loft, rounded
-from vectors import unit
+from vectors import cross, unit
 
 COVER = (-6.4, 6.4, 85.9, 147.6)                            # cam cover: x and y
 FOOT, TOP = 42.7, 48.4
@@ -25,6 +25,7 @@ class Looks:
     def __init__(self, glow, looks):
         plain = glow.plain
         self.alloy = plain("bay_alloy", diffuseColor=[0.46, 0.465, 0.475, 1], roughnessFactor=0.48, metallicFactor=0.85)
+        Looks.metal = self.alloy                            # the type plates are made elsewhere
         self.black = plain("bay_black", diffuseColor=[0.022, 0.022, 0.023, 1], roughnessFactor=0.48)
         self.rubber = plain("bay_rubber", diffuseColor=[0.016, 0.016, 0.016, 1], roughnessFactor=0.72)
         self.zinc = plain("bay_zinc", diffuseColor=[0.52, 0.46, 0.27, 1], roughnessFactor=0.32, metallicFactor=0.9)
@@ -207,8 +208,67 @@ def air(k):
     out += label.face(k.paper, [(-5, -1.8), (5, -1.8), (5, 1.8), (-5, 1.8)], 0.02) + label.text(k.black, "UNGEIST", 0, 0.3, 1.3, 0.22, 0.05)
     out += hose(k.black, [(33.0, 173.0, 45.5), (34.6, 178.0, 46.0), (37.4, 183.0, 46.0), (39.6, 188.5, 45.5)], 2.7, 18, 6)
     meter = case(k.alloy, (17.6, 159.0, 36.0), (22.8, 167.2, 43.4), 0.8, 0.5) + case(k.black, (17.9, 159.3, 43.0), (22.5, 166.9, 44.8), 0.7, 0.4)
-    bellows = [(15.7, 152.6, 38.4), (15.6, 155.2, 38.5), (15.2, 158.6, 38.9), (14.7, 162.0, 39.4), (15.6, 163.6, 39.6), (17.9, 163.4, 39.7)]
-    out += meter + hose(k.rubber, bellows, 2.75, 22, 5, ribs=0.45) + clamp(k, (15.7, 153.1, 38.4), (0, 1, 0), 3.05)
+    return out + meter
+
+
+def bellows(k):
+    """From the air flow meter to the throttle. An engine with a turbo draws its air another way."""
+    path = [(15.7, 152.6, 38.4), (15.6, 155.2, 38.5), (15.2, 158.6, 38.9), (14.7, 162.0, 39.4), (15.6, 163.6, 39.6), (17.9, 163.4, 39.7)]
+    return hose(k.rubber, path, 2.75, 22, 5, ribs=0.45) + clamp(k, (15.7, 153.1, 38.4), (0, 1, 0), 3.05)
+
+
+def snail(mat, centre, way, inner, thin, thick, out, turn=1, sides=14, steps=30):
+    """The spiral housing of a turbocharger: a tube that grows on its way round the axis and leaves it straight. out: how far."""
+    u, v = (0, 0, 1), cross((0, 0, 1), way)
+    rings = []
+    for i in range(steps + 1):
+        a, r = 2 * math.pi * 0.93 * i / steps * turn, thin + (thick - thin) * i / steps
+        ray = tuple(math.cos(a) * p + math.sin(a) * q for p, q in zip(u, v))
+        mid = tuple(c + (inner + r) * d for c, d in zip(centre, ray))
+        rings.append((mid, ray, r))
+    a = 2 * math.pi * 0.93 * turn
+    ahead = tuple(turn * (-math.sin(a) * p + math.cos(a) * q) for p, q in zip(u, v))
+    rings.append((tuple(m + out * d for m, d in zip(rings[-1][0], ahead)), rings[-1][1], thick))
+    mouth = rings[-1][0]
+    tube = [[tuple(m + r * (math.cos(b) * d + math.sin(b) * w) for m, d, w in zip(mid, ray, way)) for b in (2 * math.pi * j / sides * turn for j in range(sides))] for mid, ray, r in rings]
+    return loft(mat, tube) + solid.disc(mat, tube[-1]) + solid.disc(mat, tube[0][::-1]), mouth, ahead
+
+
+def turbo(glow, looks):
+    """Wolfrath's conversion: the turbocharger over the manifold, air from the filter across the front, boost over the cam cover."""
+    k = Looks(glow, looks)
+    iron = glow.plain("turbo_iron", diffuseColor=[0.15, 0.105, 0.08, 1], roughnessFactor=0.78, metallicFactor=0.35)
+    pipe = glow.plain("turbo_pipe", diffuseColor=[0.66, 0.67, 0.69, 1], roughnessFactor=0.22, metallicFactor=1.0)
+    x, z, back = -17.6, 46.6, (0, -1, 0)
+    at = lambda y: (x, y, z)
+    # Turbine: spiral on a foot on the manifold, outlet to the rear and down.
+    out, _, _ = snail(iron, at(126.6), (0, 1, 0), 2.6, 1.2, 2.3, 1.5, 1)
+    out += lathe(iron, at(129.2), back, [(0, 0), (3.6, 0), (3.9, 0.8), (3.9, 4.4), (3.1, 5.4), (3.1, 7.0), (4.3, 7.0), (4.3, 8.0), (2.9, 8.0)], 28)
+    out += solid.hose(iron, [(-15.2, 127.0, 42.6), (-14.4, 127.2, 39.4), (-13.0, 127.4, 36.0)], 2.1, 16, 4)
+    out += case(iron, (-18.6, 123.8, 41.0), (-11.6, 130.2, 42.3), 0.8, 0.2)
+    down = [(x, 121.4, z), (x - 1.0, 117.6, z - 0.6), (x - 3.4, 113.8, z - 5), (x - 4.0, 112.0, z - 13), (x - 2.0, 110.0, z - 24), (x + 1.0, 104.0, z - 32)]
+    out += hose(iron, down, 2.7, 18, 7)
+    # Bearing housing with its oil pipe and return.
+    out += lathe(iron, at(129.0), (0, 1, 0), [(3.2, 0), (2.3, 0.6), (2.3, 3.4), (3.4, 4.0), (3.4, 4.6)], 24)
+    out += hose(k.steel, [(x, 131.0, z + 2.2), (x, 131.2, z + 4.6), (x + 4.0, 132.4, z + 5.0), (x + 7.4, 134.0, z + 1.2), (-8.6, 135.0, 41.0)], 0.35, 8, 5)
+    out += hose(k.rubber, [(x, 131.0, z - 2.1), (x + 0.4, 131.4, z - 8), (x + 3.0, 132.0, z - 16)], 0.9, 10, 4)
+    # Compressor: spiral, inlet to the front.
+    spiral, mouth, ahead = snail(k.alloy, at(135.8), (0, 1, 0), 3.0, 0.9, 1.9, 2.2, -1)
+    out += spiral + lathe(k.alloy, at(133.4), (0, 1, 0), [(0, 0), (4.6, 0), (4.9, 0.5), (4.9, 1.2), (4.2, 2.0), (4.2, 3.6), (3.0, 4.6), (2.7, 5.0), (2.7, 7.6), (2.2, 7.6), (2.0, 5.0), (0, 4.6)], 32)
+    # Wastegate: a can on a bracket with its rod and hose.
+    c = (x - 5.6, 134.6, z - 4.8)
+    out += lathe(k.zinc, c, back, [(0, -1.8), (1.9, -1.6), (2.1, -0.3), (2.3, -0.2), (2.3, 0.2), (2.1, 0.3), (1.7, 1.9), (0.5, 2.1), (0.5, 2.6)], 20)
+    out += hose(k.steel, [(c[0], c[1] - 2.4, c[2]), (c[0] + 0.3, 127.0, c[2]), (c[0] + 0.8, 123.4, c[2] + 0.4)], 0.25, 6, 2)
+    out += hose(k.rubber, [(c[0], c[1] + 1.6, c[2]), (c[0], 138.6, c[2] + 1.0), (x - 4.0, 138.4, z - 1.0)], 0.35, 7, 4)
+    # Boost pipe over the cam cover and down to the plenum.
+    first = tuple(m + 2.4 * a for m, a in zip(mouth, ahead))
+    over = [mouth, first, (-7.0, 138.4, 51.6), (2.0, 138.6, 51.8), (10.0, 139.6, 51.2), (15.0, 141.2, 49.0), (16.4, 142.0, 45.2), (16.4, 142.0, 42.6)]
+    out += hose(pipe, over, 2.1, 20, 7) + hose(k.rubber, [over[0], first, tuple(f + 2.2 * a for f, a in zip(first, ahead))], 2.45, 20, 3)
+    out += clamp(k, first, ahead, 2.5) + lathe(k.alloy, (16.4, 142.0, 42.0), (0, 0, 1), [(3.6, 0), (3.6, 2.2), (2.5, 2.8), (2.5, 4.0)], 24) + clamp(k, (16.4, 142.0, 45.2), (0, 0, 1), 2.55)
+    # The old way in is closed.
+    out += lathe(k.alloy, (15.7, 152.4, 38.4), (0, 1, 0), [(3.0, -0.6), (3.0, 0.8), (2.7, 1.1), (0, 1.1)], 24)
+    draw = [(17.9, 163.4, 39.7), (14.8, 163.8, 40.0), (10.6, 162.6, 43.0), (4.0, 160.8, 47.6), (-5.0, 159.6, 50.4), (-12.6, 156.4, 50.8), (-17.0, 150.0, 48.8), (x, 144.4, z), (x, 140.0, z)]
+    out += hose(k.rubber, draw, 2.55, 20, 6) + clamp(k, at(141.2), (0, 1, 0), 2.75)
     return out
 
 
@@ -263,18 +323,19 @@ def bottles(k):
     return out + hose(k.rubber, [(-25.4, 159.0, 37.6), (-26.0, 158.0, 43.0), (-33.0, 154.0, 50.0), (-38.0, 152.0, 57.2), (-41.6, 140.0, 58.4), (-41.8, 122.0, 60.0), (-40.5, 108.0, 63.0), (-38.0, 100.5, 64.5)], 0.32, 6, 6)
 
 
-def plates(k, paint):
-    """Type plate and latch on the front panel."""
-    out = lathe(k.zinc, (0, 192.0, 59.4), (0, 0, 1), [(2.4, 0), (2.4, 0.9), (1.5, 0.9), (1.5, 0.3), (0, 0.3)], 24)
-    plate = Panel((17.5, 192.6, 60.3), (-1, 0, 0), (0, -1, 0))
-    out += solid.raised(k.alloy, plate.face(k.alloy, rounded(-6.2, -2.7, 6.2, 2.7, 0.4, 3), 0.1), plate.n, 0.1)
-    return out + plate.text(k.black, "UNGEIST", 0, 1.35, 1.2, 0.18, 0.14)
-
-
 def type_text(mat, model, engine):
-    """The two lines on the type plate that differ from car to car."""
-    plate = Panel((17.5, 192.6, 60.3), (-1, 0, 0), (0, -1, 0))
-    return [t for v, a in ((-0.1, model), (-1.5, engine)) for t in plate.text(mat, a, 0, v, 0.85, 0.12, 0.14)]
+    """Type plate and bonnet latch on the front panel. Plate and letters are one mesh, so that they cannot drift apart."""
+    plate = Panel((17.5, 192.6, 60.4), (-1, 0, 0), (0, -1, 0))
+    out = solid.raised(Looks.metal, plate.face(Looks.metal, rounded(-6.2, -2.7, 6.2, 2.7, 0.4, 3), 0.1), plate.n, 0.35)
+    for u in (-5.6, 5.6):
+        out += lathe(Looks.metal, plate.at(u, 0, 0.1), plate.n, [(0.28, 0), (0.24, 0.12), (0, 0.15)], 10)
+    for v, a, high, wide in ((1.35, "UNGEIST", 1.2, 0.18), (-0.1, model, 0.85, 0.12), (-1.5, engine, 0.85, 0.12)):
+        out += plate.text(mat, a, 0, v, high, wide, 0.17)
+    # The latch: a black box with a slot, let into the panel.
+    latch = Panel((0, 194.0, 60.2), (-1, 0, 0), (0, -1, 0))
+    out += solid.raised(mat, latch.face(mat, rounded(-3.4, -1.9, 3.4, 1.9, 0.5, 3), 0.25), latch.n, 0.5)
+    out += solid.raised(Looks.metal, latch.face(Looks.metal, rounded(-2.2, -0.45, 2.2, 0.45, 0.2, 3), 0.33), latch.n, 0.05)
+    return out
 
 
 def tray(k, paint):
@@ -288,5 +349,5 @@ def tray(k, paint):
 
 def build(glow, looks, paint):
     k = Looks(glow, looks)
-    fixed = cooling(k) + air(k) + brakes(k) + electrics(k) + bottles(k) + plates(k, paint) + tray(k, paint)
-    return cover(k) + ignition(k) + injection(k), fixed
+    fixed = cooling(k) + air(k) + brakes(k) + electrics(k) + bottles(k) + tray(k, paint)
+    return cover(k) + ignition(k) + injection(k), fixed, bellows(k)

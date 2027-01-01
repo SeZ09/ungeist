@@ -9,6 +9,7 @@ Needs numpy, Pillow, moderngl and a software OpenGL (Mesa).
 """
 import argparse
 import math
+import pickle
 import re
 import sys
 
@@ -96,6 +97,35 @@ def look(eye, at, up=(0, 0, 1)):
 def lens(fov, aspect, near=0.03, far=60):
     t = 1 / math.tan(math.radians(fov) / 2)
     return np.array([[t / aspect, 0, 0, 0], [0, t, 0, 0], [0, 0, (far + near) / (near - far), 2 * far * near / (near - far)], [0, 0, -1, 0]])
+
+
+def skin(p, n, rest, now, near=10):
+    """Points of a flexbody after its nodes have moved. Every point follows the closest node and two more that stand well apart from it."""
+    from scipy.spatial import cKDTree
+    spot, back = np.unique(np.round(p, 5), axis=0, return_inverse=True)
+    many = min(near, len(rest))
+    if many < 3:
+        return p + (now - rest).mean(0), n
+    order = cKDTree(rest).query(spot, many)[1]
+    a, b = rest[order[:, 0]], rest[order[:, 1]]
+    first = b - a
+    pick, best = order[:, 2].copy(), np.zeros(len(spot))
+    for k in range(2, many):
+        other = rest[order[:, k]] - a
+        sine = np.linalg.norm(np.cross(first, other), axis=1) / (np.linalg.norm(first, axis=1) * np.linalg.norm(other, axis=1) + 1e-9)
+        better = (best < .5) & (sine > best + .05)
+        pick[better], best[better] = order[better, k], sine[better]
+    def axes(at):
+        o = at[order[:, 0]]
+        x, y = at[order[:, 1]] - o, at[pick] - o
+        z = np.cross(x, y)
+        return o, np.stack([x, y, z / (np.linalg.norm(z, axis=1, keepdims=True) + 1e-9)], 2)
+    (o0, m0), (o1, m1) = axes(rest), axes(now)
+    flat = best < 1e-3
+    m0[flat], m1[flat] = np.eye(3), np.eye(3)
+    change = m1 @ np.linalg.inv(m0)
+    back = back.ravel()
+    return (np.einsum("nij,nj->ni", change, spot - o0) + o1)[back], np.einsum("nij,nj->ni", change[back], n)
 
 
 class Studio:
@@ -203,6 +233,13 @@ class Studio:
         everything = [(mesh, gs, m, o.get("mesh")) for mesh, gs, m, o in car.flexbodies()]
         everything += [(mesh, [ref], m, func) for mesh, ref, m, func, _, _ in car.props()]
         out = []
+        bent = np.array([positions["at"][k] for k in car.nodes]) if positions else None
+        rest, index = (np.array(list(car.nodes.values())), {k: i for i, k in enumerate(car.nodes)}) if positions else (None, None)
+        if positions:                                       # props stand on three nodes
+            now = type("", (), {})()
+            now.nodes, now.used, now.all = dict(zip(car.nodes, bent)), car.used, car.all
+            moved = iter([m for _, _, m, *_ in Car.props(now)])
+            everything = [(mesh, gs, next(moved) if isinstance(m, np.ndarray) and len(gs) == 1 and gs[0] in car.nodes else m, f) for mesh, gs, m, f in everything]
         for mesh, gs, m, _ in everything:
             if mesh not in self.meshes or hide and re.search(hide, mesh):
                 continue
@@ -212,13 +249,16 @@ class Studio:
             for mat, p, n, t in self.meshes[mesh]:
                 p = p @ m[:, :3].T + m[:, 3]
                 n = n @ m[:, :3].T
-                if g:
+                own = [index[k] for g2 in gs for k in car.group.get(g2, ())] if positions and not (len(gs) == 1 and gs[0] in car.nodes) else None
+                if own:
+                    p, n = skin(p, n, rest[own], bent[own])
+                elif g:
                     r, o = swing[g]
                     p, n = p @ r.T + o, n @ r.T
                 out.append((mat, p, n, t))
         return out
 
-    def shoot(self, key, eye, at, fov, opened=(), hide=None, on=None, night=0.0, override=None, studio=None, also=()):
+    def shoot(self, key, eye, at, fov, opened=(), hide=None, on=None, night=0.0, override=None, studio=None, also=(), bent=None):
         """also: more cars as (key, metres to the left, metres to the rear, degrees)"""
         on = on or {}
         by, sorts = {}, {}
@@ -227,7 +267,7 @@ class Studio:
             self.lamps = car.glow()
             c, s = math.cos(math.radians(turned)), math.sin(math.radians(turned))
             spin = np.array([[c, s, 0], [-s, c, 0], [0, 0, 1]])
-            for mat, p, n, t in self.gather(car, opened if not i else (), hide, on):
+            for mat, p, n, t in self.gather(car, opened if not i else (), hide, on, bent if not i else None):
                 if (i, mat) not in sorts:
                     sorts[i, mat] = self.material(mat, car, on)
                 by.setdefault((i, mat), []).append(np.hstack([p @ spin + (dx, dy, 0), n @ spin, t]).astype("f4"))
@@ -340,6 +380,10 @@ def options(text):
             out["override"] = dict(p.split(":") for p in v.split(","))
         elif k == "also":                               # also=273tb:3.1:0.5:0,... : key, metres left, metres back, degrees
             out["also"] = [(q[0], *map(float, q[1:])) for q in (p.split(":") for p in v.split(","))]
+        elif k == "bent":                               # bent=file.pickle or bent=file.pickle,2 : a result of crash.py
+            f, _, which = v.partition(",")
+            got = pickle.load(open(f, "rb"))
+            out["bent"] = got if "at" in got else list(got.values())[int(which or 0)]
         elif k == "night":
             out["night"] = float(v or 1)
         else:

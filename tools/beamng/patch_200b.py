@@ -33,6 +33,7 @@ import skins
 import sound
 import surfaces
 import textures
+import suspension
 import touring
 
 HALOGEN = (255, 205, 135)          # light on the road
@@ -275,6 +276,10 @@ def main(src, dst):
     meshes |= {n: looks.wrap(t) for n, t in more.items()}
     for (key, axle), text in more_wheels.items():
         put(f"{uid}/scharf_wheels_{key}_{axle}_{uid}.jbeam", text)
+    # What sits in the nose hangs on the nose.
+    files = {"main": main_file, "accessories": options}
+    need(skins.hang_fronts(meshes, files, uid) >= 6, "fronts")
+    main_file, options = files["main"], files["accessories"]
     # Every corner's lamps on their own.
     rows = lamps.lamp_materials(main_file, glow)
     names, split = lamps.rename(meshes, rows, uid)
@@ -323,6 +328,13 @@ def main(src, dst):
     put(f"{uid}/scharf_touring_look_{uid}.jbeam", touring.look(uid, files["look"]))
     panel_table += "local TAILGATE = {\n" + gate + "\n}\n"
     put(f"{uid}/{uid}_bodymesh.dae", rennsport.low_tyre(body, tyres))
+    # Arms, springs and roll bars as parts of their own.
+    for axle in "FR":
+        shapes = suspension.read(body, axle, uid)
+        rows, nodes, more = suspension.parts(uid, axle, shapes, *((car / uid / f"camso_{what}_{axle}_{uid}.jbeam").read_text() for what in ("suspensionmesh", "suspension")))
+        meshes |= more
+        put(f"{uid}/camso_suspensionmesh_{axle}_{uid}.jbeam", rows)
+        put(f"{uid}/camso_suspension_{axle}_{uid}.jbeam", nodes)
     engine, dropped = bay.bare((car / uid / f"{uid}_mesh.dae").read_text(), (car / uid / f"camso_engine_structure_{uid}.jbeam").read_text())
     put(f"{uid}/{uid}_mesh.dae", engine)
     pipes, n = re.subn(rf'(\["{uid}_mainexhaustmesh\w*", \[)"CarBody"', rf'\1"{skins.GROUP}"', (car / uid / f"camso_engine_structure_{uid}.jbeam").read_text())
@@ -519,7 +531,7 @@ def main(src, dst):
              engined("rauhfeld") | part("scharf_dials", "tuned") | part("scharf_wheel", "sport") | part("scharf_seats", "sport") | part("scharf_badge", "none") | part("scharf_look", "shadow") | part("scharf_front", "black") | feet("rauhfeld") | legs("sport") | long_axle | abs_on | seats("black_leather"),
              "Tiefschwarz", told("rauhfeld") | {"0-100 km/h": 6.8, "Top Speed": 66.1, "Weight": base["Weight"] + 50}),
             ("sturm", "Wolfrath Sturm", "Wide body with wing, 2.0 turbo at 0.6 bar, gold three-piece wheels, cream leather and burr walnut.", 38500,
-             engined("sturm") | part("scharf_dials", "tuned") | part("scharf_wheel", "sport") | part("scharf_seats", "sport") | part("scharf_badge", "none") | part("scharf_look", "shadow") | part("scharf_wood", "burr") | part("scharf_kit", "sturm") | part("scharf_livery", "sturm") | part("scharf_equipment", "boost")
+             engined("sturm") | part("scharf_dress", "turbo") | part("scharf_dials", "tuned") | part("scharf_wheel", "sport") | part("scharf_seats", "sport") | part("scharf_badge", "none") | part("scharf_look", "shadow") | part("scharf_wood", "burr") | part("scharf_kit", "sturm") | part("scharf_livery", "sturm") | part("scharf_equipment", "boost")
              | feet("sturm") | legs("sport") | long_axle | seats("cream_leather"), "Gewitterviolett", told("sturm") | {"0-100 km/h": 7.9, "Top Speed": 61.1, "Weight": base["Weight"] + 60}),
             ("aged", "200B, Fourteen Years Later", "Seen in 1996: dull paint, rust at the arches and sills, steel wheels, brown cloth. Runs like on the first day.", 1400,
              part("scharf_dirt", "aged") | feet("steel"), "Elfenbein matt", {}),
