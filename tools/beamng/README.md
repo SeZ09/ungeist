@@ -2,13 +2,13 @@
 
 ![200B](menu_base.png) ![270TB](menu_270tb.png)
 
-`patch_200b.py` takes the 200B as Automation exports it, unpacked, and writes a finished BeamNG mod with its own name (`ungeist_200b`), 14 cars and their parts. Fourteen more are shelved (`SHELVED`): their parts are in the mod, but not the cars.
+`patch_200b.py` takes the 200B as Automation exports it, unpacked, and writes a finished BeamNG mod with its own name (`ungeist_200b`), 15 cars and their parts. Thirteen more are shelved (`SHELVED`): they and the parts only they use stay in this project and out of the mod (`shelf.py`); take a car off the list and its parts out of `shelf.PARTS` to bring it back.
 
 ```bash
 python3 patch_200b.py path/to/unpacked/export ungeist_scharf_200b_beamng.zip
 ```
 
-Python 3 with numpy and Pillow. Two variables help while trying things: `TEXTURES=folder` keeps the drawn textures and the sounds between runs, `SQUEEZE=1` packs faster and larger.
+Python 3 with numpy, scipy, Pillow and meshoptimizer. Two variables help while trying things: `TEXTURES=folder` keeps the drawn textures and the sounds between runs, `SQUEEZE=1` packs faster and larger.
 
 ## Where to change what
 
@@ -25,6 +25,9 @@ Python 3 with numpy and Pillow. Two variables help while trying things: `TEXTURE
 | Seats, doors, headliner, boot | `seats.py`, `trim.py`, `doors.py`, `trunk.py`, `cabin.py` |
 | Suspension as solid parts | `suspension.py` |
 | Size of the textures, strength of the grain | `slim.py` |
+| Triangles: what is thinned, and by how much | `lean.py` |
+| Parts that stay out of the mod | `shelf.py` |
+| Beams: how many links the panels keep | `sparse.py` |
 | Lamps and lighting | `lighting.py`, `lamps.py` |
 | Belts, cassette | `safety.py`, `scharfSafety.lua` |
 | Taxi, police, driving school, rally | `duty.py`, `rally.py`, `livery.py`, `scharfDuty.lua` |

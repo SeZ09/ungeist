@@ -34,7 +34,8 @@ RULES = [(re.compile(p), *rest) for p, *rest in (
     (r"", 0.8, 0.10, 0.02, 0))]
 # Within a mesh some materials have limits of their own, where these are tighter: paint (the export keeps the wings in the same mesh
 # as the underside) and lettering, which is flat and tiny.
-APART = [(re.compile(r"m_carpaint"), (0.4, 0.0012, 0.05, 7)), (re.compile(r"scharf_(cluster_print|print|icon|lamp_|lit_|radio|white|red|dash_blue|cluster_red|thread|seam|shift_cap)"), (0.06, 0.1, 0.02, 0))]
+APART = [(re.compile(r"m_carpaint"), (0.4, 0.0012, 0.05, 7)), (re.compile(r"scharf_(cluster_print|print|icon|lamp_|lit_|radio|white|red|dash_blue|cluster_red|thread|seam|shift_cap|badge)"), (0.06, 0.1, 0.02, 0)),
+         (re.compile(r"scharf_(chrome|cluster_ring|front_mirror|front_edge|silver|alloy)"), (0.12, 0.1, 0.05, 0))]
 GEOMETRY = re.compile(r'<geometry\s+id\s*=\s*"([^"]+)-lib".*?</geometry>', re.S)
 TRIANGLES = re.compile(r'<triangles\s+count\s*=\s*"(\d+)"\s+material\s*=\s*"([^"]+)"\s*>(.*?)<p>([^<]*)</p>', re.S)
 
@@ -76,7 +77,7 @@ def welded(which, rows, rough=False):
 def thin(job):
     """Simplifies a mesh, in groups where some of its materials have limits of their own."""
     name, mats, which, rows, *how = job
-    limits = [next((own for p, own in APART if p.search(m) and own[0] < how[0]), tuple(how)) for m in mats]
+    limits = [next(((own[0], min(own[1], how[1]), min(own[2], how[2]), max(own[3], how[3])) for p, own in APART if p.search(m) and own[0] < how[0]), tuple(how)) for m in mats]
     parts, at = [], 0
     for own in dict.fromkeys(limits):
         k = np.isin(which, [i for i, l in enumerate(limits) if l == own])
