@@ -1,42 +1,42 @@
 # 200B in BeamNG: the owner's fix list of 1 January 2027
 
-Test of version 13. These apply to every car on the body. Decided at the same time: 200B Travel stays, and the normal 200B's handling is good as it is.
+Test of version 13. These apply to every car on the body. Done in version 14, which waits for its test drive: everything here was checked in renders and a crash simulation, not in the game. Decided at the same time: 200B Travel stays, and the normal 200B's handling is good as it is.
 
-1. Steering wheels do not look good; the racing version is better, still not enough
-2. The writing on the gear knob is not "real"
-3. Pedals and steering wheel are not in line
-4. The consumption gauge always reads 20+
-5. The logo on the steering wheel clips in and out
-6. The door mirrors wobble
-7. Cut: the airbag going off, the opening glovebox
-8. The dashboard highlight is broken
-9. Heater temperature, fan, air distribution: move alike and do nothing. Cut, or something else
-10. The rear fog lamp button does nothing
-11. Air conditioning, rear window heater, seat heating: do nothing. Cut, or something else
-12. Sun visors do not have to move
-13. The bonnet struts break after opening
-14. Cut: the metal lines along the sides
-15. The new grille breaks on its own
-16. Texture qualities too high for what they bring; cost performance
-17. Windows look almost black from outside
-18. Door, bonnet, boot: only the latch should light up under the mouse
-19. Door hinges act as if glued to the body
-20. Crumpling is worse
-21. Window seals look cheap, above all at the rear window
-22. No chrome lines in the plastic bumpers
-23. Headlights and what surrounds them have faults
-24. Indicators glow in the dark when nothing is on
-25. The rear door lock pin is outside the car
-26. Rear of the console and the seat backs look bland
-27. The gear knob floats
-28. The handbrake is not connected to anything
-29. The belt lamp should stay lit while driving unbelted
-30. Some plastics do not match in colour, some clip
-31. No buttons on the new steering wheel
-32. Interior lights should work
-33. The lamps' embossed glasses do not look good
-34. With the bonnet torn off the struts stay up
-35. No turbo in the engine bay of the turbo cars
-36. The text under the bonnet clips in
-37. The suspension looks like jelly
-38. A line on the bonnet spills over
+1. Steering wheels do not look good; the racing version is better, still not enough. **New one-piece wheel with three spokes, thinner rim, one seam; the sport wheel follows the same shape.**
+2. The writing on the gear knob is not "real". **Printed in a real typeface.**
+3. Pedals and steering wheel are not in line. **Pedals moved in front of the wheel.**
+4. The consumption gauge always reads 20+. **Now an average over the last 250 m, scale 0 to 40.**
+5. The logo on the steering wheel clips in and out. **The eagle is part of the wheel's mesh.**
+6. The door mirrors wobble. **Own firm mounting.**
+7. Cut: the airbag going off, the opening glovebox. **Both cut.**
+8. The dashboard highlight is broken. **Only the single working switch lights up.**
+9. Heater temperature, fan, air distribution: move alike and do nothing. Cut, or something else. **Cut: the knobs stay as fixed details.**
+10. The rear fog lamp button does nothing. **Works with the ignition on, whatever the lamps do.**
+11. Air conditioning, rear window heater, seat heating: do nothing. Cut, or something else. **Cut: the switches stay as fixed details.**
+12. Sun visors do not have to move. **Fixed.**
+13. The bonnet struts break after opening. **Struts rebuilt.**
+14. Cut: the metal lines going across. **Read as the dark bars across the boot opening (photos 18 and 19): cut. The chrome strip along the sides is still there, to be confirmed.**
+15. The new grille breaks on its own. **Stiff mounting; holds in a 30 km/h hit.**
+16. Texture qualities too high for what they bring; cost performance. **Textures 155 MB to 38 MB, grain at less than half strength, seats with a third fewer triangles; mod 163 MB to 79 MB.**
+17. Windows look almost black from outside. **Clear, slightly green glass.**
+18. Door, bonnet, boot: only the latch should light up under the mouse. **Door handles, inside releases, bonnet catch, boot lock.**
+19. Door hinges act as if glued to the body. **Doors rebuilt with hinges and a door check.**
+20. Crumpling is worse. **Rebuilt; front, corner, pole and rear hits look clean in the simulator.**
+21. Window seals look cheap, above all at the rear window. **New rounded rubber with a slim chrome strip, the export's angular seal removed; heater wires moved to the edge.**
+22. No chrome lines in the plastic bumpers. **Gone, also on the 1986 mouldings.**
+23. Headlights and what surrounds them have faults. **New lamp units and edges, even bonnet gap.**
+24. Indicators glow in the dark when nothing is on. **Amber glass without the mirror effect, lamps really off below 2 per cent. Cause is an assumption.**
+25. The rear door lock pin is outside the car. **Moved into the door top.**
+26. Rear of the console and the seat backs look bland. **Padded lid, two vents and an ashtray.**
+27. The gear knob floats. **Knob, lever and gaiter on one axis.**
+28. The handbrake is not connected to anything. **Leather boot moves with the lever.**
+29. The belt lamp should stay lit while driving unbelted. **Stays lit.**
+30. Some plastics do not match in colour, some clip. **Ashtray black like its surroundings, console in one colour.**
+31. No buttons on the new steering wheel. **None.**
+32. Interior lights should work. **Brighter, on with the doors for 8 seconds, front lamp can be clicked.**
+33. The lamps' embossed glasses do not look good. **Clear glass.**
+34. With the bonnet torn off the struts stay up. **The struts go with the bonnet.**
+35. No turbo in the engine bay of the turbo cars. **Added.**
+36. The text under the bonnet clips in. **Plate lies on the sheet in one piece.**
+37. The suspension looks like jelly. **Each arm, hub, spring and bar is a solid part of its own.**
+38. A line on the bonnet spills over. **Gap narrowed and evened, strip removed.**

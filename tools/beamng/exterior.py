@@ -75,10 +75,10 @@ def catch(k):
 
 def lock(k, skin):
     """The boot's lock, between the badge and the number plate."""
-    y = min(p[1] for _, t in skin for p, _, _ in t if abs(p[0]) < 14 and 60 < p[2] < 72)
-    c, back = (0, y + 0.1, 65.0), (0, -1, 0)
+    y = min(p[1] for _, t in skin for p, _, _ in t if abs(p[0]) < 14 and 57 < p[2] < 62.5)
+    c, back = (0, y + 0.1, 60.55), (0, -1, 0)
     return lathe(k.rubber, c, back, [(1.55, -0.6), (1.55, 0.14), (1.36, 0.22)], 26) + lathe(k.chrome, c, back, [(1.36, 0.14), (1.36, 0.44), (1.16, 0.62), (0.98, 0.62), None, (0.98, 0.62), (0.98, 0.48), (0, 0.48)], 26) \
-        + solid.case(k.black, (-0.11, y - 0.55, 64.5), (0.11, y - 0.35, 65.5), 0.05, 0.02, 1)
+        + solid.case(k.black, (-0.11, y - 0.55, 60.05), (0.11, y - 0.35, 61.05), 0.05, 0.02, 1)
 
 
 def wiper(k):

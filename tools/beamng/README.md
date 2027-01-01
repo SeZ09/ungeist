@@ -23,8 +23,10 @@ Python 3 with numpy and Pillow. Two variables help while trying things: `TEXTURE
 | Front end, mirrors, handles, strips, screens | `front.py`, `mirrors.py`, `exterior.py`, `strips.py`, `finish.py` |
 | Cockpit | `dash.py`, `cluster.py`, `wheel.py`, `controls.py`, `selector.py`, `scharfCabin.lua` |
 | Seats, doors, headliner, boot | `seats.py`, `trim.py`, `doors.py`, `trunk.py`, `cabin.py` |
+| Suspension as solid parts | `suspension.py` |
+| Size of the textures, strength of the grain | `slim.py` |
 | Lamps and lighting | `lighting.py`, `lamps.py` |
-| Belts, airbag, cassette | `safety.py`, `scharfSafety.lua` |
+| Belts, cassette | `safety.py`, `scharfSafety.lua` |
 | Taxi, police, driving school, rally | `duty.py`, `rally.py`, `livery.py`, `scharfDuty.lua` |
 | Accessories, sunroof, dirt | `accessories.py`, `sunroof.py`, `dirt.py` |
 | Engine bay, underside | `bay.py`, `underside.py` |
@@ -46,6 +48,12 @@ python3 check/computer.py mod.zip
 ```
 
 runs the on-board computer's code and reads its display.
+
+```bash
+python3 check/crash.py mod.zip result.pickle "|front|30" "|doors" "s30b|shake|50"
+```
+
+drives a car into a wall, a corner, a post, or opens and tears off its doors: configuration, test, km/h. `check/view.py` draws the result with `bent=result.pickle,0`.
 
 ```bash
 python3 check/view.py mod.zip picture.png "s30b|4.3,-6.2,1.05|0,-0.15,0.92|27|studio=dark"

@@ -231,11 +231,12 @@ def main():
         for n, d in zip(w.names, moved):
             k = n.rsplit("_", 1)[0] if n.startswith("scharf") else n.rstrip("0123456789lr")
             by[k] = max(by.get(k, 0), d)
-        print(job, f"gone to pieces: {bad.sum()} nodes;" if bad.any() else "", "broken:", ", ".join(b.replace("scharf_", "").replace("200b_EFixtureType::", "") for b in w.broken()) or "nothing")
+        lost = ~np.isfinite(moved)
+        print(job, f"GONE TO PIECES: {lost.sum()} nodes;" if lost.any() else f"left behind: {bad.sum()} nodes;" if bad.any() else "", "broken:", ", ".join(b.replace("scharf_", "").replace("200b_EFixtureType::", "") for b in w.broken()) or "nothing")
         print("   moved most (cm):", ", ".join(f"{k} {100 * d:.1f}" for k, d in sorted(by.items(), key=lambda i: -i[1])[:14]))
         out[job] = {"at": dict(zip(w.names, map(tuple, x))), "gone": [(r.get("id1"), r.get("id2")) for (r, _), g in zip(w.rows, w.gone) if g]}
     if out:
-        pickle.dump(out[sys.argv[3]] if len(out) == 1 else out, open(sys.argv[2], "wb"))
+        pickle.dump(next(iter(out.values())) if len(out) == 1 else out, open(sys.argv[2], "wb"))
 
 
 if __name__ == "__main__":

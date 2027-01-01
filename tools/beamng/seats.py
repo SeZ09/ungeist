@@ -104,7 +104,7 @@ def rows(spine, start, end, cap):
     count = max(1, round((end - start) / RIB))
     out = {0.0, spine.length, start / 2, end + 0.35, end + 0.9, end + 1.8, (end + 1.8 + spine.length) / 2}
     for i in range(count):
-        for t in (0, 0.06, 0.16, 0.32, 0.5, 0.68, 0.84, 0.94):
+        for t in (0, 0.07, 0.24, 0.5, 0.76, 0.93):
             out.add(start + (end - start) * (i + t) / count)
     out.add(end)
     for k in range(1, 6):                                   # the insert's rounded corners
@@ -125,7 +125,7 @@ def seam(d):
     return -0.55 * math.exp(-(d / 0.42) ** 2)
 
 
-FINE = (0, 0.03, 0.08, 0.17, 0.32, 0.5)
+FINE = (0, 0.05, 0.16, 0.5)
 
 
 def spread(a, b, stops):
@@ -202,7 +202,7 @@ def sewn(looks, spine, table, start, end, middle, inserts):
     return out
 
 
-def cord(mat, path, r, sides=7):
+def cord(mat, path, r, sides=5):
     """Piping: a thin round cord along a line."""
     rings, side = [], None
     for i, p in enumerate(path):
@@ -219,7 +219,7 @@ def smooth(points, stops):
     return [line[min(len(line) - 1, round(t * (len(line) - 1)))][:2] for t in stops]
 
 
-BOLSTER = [i / 22 for i in range(23)]
+BOLSTER = [i / 15 for i in range(16)]
 
 
 def front_table(insert, start, end):
@@ -268,7 +268,7 @@ def rear_table(start, end, recess=None):
         half = REAR_HALF
         a, b = REAR_MIDDLE - REAR_INSERT + narrow, REAR_MIDDLE + REAR_INSERT - narrow
         deep = recess and recess[0] < s < recess[1]
-        edge = smooth([(half - 3, high), (half - 0.9, high - 0.9), (half, high - 3), (half, -thick * 0.5), (half - 0.8, 1.8 - thick), (half - 3, -thick)], [i / 9 for i in range(10)])
+        edge = smooth([(half - 3, high), (half - 0.9, high - 0.9), (half, high - 3), (half, -thick * 0.5), (half - 0.8, 1.8 - thick), (half - 3, -thick)], [i / 7 for i in range(8)])
         bulge = lambda t: high * min(1, max(0, t)) ** 0.0 if t >= 1 else high * math.sin(math.pi / 2 * max(0, t)) ** 0.8
         cross_seam = seam(s - end)
         out, at = [(u, w, "suede") for u, w in edge[::-1]], []

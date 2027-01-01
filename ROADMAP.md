@@ -15,7 +15,7 @@
 
 ## In progress
 
-**Scharf 200B**: see the [build log](builds/200B.md). The patched BeamNG version (automatic, moving parts, opening panels, windows, new cockpit, working mirrors, engine bay, sounds, interior colours, accessories, trial front end, panels that break off, polished cabin and boot, new seats, airbag and belts, lamp damage, dirt and rust, clean crumpling, a new front and new mirrors, further cars from taxi and rally to the 270B, the first three tuner cars and the 1986 range with the S30B) and the 200B Black Edition made with it await their test drive.
+**Scharf 200B**: see the [build log](builds/200B.md). The patched BeamNG version (automatic, moving parts, opening panels, windows, new cockpit, working mirrors, engine bay, sounds, interior colours, accessories, trial front end, panels that break off, polished cabin and boot, new seats, airbag and belts, lamp damage, dirt and rust, clean crumpling, a new front and new mirrors, further cars from taxi and rally to the 270B, the first three tuner cars and the 1986 range with the S30B) and the 200B Black Edition made with it await their test drive; version 14 with the owner's [38 fixes](builds/200B-fixes.md) is next to be tested.
 
 **Scharf 270B**: see the [build log](builds/270B.md).
 
