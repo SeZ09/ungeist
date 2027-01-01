@@ -5,7 +5,7 @@ import re
 # Parts that only shelved cars wear (without the export's number at the end).
 PARTS = re.compile(r"^(scharf_touring|scharf_kit_touring.*|scharf_look_touring.*|scharf_badge_(230tb|270tb|273tb|233b|233tb)|Camso_Engine(Management)?_233"
                    r"|Camso_wheels_(front|rear)_winter|scharf_dirt_aged|scharf_equipment_(pedals|taximeter)|scharf_livery_(police|school|taxi)|scharf_sign_.*"
-                   r"|scharf_roof_popup|scharf_rack_skis|scharf_front_test|skin_plate_(aged|police|taxi))$")
+                   r"|scharf_roof_popup|scharf_rack_skis|skin_plate_(aged|police|taxi))$")
 NAME = re.compile(r'"([^"\n]*)"')
 
 

@@ -12,6 +12,7 @@ PLASTIC = 12.0
 STRETCH = {"mi_plastic_matte": 1 / PLASTIC, "mi_plastic_matte_black": 1 / PLASTIC, "mi_plastic_matte_darkgrey": 1 / PLASTIC,
            "mp_plastic_inst": 1 / PLASTIC, "mp_plastic": 1 / PLASTIC, "rb_rk_alcantara_master": 49.3 / 12}
 BAY = 106.0                                                 # the floor pan is painted ahead of this, undersealed behind
+LOW = 22.0                                                  # and so is what shows under the bumper
 
 
 def clear_glass(materials):
@@ -127,8 +128,8 @@ def paint_bay(dae, uid, paint):
             v, step, keep = m[4].split(), m[3].count("<input"), []
             inputs = m[3]
             for t in range(0, len(v), 3 * step):
-                y = sum(float(P[3 * int(v[t + k * step]) + 1]) for k in range(3)) / 3
-                (ahead if y > BAY else keep).append(" ".join(v[t:t + 3 * step]))
+                y, z = (sum(float(P[3 * int(v[t + k * step]) + i]) for k in range(3)) / 3 for i in (1, 2))
+                (ahead if y > BAY and z > LOW else keep).append(" ".join(v[t:t + 3 * step]))
             return f'<triangles count="{len(keep)}" material="{m[2]}">{m[3]}<p>{" ".join(keep)}</p></triangles>'
         geo = TRIANGLES.sub(block, geo)
         end = geo.rindex("</triangles>") + len("</triangles>")
@@ -168,6 +169,15 @@ def apply(materials, uid):
             # The export's yellow mirrors whatever light there is, and glows at night. Plain deep amber instead.
             stage.update(diffuseColor=[0.76, 0.30, 0.022, stage.get("opacityFactor", 0.9)], metallicFactor=0, roughnessFactor=0.10)
             count["amber"] = count.get("amber", 0) + 1
+        elif "numberplate" in what:
+            stage.update(metallicFactor=0, roughnessFactor=0.34)
+        elif what == "m_chrome":                            # bolts and rods: the export's chrome is white plastic
+            stage.update(diffuseColor=[0.72, 0.72, 0.72, 1], metallicFactor=1, roughnessFactor=0.2)
+        elif what == "mi_castalloy_morphable":              # calipers and the inside of the wheels
+            stage.update(diffuseColor=[0.42, 0.42, 0.43, 1], metallicFactor=0.9, roughnessFactor=0.52)
+        # The prisms in the lenses, which the export hardly shows.
+        if "taillightreflector_05" in str(stage.get("normalMap")):
+            stage.update(normalMapStrength=0.7, roughnessFactor=0.06)
         elif what in ("chassis_steel", "m_seamsealer"):
             stage.update(diffuseColor=[0.030, 0.030, 0.031, 1], roughnessFactor=0.75, metallicFactor=0)
             count["underseal"] = count.get("underseal", 0) + 1

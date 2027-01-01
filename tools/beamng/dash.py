@@ -14,8 +14,8 @@ from vectors import cross, dot, unit
 
 END = 75.4                                                  # half the width
 LEFT, RIGHT = -12.4, 12.2                                   # the stack
-YAW = math.tan(math.radians(6))
-STAND = 2.0                                                 # how far the stack stands out at its driver's edge
+YAW = math.tan(math.radians(9))
+STAND = 1.5                                                 # how far the stack stands out at its driver's edge
 STACK_TOP, STACK_FOOT = 14.2, -18.0                         # up the slope, from the foot of the cluster
 BAND = -2.0                                                 # lower edge of the band with the outer vents
 VENT = (-68.6, 68.6)
@@ -324,16 +324,16 @@ def tower(looks):
     """The block itself, with openings for the vents."""
     mid = (LEFT + RIGHT) / 2
     row = stack("vents")
-    r = 0.9
+    r = 1.7
     # The outline in the face's own (x, v); corners at the foot are round.
     foot = [(LEFT + r + r * math.cos(math.radians(a)), STACK_FOOT + r + r * math.sin(math.radians(a))) for a in (180, 202, 225, 247, 270)]
     foot += [(RIGHT - r + r * math.cos(math.radians(a)), STACK_FOOT + r + r * math.sin(math.radians(a))) for a in (270, 292, 315, 337, 360)]
     outline = foot + [(RIGHT, STACK_TOP - 0.2), (LEFT, STACK_TOP + 0.5)]
     grow = lambda by: [(mid + (x - mid) * (1 - by / 12.3), v + (by if v < STACK_FOOT + 2 else 0)) for x, v in outline]
-    rings = [[stack_point(x, v, -30) for x, v in outline], [stack_point(x, v, -0.55) for x, v in outline],
-             [stack_point(x, v, -0.16) for x, v in grow(0.14)], [stack_point(x, v, 0) for x, v in grow(0.5)]]
+    edge = [(0.95 * (1 - math.sin(a)), -1.05 * (1 - math.cos(a))) for a in (math.pi / 2 * (1 - k / 5) for k in range(6))]
+    rings = [[stack_point(x, v, -30) for x, v in outline]] + [[stack_point(x, v, n) for x, v in grow(by)] for by, n in edge]
     out = loft(looks.pad, rings)
-    face = grow(0.5)
+    face = grow(0.95)
     # Into the vents' own measures: x runs along the plane, v is shared, corrected for the lean.
     plane = Panel(stack_point(mid, 0), (1, -YAW, 0))
 
@@ -345,18 +345,38 @@ def tower(looks):
     out += plane.plate(looks.face, [local(*p) for p in face], holes, 0)
     for s in (-1, 1):
         out += vent(looks, row, s * 7.6, 0, 7.4, 6.4)
-    # Down to the console.
-    foot_y = [stack_point(x, STACK_FOOT + 0.35, -0.5) for x in (LEFT + 0.6, RIGHT - 0.6)]
-    low = [(LEFT + 2.2, 61.0, 43.0), (RIGHT - 2.2, 61.0, 43.0)]
-    out += flat(looks.pad, [low[0], low[1], foot_y[1], foot_y[0]], unit((0, -0.93, -0.36)))
-    base = [(LEFT + 2.2, 64.0, 21.0), (RIGHT - 2.2, 64.0, 21.0)]
-    out += flat(looks.pad, [base[0], base[1], low[1], low[0]], (0, -1, 0.1))
-    for s, i in ((-1, 0), (1, 1)):
-        back = [(p[0], 90.0, p[2]) for p in (base[i], low[i], foot_y[i])]
-        q = [base[i], low[i], back[1], back[0]]
-        w = [low[i], foot_y[i], back[2], back[1]]
-        for f in (q, w):
-            out += flat(looks.felt, f if s > 0 else f[::-1], (s, 0, 0))
+    return out + bridge(looks)
+
+
+SHELF = 43.75                                               # its floor, just above the console's top
+
+
+def bridge(looks):
+    """Carries the stack down to the console: two cheeks that grow out of its sides, with an open shelf between them."""
+    def ring(t):
+        """t: 0 at the console, 1 under the stack."""
+        z, wide = 43.3 + 9.6 * t, smooth(-0.55, 1.0, t) ** 1.6
+        thick, back = 0.75, 64.0
+        sides = []
+        for s, edge in ((-1, LEFT + 0.35), (1, RIGHT - 0.35)):
+            x = s * 8.35 * (1 - wide) + edge * wide
+            front = (53.3 + 0.9 * math.sin(math.pi * t)) * (1 - t) + (stack_point(edge, STACK_FOOT, 0)[1] + 0.7) * t
+            nose = [(x - s * thick * (1 - math.cos(a)), front + thick * (1 - math.sin(a))) for a in (math.pi * k / 8 for k in range(9))]
+            corner = [(x - s * (2 * thick + 1.2 * (1 - math.cos(a))), back - 1.2 * (1 - math.sin(a))) for a in (math.pi / 2 * k / 4 for k in range(5))]
+            sides.append([(x, 88.0), (x, 66.0), *nose, *corner])
+        left, right = sides
+        return [(x, y, z) for x, y in left + right[::-1]]
+    wall = [ring(k / 10) for k in range(11)]
+    out = loft(looks.pad, wall)
+    # Below the shelf, beside and ahead of the console, down to the tunnel.
+    foot = [[(s * 8.35, y, z) for s, y in ((-1, 88.0), (-1, 60.5), (1, 60.5), (1, 88.0))] for z in (20.5, 43.4)]
+    out += loft(looks.pad, foot, closed=False, smooth=False)
+    # The floor with a rubber mat, its front edge raised so that nothing rolls out.
+    out += solid.case(looks.pad, (-7.0, 52.7, SHELF - 0.6), (7.0, 64.5, SHELF), r=0.7, edge=0.2)
+    out += solid.case(looks.pad, (-6.9, 52.7, SHELF - 0.2), (6.9, 53.6, SHELF + 0.75), r=0.44, edge=0.25)
+    for i in range(11):
+        x = -5.5 + 1.1 * i
+        out += solid.case(looks.key, (x - 0.28, 54.4, SHELF - 0.1), (x + 0.28, 63.0, SHELF + 0.13), r=0.27, edge=0.1, steps=2)
     return out
 
 

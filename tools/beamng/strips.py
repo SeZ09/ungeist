@@ -9,6 +9,7 @@ import re
 
 import numpy as np
 
+import panels
 from safety import hits
 from solid import disc, loft
 from vectors import dot
@@ -221,3 +222,14 @@ def fit(main, uid):
     if n < 9:
         raise SystemExit(f"patch failed: bumper blocks {n}")
     return main
+
+
+def duct(mat, bars):
+    """A dark wall behind the lower intake's bars, where the road showed through between them."""
+    points = [p for _, t in bars for p, _, _ in t]
+    reach = max(abs(p[0]) for p in points) - 0.5
+    low, high = min(p[2] for p in points) + 0.3, max(p[2] for p in points) - 0.3
+    cells = [-reach + 2 * reach * i / 10 for i in range(11)]
+    back = lambda x: min(p[1] for p in points if abs(abs(p[0]) - abs(x)) < reach / 8) - 1.0
+    return [f for a, b in zip(cells, cells[1:])
+            for f in panels.face(mat, (b, back(b), low), (a, back(a), low), (a, back(a), high), (b, back(b), high))]

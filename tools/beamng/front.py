@@ -1,5 +1,5 @@
 """The front end: a pointed chrome grille that stands forward like the bow of a ship between twin round lamps. The exported
-front with its square mesh and an earlier trial with a wider, flat grille are optional parts.
+front with its square mesh is an optional part, and so is a study of another face: upright blades between wide lamps.
 
 Coordinates are the body mesh's (centimetres, x right, y forward, z up).
 """
@@ -19,7 +19,6 @@ BARS = ((-37.5, 202, 38), (37.5, 219.5, 60))
 LAMP = ((33, 184, 39), (80, 217, 61))
 GLASS, BULB = "fixtureglass_headlight_002", "fixturebulb_light_001"
 DIVIDE = 68.4                                               # the indicator starts here
-HALF, HIGH, SIDE_LOW, POINT = 32.6, 58.9, 46.2, 40.6        # the grille: half width, top, lower corners, point
 CELLS = ((43.0, "high"), (59.9, "low"))
 REFLECTOR = 7.9
 
@@ -66,6 +65,8 @@ class Looks:
         self.house = glow.plain("front_house", diffuseColor=[0.030, 0.030, 0.032, 1], roughnessFactor=0.62)
         self.glass = glow.add("front_glass", GLASS, {"lowbeam_filament": 1, "highbeam_filament": 1}, [0.10, 0.075, 0.045],
                               opacityFactor=0.10, diffuseColor=[0.80, 0.82, 0.82, 0.10], roughnessFactor=0.03)
+        self.ribbed = glow.add("front_ribbed", GLASS, {"lowbeam_filament": 1, "highbeam_filament": 1}, [0.14, 0.105, 0.065],
+                               opacityFactor=0.26, diffuseColor=[0.74, 0.77, 0.77, 0.26], roughnessFactor=0.04, normalMap="scharf_flutes_n.dds", normalMapStrength=0.8)
         self.mirror, self.bulb, self.projector = {}, {}, None
         for n, values in (("low", {"lowbeam_filament": 1}), ("high", {"highbeam_filament": 1})):
             self.mirror[n] = glow.add(f"front_mirror_{n}", "chromefixture", values, [0.95, 0.70, 0.38], diffuseColor=[0.78, 0.78, 0.79, 1], roughnessFactor=0.16, metallicFactor=1)
@@ -78,50 +79,6 @@ def line(points, step=1.6):
         n = max(1, math.ceil(math.dist(a, b) / step))
         out += [tuple(p + (q - p) * i / n for p, q in zip(a, b)) for i in range(n)]
     return out + [tuple(points[-1])]
-
-
-def low(x):
-    return POINT + (SIDE_LOW - POINT) * min(1, abs(x) / HALF)
-
-
-def grille(k):
-    """Horizontal blades in a chrome frame that comes to a point at the bottom, body colour below it."""
-    out = []
-    # Blades: thin at the front, a bright edge each.
-    for i in range(8):
-        z = 57.2 - 1.92 * i
-        reach = HALF if z > SIDE_LOW else HALF * (z - POINT) / (SIDE_LOW - POINT)
-        if reach < 2:
-            continue
-        xs = [-reach + 2 * reach * j / 24 for j in range(25)]
-        ring = lambda x: [surface(x, z - 0.17, -0.55), surface(x, z - 0.42, -3.4), surface(x, z + 0.42, -3.4), surface(x, z + 0.17, -0.55)]
-        out += loft(k.black, [ring(x) for x in xs], smooth=False)
-        nose = lambda x: [surface(x, z - 0.17, -0.55), surface(x, z + 0.17, -0.55), surface(x, z, -0.30)]
-        out += loft(k.edge, [nose(x)[::-1] for x in xs], smooth=False)
-    # Dark behind.
-    for x in range(-33, 33, 3):
-        out += panels.face(k.black, surface(x + 3, 39.5, -4.6), surface(x, 39.5, -4.6), surface(x, 60, -4.6), surface(x + 3, 60, -4.6))
-    # Body colour below the point, and a lip that turns in behind the frame.
-    xs = [-33.6 + 67.2 * i / 32 for i in range(33)]
-    for a, b in zip(xs, xs[1:]):
-        out += panels.face(k.paint, surface(b, 38.6, 0.0), surface(a, 38.6, 0.0), surface(a, low(a), 0.0), surface(b, low(b), 0.0))
-        out += panels.face(k.paint, surface(b, low(b), 0.0), surface(a, low(a), 0.0), surface(a, low(a) + 0.3, -3.6), surface(b, low(b) + 0.3, -3.6))
-    # The exported grille's frame also covered the shell's cut edges around the lamps.
-    for s in (-1, 1):
-        edge = [s * (33.0 + 45.6 * i / 24) for i in range(25)]
-        for a, b in zip(edge, edge[1:]):
-            a, b = min(a, b), max(a, b)
-            for mat, z0, z1, n0, n1 in ((k.paint, 38.0, 40.6, 0.0, 0.0), (k.paint, 40.6, 40.9, 0.0, -2.0), (k.black, 58.8, 60.1, 0.05, 0.05)):
-                out += panels.face(mat, surface(b, z0, n0), surface(a, z0, n0), surface(a, z1, n1), surface(b, z1, n1))
-        a, b = sorted((s * 32.0, s * 35.5))
-        out += panels.face(k.black, surface(b, 40.0, -0.9), surface(a, 40.0, -0.9), surface(a, 60.0, -0.9), surface(b, 60.0, -0.9))
-    n = tuple(-c for c in OUT)
-    frame = [(-HALF, HIGH), (HALF, HIGH), (HALF, SIDE_LOW), (0, POINT), (-HALF, SIDE_LOW), (-HALF, HIGH)]
-    face = lambda x, z: surface(-x, z, 0.75)                # seen from the front, left is the car's right
-    strip = solid.pen(k.chrome, line(frame), 1.15, face, OUT)
-    out += solid.raised(k.chrome, strip, OUT, 1.6)
-    spine = solid.pen(k.chrome, line([(0, POINT + 0.4), (0, HIGH - 0.4)]), 0.9, lambda x, z: surface(-x, z, 0.35), OUT)
-    return out + solid.raised(k.chrome, spine, tuple(-c for c in n), 1.6)
 
 
 # The bow: half width, top, lower corners, point, how far it stands out in the middle.
@@ -253,7 +210,126 @@ def lamps(k, glass, cells=CELLS, edges=(34.5, 51.45, DIVIDE), radius=REFLECTOR):
     return out
 
 
+RIB = 4.2                                                   # centimetres one tile of the ribbed glass covers
+
+
+def ribs(tris):
+    """Ribbed glass: the pattern is laid on from the front."""
+    return [(m, [(p, n, (p[0] / RIB, p[2] / RIB)) for p, n, _ in t]) for m, t in tris]
+
+
+def surround(k, x0, x1, z0, z1, holes, deep, mat):
+    """A panel that follows the front, `deep` behind it, with its side walls and a black lip that closes the gaps to the sheet metal."""
+    out = []
+    for s in (-1, 1):
+        lo, hi = sorted((-s * x0, -s * x1))
+        frame = rounded(lo, z0, hi, z1, 1.1, 5)
+        sheet = [[(a, b) for a, b in t] for t in solid.sheet(frame, [[(-s * a, b) for a, b in h[::-s]] for h in holes])]
+        out += facing([(mat, [(surface(-a, b, -deep), OUT, (0, 0)) for a, b in t]) for t in sheet], OUT)
+        middle = (s * (x0 + x1) / 2, 208, 50)
+        out += facing(loft(k.house, [[surface(-a, b, -0.35) for a, b in frame], [surface(-a, b, -deep) for a, b in frame]]), lambda p: tuple(m - q for m, q in zip(middle, p)))
+        section = [(0.55, -1.2), (0.55, 0.02), (0.40, 0.16), (-0.55, 0.16), (-0.70, 0.02), (-0.70, -1.2)]
+        lip = beading(k.black, [(s * x0, z1), (s * x1, z1), (s * x1, z0), (s * x0, z0)], [(s * a, b) for a, b in section], surface)
+        out += facing(lip, (0, 1, 0))
+    return out
+
+
+def rounds(k, cells=TWIN, edges=(26.9, DIVIDE), radius=7.95):
+    """Twin round lamps of 1982: each with a chrome ring and a domed, ribbed glass of its own, flush with a black panel."""
+    deep = 1.5
+    x0, x1, z0, z1 = edges[0], edges[1] - 0.75, 40.3, 59.8
+    out = surround(k, x0, x1, z0, z1, [circle(c, 50, radius + 0.1, 40) for c, _ in cells], deep, k.black)
+    for s in (-1, 1):
+        for c, beam in cells:
+            m = surface(s * c, 50, -deep)
+            along = solid.sub(surface(s * c + 3, 50), surface(s * c - 3, 50))
+            way = unit((-along[1] * OUT[1], along[0] * OUT[1], along[0] * OUT[2]))
+            turn = lambda mat, line, sides=40: lathe(mat, m, way, line, sides)
+            bowl = [(1.3, -7.6)] + [(r, -7.6 + 7.4 * (r / radius) ** 2) for r in (q * radius for q in (0.3, 0.45, 0.6, 0.73, 0.85, 0.93, 1.0))]
+            out += inside_out(turn(k.mirror[beam], bowl))
+            out += turn(k.chrome, [(radius + 1.0, -0.6), (radius + 1.0, 0.30), (radius + 0.86, 0.66), (radius + 0.50, 0.86), (radius + 0.14, 0.78), (radius - 0.08, 0.50), (radius - 0.08, -0.3)], 48)
+            out += turn(k.black, [(1.7, -7.5), (1.7, -6.9), (0.9, -6.8)], 20)
+            out += turn(k.bulb[beam], [(0.75, -6.9), (0.75, -4.4), (0.5, -3.9), (0, -3.7)], 16)
+            if beam == "low":
+                out += turn(k.chrome, [(1.0, -4.4), (1.45, -4.0), (1.45, -3.0), (1.1, -2.5), (0, -2.3)], 20)
+            out += ribs(turn(k.ribbed, [(radius, 0.42), (0.86 * radius, 0.92), (0.66 * radius, 1.32), (0.4 * radius, 1.60), (0.2 * radius, 1.70), (0, 1.74)], 40))
+    return out
+
+
+# The study: half width of the grille at the top and at the foot, its height, and the lamps beside it.
+STUDY = {"top": 25.2, "foot": 20.4, "high": 58.6, "low": 41.0, "lamp": (41.8, 56.6), "split": 46.8}
+
+
+def prow(x, z, n=0.0):
+    """A little forward in the middle, rounder than the standard grille."""
+    p = surface(x, z, n)
+    return (p[0], p[1] + 1.8 * max(0.0, 1 - (x / STUDY["top"]) ** 2), p[2])
+
+
+def blades(k):
+    """Upright blades, thin and bright at their front edge, a broad one in the middle, in a slim chrome frame that narrows downwards."""
+    top, foot, high, low = (STUDY[n] for n in ("top", "foot", "high", "low"))
+    at = lambda f, z: f * (foot + (top - foot) * (z - low) / (high - low))      # f: -1 to 1 across
+    out, count = [], 9
+    zs = [low + 0.3 + (high - low - 0.6) * i / 6 for i in range(7)]
+    for i in range(-count, count + 1):
+        f, wide, ahead = i / (count + 0.9), 0.24 if i else 0.95, 0.0 if i else 0.75
+        rows = [[prow(at(f, z) + a, z, n) for a, n in ((-wide, -4.2), (-wide, -1.0), (wide, -1.0), (wide, -4.2))] for z in zs]
+        out += facing(loft(k.black, rows, closed=False, smooth=False), (0, 1, 0))
+        line = [(-wide, -1.0), (-0.6 * wide, -0.45 + ahead), (0, -0.25 + 1.3 * ahead), (0.6 * wide, -0.45 + ahead), (wide, -1.0)]
+        out += facing(loft(k.edge if i else k.chrome, [[prow(at(f, z) + a, z, n) for a, n in line] for z in zs], closed=False), (0, 1, 0))
+    for i in range(12):
+        a, b = -26 + 52 * i / 12, -26 + 52 * (i + 1) / 12
+        out += panels.face(k.black, prow(b, 39.5, -4.3), prow(a, 39.5, -4.3), prow(a, 60, -4.3), prow(b, 60, -4.3))
+    walk, dense = [(-top, high), (0, high), (top, high), (foot, low), (0, low), (-foot, low)], []
+    for a, b in zip(walk, walk[1:] + walk[:1]):
+        n = max(2, math.ceil(math.dist(a, b) / 3))
+        dense += [tuple(p + (q - p) * i / n for p, q in zip(a, b)) for i in range(n)]
+    ring = beading(k.chrome, dense, [(-0.7, -3.6), (-0.7, 0.20), (-0.5, 0.60), (0, 0.76), (0.5, 0.60), (0.7, 0.20), (0.7, -3.6)], prow, 1.2)
+    out += facing(ring, (0, 1, 0))
+    # Body colour around it: below, above, and beside its leaning flanks.
+    xs = [-27.6 + 55.2 * i / 36 for i in range(37)]
+    for a, b in zip(xs, xs[1:]):
+        for mat, z0, z1 in ((k.black, 37.6, low + 0.2), (k.paint, high - 0.2, 60.1)):
+            out += panels.face(mat, prow(b, z0, -0.3), prow(a, z0, -0.3), prow(a, z1, -0.3), prow(b, z1, -0.3))
+    for s in (-1, 1):
+        for z0, z1 in zip(zs, zs[1:]):
+            q = [(s * 27.6, z0), (at(s, z0), z0), (at(s, z1), z1), (s * 27.6, z1)]
+            out += panels.face(k.paint, *[prow(*c, -0.3) for c in (q if s > 0 else q[::-1])])
+    return out
+
+
+def wide(k):
+    """One wide lamp a side: a ribbed glass over two square reflectors, between narrow bands in body colour."""
+    z0, z1 = STUDY["lamp"]
+    x0, x1, split = 28.9, DIVIDE - 0.9, STUDY["split"]
+    hole = rounded(x0, z0, x1, z1, 1.4, 5)
+    out = surround(k, 26.9, DIVIDE - 0.1, 40.3, 59.8, [hole], 0.5, k.paint)
+    for s in (-1, 1):
+        place = lambda q, n: [surface(s * a, b, n) for a, b in q]
+        out += facing(loft(k.house, [place(hole, -0.5), place(hole, -2.4)]), lambda p: (s * (x0 + x1) / 2 - p[0], 0, 49.2 - p[2]))
+        for lo, hi, beam in ((x0, split, "high"), (split, x1, "low")):
+            shape = lambda f: rounded((lo + hi) / 2 - f * (hi - lo) / 2, (z0 + z1) / 2 - f * (z1 - z0) / 2, (lo + hi) / 2 + f * (hi - lo) / 2, (z0 + z1) / 2 + f * (z1 - z0) / 2, max(0.05, 1.5 * f), 5)
+            steps = (1.0, 0.9, 0.78, 0.64, 0.5, 0.35, 0.16)
+            out += facing(loft(k.mirror[beam], [place(shape(f), -2.4 - 6.0 * (1 - f * f)) for f in steps]), (0, 1, 0))
+            m = surface(s * (lo + hi) / 2, (z0 + z1) / 2, -8.2)
+            turn = lambda mat, line, sides: lathe(mat, m, OUT, line, sides)
+            out += turn(k.black, [(1.7, -0.2), (1.7, 0.4), (0.9, 0.5)], 20) + turn(k.bulb[beam], [(0.75, 0.4), (0.75, 2.9), (0.5, 3.4), (0, 3.6)], 16)
+            if beam == "low":
+                out += turn(k.chrome, [(1.0, 2.9), (1.45, 3.3), (1.45, 4.2), (0, 4.7)], 20)
+        line = [surface(s * split, z, -1.2) for z in (z0, z1)]
+        out += solid.hose(k.house, line, 0.30, 6, 2)
+        # The glass: flat, with a rounded edge.
+        inner = lambda g: [(a, b) for a, b in rounded(x0 + g, z0 + g, x1 - g, z1 - g, max(0.3, 1.4 - g), 5)]
+        rim = loft(k.ribbed, [place(inner(g), n) for g, n in ((0.0, -0.5), (0.05, 0.05), (0.35, 0.35))])
+        plate = [(k.ribbed, [(surface(s * a, b, 0.35), OUT, (0, 0)) for a, b in t]) for t in solid.sheet(inner(0.35))]
+        out += ribs(facing(rim, (0, 1, 0)) + facing(plate, OUT))
+        frame = beading(k.chrome, [(s * x1, z1), (s * x1, z0), (s * x0, z0), (s * x0, z1)], [(-0.30, -0.6), (-0.30, -0.10), (0, 0.16), (0.30, -0.10), (0.30, -0.6)], surface, 1.4)
+        out += facing(frame, (0, 1, 0))
+    return out
+
+
 def build(glow, looks, paint, glass, post):
-    """The new front and the earlier trial."""
+    """The new front and the study."""
     k = Looks(glow, looks, paint)
-    return standing(k) + lamps(k, cover(k), TWIN, (26.9, 47.45, DIVIDE), 8.3), grille(k) + lamps(k, [(k.glass, t) for _, t in glass]) + post
+    return standing(k) + rounds(k), blades(k) + wide(k)

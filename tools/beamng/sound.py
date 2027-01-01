@@ -34,6 +34,16 @@ def level(raw):
     return float(np.frombuffer(found[b"data"], "<f4").std())
 
 
+def louder(raw, db):
+    """The same wave file (32 bit floating point), with its loudness changed."""
+    i = raw.index(b"data")
+    n = struct.unpack("<I", raw[i + 4:i + 8])[0]
+    sound = np.frombuffer(raw[i + 8:i + 8 + n], "<f4") * 10 ** (db / 20)
+    if np.abs(sound).max() > 0.9:
+        raise SystemExit("patch failed: an engine sample is louder than expected")
+    return raw[:i + 8] + sound.astype("<f4").tobytes() + raw[i + 8 + n:]
+
+
 def pulses(angle, shape, sizes, late):
     """The same bump for every working stroke of a cylinder. angle: degrees over the loop, sizes and late per cycle."""
     cycle = (angle // 720).astype(int) % len(sizes)

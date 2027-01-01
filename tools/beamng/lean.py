@@ -5,6 +5,7 @@ less than a given amount; panels that fold in a crash keep enough points to fold
 become one. Centimetres, as in the meshes.
 """
 import ctypes
+import json
 import multiprocessing
 import re
 
@@ -25,7 +26,7 @@ simplifier.lib.meshopt_simplifyWithAttributes.restype = _size
 RULES = [(re.compile(p), *rest) for p, *rest in (
     (r"^(chassis|suspension|brakecaliper|brakedisc|exhaust|mainexhaust|underside|under|tank|crossmember)", 7.0, 0.9, 1.0, 0),
     (r"^(engine|bay|inner|openings|trunk|boot_lining|saloon_inner|radiator|airway)", 2.5, 0.2, 0.05, 0),
-    (r"^tyre", 1.0, 0.06, 0.02, 0), (r"^(wheel|rim|cap)", 0.5, 0.003, 0.05, 0),
+    (r"^tyre", 0.6, 0.06, 0.003, 0), (r"^(wheel|rim|cap)", 0.5, 0.003, 0.05, 0),
     (r"^(body|bonnet|boot|door|look_|saloon_tail|gate)", 0.5, 0.003, 0.03, 9),
     (r"^(trim_bumper|front|mirror|trim)", 0.6, 0.02, 0.02, 9),
     (r"^(headliner|floor|mats)", 1.5, 0.2, 0.02, 12), (r"^inside", 0.5, 0.05, 0.02, 0), (r"^(rs_|kit_|lip_|sperber|sturm|rauhfeld)", 0.2, 0.003, 0.02, 9),
@@ -33,7 +34,7 @@ RULES = [(re.compile(p), *rest) for p, *rest in (
     (r"", 0.8, 0.10, 0.02, 0))]
 # Within a mesh some materials have limits of their own, where these are tighter: paint (the export keeps the wings in the same mesh
 # as the underside) and lettering, which is flat and tiny.
-APART = [(re.compile(r"m_carpaint"), (0.5, 0.003, 0.05, 9)), (re.compile(r"scharf_(cluster_print|print|icon|lamp_|lit_|radio|white|red|dash_blue|cluster_red|thread|seam|shift_cap)"), (0.06, 0.1, 0.02, 0))]
+APART = [(re.compile(r"m_carpaint"), (0.4, 0.0012, 0.05, 7)), (re.compile(r"scharf_(cluster_print|print|icon|lamp_|lit_|radio|white|red|dash_blue|cluster_red|thread|seam|shift_cap)"), (0.06, 0.1, 0.02, 0))]
 GEOMETRY = re.compile(r'<geometry\s+id\s*=\s*"([^"]+)-lib".*?</geometry>', re.S)
 TRIANGLES = re.compile(r'<triangles\s+count\s*=\s*"(\d+)"\s+material\s*=\s*"([^"]+)"\s*>(.*?)<p>([^<]*)</p>', re.S)
 
@@ -157,12 +158,40 @@ ALIKE = {
 FLEX = re.compile(r'\["([^"]+)", (\["[^"\]]+"\]), \[\], (\{"pos":.*?\}\})\](,?)')
 
 
-def alike(meshes, uid, said):
+def twins(files, said):
+    """Materials that are the same in all their colours: {name: the one that stays}. And the plain ones: {name: (colour, roughness, metal)}"""
+    mats = {k: m for n, d in files.items() if n.endswith(".materials.json") for k, m in json.loads(d).items()}
+    look = lambda m: json.dumps({a: b for a, b in m.items() if a not in ("name", "mapTo", "persistentId")}, sort_keys=True)
+    skins, kinds, plain = {}, {}, {}
+    for k, m in mats.items():
+        skins.setdefault(k.split(".")[0], []).append(k.partition(".")[2] + look(m))
+        s = (m.get("Stages") or [{}])[0]
+        maps = [v for a, v in s.items() if a.endswith("Map") and "0xff8080ff" not in str(v)]
+        if "." not in k and not maps and not m.get("translucent") and k not in said and not {"instanceDiffuse", "emissive", "glow"} & set(s) and not s.get("clearCoatFactor"):
+            plain[k] = np.array([*s.get("diffuseColor", [1, 1, 1])[:3], s.get("roughnessFactor", 1) / 4, s.get("metallicFactor", 0) / 4])
+    for k in sorted(skins):
+        kinds.setdefault(tuple(sorted(skins[k])), []).append(k)
+    return {k: same[0] for same in kinds.values() for k in same[1:] if k not in said and same[0] not in said}, {k: v for k, v in plain.items() if len(skins[k]) == 1}
+
+
+SMALL, NEAR = 150, 0.07                                     # a patch of so few triangles takes the colour of a neighbour this close
+
+
+def alike(meshes, uid, said, files):
     """One material for those that look the same, unless something switches them."""
     to = {f"{m}_{uid}": f"{k}_{uid}" for k, v in ALIKE.items() for m in v.split() if f"{m}_{uid}" not in said}
+    same, plain = twins(files, said)
     for n, (mats, which, rows) in meshes.items():
         names = [to.get(m, m) for m in mats]
-        if len(set(names)) < len(names) or names != mats:
+        names = [same.get(m, m) for m in names]
+        size = {k: sum(int((which == i).sum()) // 3 for i, m in enumerate(names) if m == k) for k in names}
+        for k in sorted((k for k in size if k in plain and size[k] < SMALL), key=size.get):
+            near = {o: np.abs(plain[o] - plain[k]).max() for o in size if o != k and o in plain and size[o] >= size[k]}
+            if near and min(near.values()) < NEAR:
+                o = min(near, key=near.get)
+                names = [o if m == k else m for m in names]
+                size[o] += size.pop(k)
+        if names != mats:
             kinds = list(dict.fromkeys(names))
             meshes[n] = kinds, np.array([kinds.index(m) for m in names])[which], rows
 
@@ -248,7 +277,7 @@ def apply(files, uid):
     unused = [n for n in meshes if n not in said]
     for n in unused:
         del meshes[n]
-    alike(meshes, uid, said)
+    alike(meshes, uid, said, files)
     jobs = sorted(((n, *m, *rule(n.removeprefix(f"{uid}_"))) for n, m in meshes.items()), key=lambda j: -len(j[2]))
     with multiprocessing.get_context("fork").Pool(3) as pool:
         meshes = {n: rest for n, *rest in pool.imap_unordered(thin, jobs, 4)}

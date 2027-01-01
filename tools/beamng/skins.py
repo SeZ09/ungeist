@@ -225,7 +225,7 @@ def hang_fronts(meshes, texts, uid):
             share = sum(in_nose(t) for t in tris) / len(tris)
             if not front and share < 0.9 or "_type_" in n:
                 continue
-            half = 33.2 if n.endswith(("_mesh", "_test")) else 26.7
+            half = 33.2 if n.endswith("_mesh") else 26.7
             parts = {}
             for t in tris:
                 parts.setdefault(unit_of(sum(p[0] for p, _, _ in t[1]) / 3, half), []).append(t)

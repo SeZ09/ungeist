@@ -404,6 +404,7 @@ def build(uid, dae, main, glow):
             raise SystemExit(f"patch failed: {n} has {count[n]} triangles, expected about {want}")
     strips.nose(rubber_mat, trim)
     trim["spoiler"] = [(outer.black if "m_carpaint" in m else m, t) for m, t in trim["spoiler"]]       # the lower intake's bars
+    trim["spoiler"] += strips.duct(looks.gap, trim["spoiler"])
     moulded = {"scharf_trim_bumper_f": [t for n in ("bumper_strip", "bumper_strip_l", "bumper_strip_r") for t in trim[n]], "scharf_trim_bumper_r": [t for b in rubber_line.values() for t in b]}
     trim["bumper_f"] = [t for n in ("bumper_f", *TRIM) for t in trim.pop(n)]
     trim["bumper_r"] = trim["bumper_r"] + moulded["scharf_trim_bumper_r"]

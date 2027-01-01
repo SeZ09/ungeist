@@ -40,7 +40,7 @@ import suspension
 import touring
 
 HALOGEN = (255, 205, 135)          # light on the road
-LOUDNESS = 8.5                                              # exhaust gain in dB, 6 in the export
+LOUDNESS = 6                                                # dB, in the samples: since 0.40 the game allows no gain above 0
 DASH_NODE = "a49"                                           # beside the instruments; the export ticked in the engine bay
 HALOGEN_GLOW = [1, 0.6, 0.25]     # lit bulb and lens
 TAIL_RED = (255, 45, 30)
@@ -202,7 +202,8 @@ def automatic(uid, props, place):
 
 
 def paint(rgb, metallic, roughness):
-    return {"baseColor": [*rgb, 1], "clearcoat": 1, "clearcoatRoughness": 0,
+    """Metallic paint under clear lacquer; solid colours are one coat of enamel, which never shines as sharply."""
+    return {"baseColor": [*rgb, 1], "clearcoat": 1, "clearcoatRoughness": 0.03 if metallic else 0.055,
             "metallic": metallic, "roughness": roughness}
 
 
@@ -222,7 +223,7 @@ def own_names(name, data, folder, uid):
 # Which number plate a car carries, where it is not the 200B's.
 # Not in the car selector until they are good enough. Their parts are left out by shelf.py; to bring a car back, take its name
 # out here and its parts out of the list there.
-SHELVED = {"front", "handling", "sunroof", "aged", "winter", "school", "taxi", "sport", "police", "taxi86", "police86", "230tb", "270tb", "273tb"}
+SHELVED = {"handling", "sunroof", "aged", "winter", "school", "taxi", "sport", "police", "taxi86", "police86", "230tb", "270tb", "273tb"}
 PLATES = {"230b": "230", "230tb": "230", "270b": "270", "270tb": "270", "203b": "203", "273b": "273", "273tb": "273", "273w": "273", "s30b": "s30", "rally": "rally", "sperber": "sperber", "rauhfeld": "rauhfeld",
           "sturm": "sturm", "taxi": "taxi", "taxi86": "taxi", "police": "police", "police86": "police", "aged": "aged"}
 
@@ -299,12 +300,14 @@ def main(src, dst):
     put(f"{uid}/scharf_look_{uid}.jbeam", files["look"])
     put(f"{uid}/scharf_accessories_{uid}.jbeam", files["accessories"])
     source = next(p for p in car.glob("eng_*/camso_engine_*.jbeam"))
-    engine, n = re.subn(r'"mainGain": 6,', f'"mainGain": {LOUDNESS},', source.read_text())
+    engine, n = re.subn(r'"mainGain": 6,', '"mainGain": 0,', source.read_text())
     need(n == 1, "engine loudness")
     code = re.search(r'"Camso_Engine_(\w+)"\s*:\s*\{', engine)[1]
     engine, n = re.subn(rf'^(\s*)(\["Camso_Turbo_{code}", .*)$', r'\1\2\n\1["scharf_sound", "", "Exhaust Sound"],', engine, count=1, flags=re.M)
     need(n == 1, "slot for the sound")
-    noises = sound.exported([p.relative_to(src).as_posix() for p in src.rglob("EXH_*.wav")], lambda n: (src / n).read_bytes())
+    louder = {p.relative_to(src).as_posix(): sound.louder(p.read_bytes(), LOUDNESS) for p in src.rglob("EXH_*.wav")}
+    new.update(louder)
+    noises = sound.exported(louder, louder.get)
     for name, data in (sound.files(noises) | sound.files(noises, sound.RACE, sound.FAST, True)).items():
         new[name] = data
     put(source.relative_to(car).as_posix(), engine)
@@ -325,6 +328,8 @@ def main(src, dst):
     main_file = (main_file[:at] + "".join(f"\t\t\t{json.dumps(k)}:{json.dumps(v)},\n" for k, v in glow.rows.items())
                  + main_file[at:])
     log.append(f"moving parts: {count}")
+    main_file, n = re.subn(r'\["dash"(, "[^\n]*)\{"cockpitCamera":true\}', r'["driver"\1{"cockpitCamera":true, "isInside":true}', main_file)
+    need(n == 1, "driver camera")
     main_file, n = re.subn(r'(\["cefaero"\])', r'\1,\n\t        ["scharfCabin"],\n\t        ["scharfPanels"],\n\t        ["scharfSafety"]', main_file)
     need(n == 1, "controller list")
     main_file, n = re.subn(r'(\{"node:":)"a54"(\},\s*\["indicatorStart")', rf'\1"{DASH_NODE}"\2', main_file)
@@ -410,7 +415,7 @@ def main(src, dst):
                  "Country": "Hetvesia", "Author": "SeZ09, exported from Automation (Camshaft Software LTD)",
                  "Description": "Safe like a Mercedes, fun like a BMW.",
                  "Years": {"min": 1982, "max": 1989}})
-    info["paints"] = {"Rauchsilber": paints.pop("Default1"),
+    info["paints"] = {"Rauchsilber": dict(paints.pop("Default1"), clearcoatRoughness=0.03),
                       "Tannengrün": paint((0.012, 0.075, 0.035), 0.35, 0.35),
                       "Elfenbein": paint((0.80, 0.73, 0.55), 0.0, 0.4),
                       "Nachtschwarz": paint((0.006, 0.006, 0.008), 0.2, 0.12),
@@ -477,7 +482,7 @@ def main(src, dst):
     mopf_touring = part("scharf_kit_touring", "1986") | {n: v for n, v in mopf.items() if n != "scharf_kit"}
     if_sedan = part("scharf_look", "1986")
     for key, name, text, value, parts, colour, more in (
-            ("front", "200B Test Front", "Trial of a new front end: pointed grille, round reflectors behind clear glass.", 12900,
+            ("front", "200B Front Study", "Test of another face: upright blades in the grille between wide ribbed lamps.", 12900,
              part("scharf_front", "test"), "Rauchsilber", {}),
             ("travel", "200B Travel", "Steel wheels, roof rack with luggage, tow bar, mud flaps, yellow fog lamps and blue velour.", 13700,
              part("scharf_rack", "luggage") | part("scharf_tow", "ball") | part("scharf_flaps", "rubber") | part("scharf_fogs", "yellow") | seats("blue_cloth") | feet("steel"), "Elfenbein", {}),
