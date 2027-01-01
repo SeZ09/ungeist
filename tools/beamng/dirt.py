@@ -50,8 +50,12 @@ def drawing():
     # The rear sucks the dust in, the front catches the spray of others.
     z = np.linspace(100, 0, low)[:, None]
     k = slice(half, half + low)
-    out[k, :half] = (0.62 + 0.38 * ease((60 - z) / 50)) * (0.50 + 0.70 * soft[k, :half]) * (0.72 + 0.5 * fine[k, :half]) * (0.72 + 0.45 * run[k, :half])
-    out[k, half:] = (0.20 + 0.45 * ease((40 - z) / 36)) * (0.45 + 0.8 * soft[k, half:]) * (0.7 + 0.5 * fine[k, half:]) + 0.55 * drops[k, half:]
+    # Crusts with clean plastic between them: an even, thin coat over a shiny bumper looks like bronze paint.
+    def crust(much, a, b):
+        grain = 1.1 * (soft[k, a:b] - 0.5) + 0.7 * (fine[k, a:b] - 0.5) + 0.5 * (run[k, a:b] - 0.5)
+        return 0.06 + 0.94 * ease((much + grain - 0.42) / 0.34)
+    out[k, :half] = crust(0.14 + 0.70 * ease((48 - z) / 34), 0, half)
+    out[k, half:] = np.maximum(crust(0.10 + 0.72 * ease((36 - z) / 34), half, SIZE), 0.95 * drops[k, half:])
     # Dust on the top.
     k = slice(half + low, None)
     out[k] = 0.16 * (0.5 + 0.9 * soft[k]) * (0.7 + 0.6 * fine[k]) + 0.22 * drops[k]
@@ -105,7 +109,7 @@ def parts(kit):
     table, meshes = [], {}
     sheets = {g: kit.sheets.sheets[g] + [t for t in kit.strips.get(g, []) if max(p[2] for p, _, _ in t[1]) - min(p[2] for p, _, _ in t[1]) < 14] for g in GROUPS}
     short = lambda g: g.replace("scharf_", "").replace(f"{kit.uid}_EFixtureType::EFT_", "").lower()
-    for key, title, tint, thick in (("road", "Winter Road Grime", (0.34, 0.325, 0.30), 0.80), ("gravel", "Gravel Dust and Mud", (0.375, 0.300, 0.215), 0.86)):
+    for key, title, tint, thick in (("road", "Winter Road Grime", (0.34, 0.325, 0.30), 0.80), ("gravel", "Gravel Dust and Mud", (0.40, 0.335, 0.255), 0.95)):
         mat = kit.looks.film(f"dirt_{key}", "scharf_dirt_o.dds", tint, thick)
         rows = []
         for g in sheets:

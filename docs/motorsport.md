@@ -22,6 +22,8 @@ Racing is how Ungeist got its name, and it never stopped.
 
 **200B Rallye.** Rennsport's mechanics build it after hours in 1983 from a 200B Black Edition: roll cage, long-travel springs, gravel tyres, four driving lamps. Against four-wheel drive and turbos it has no business being there, and rival crews ask when the taxi rank opens. On the winter rally around Kesselbach, in the sort of weather that named the company, the faster cars find the ditches one by one. Number 14 arrives seventh overall and first in class. Three cars are built. The programme ends quietly when the S230A needs the workshop, but the nickname stays: *das Taxi*.
 
+![200B Rallye at night](../media/200B-Rallye-1983-beamng-night.webp)
+
 **Group A.** The S230A line fights Hetvesian rivals built in the spirit of the 190E and the M3. The Evo II arrives with a huge adjustable rear wing that the press laughs at, until it starts winning.
 
 **Gasmea.** In 1988 the five-cylinder S230CA Turbo wins almost everything. For 1989 the rules change to limit foreign engines and turbos. Ungeist withdraws: *"We came to race, not to negotiate."*

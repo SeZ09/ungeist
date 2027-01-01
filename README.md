@@ -85,12 +85,16 @@ The first car, and the base for all the others.
 
 ![The B of 1986](media/press/B-1986-press-family.jpg)
 
+![S30B, in BeamNG](media/S30B-1986-beamng-drift.webp)
+
 ![S30B, sales brochure of 1986](media/press/S30B-1986-brochure.jpg)
 
 | | |
 |:---:|:---:|
 | ![S30B, engine](media/press/S30B-1986-press-engine.jpg) | ![S30B, rear](media/press/S30B-1986-press-rear.jpg) |
 | **S30B** · 24 valves, six throttles, 280 hp | **Built by hand** · at Ungeist Rennsport, in Signalrot |
+| ![S30B, cockpit in BeamNG](media/S30B-1986-beamng-cockpit.webp) | ![S30B, cockpit](media/press/S30B-1986-press-cockpit.jpg) |
+| **The same place at work** · in BeamNG, in the last light of the day | **Blue houndstooth** · the only loud thing in here |
 | ![273B](media/press/273B-1986-press.jpg) | ![273B Werk](media/press/273B-Werk-1986-press.jpg) |
 | **273B** · new lamps, new sides, a computer where the clock was | **273B Werk** · lower, darker, 200 hp |
 | ![203B](media/press/203B-1986-press.jpg) | ![273TB](media/press/273TB-1986-press.jpg) |
@@ -106,6 +110,12 @@ The first car, and the base for all the others.
 | **Wolfrath Sturm** · turbo, wing, burr walnut | **Rauhfeld 3.4** · 235 hp and no badge |
 
 ![Comparison test of the tuner cars, Kurve 9/1984](media/press/tuners-1984-magazine-test.jpg)
+
+![200B Rallye at night, in BeamNG](media/200B-Rallye-1983-beamng-night.webp)
+
+| | |
+|:---:|:---:|
+| ![200B Rallye, in BeamNG](media/200B-Rallye-1983-beamng-gravel.webp) | ![200B Rallye at dusk, in BeamNG](media/200B-Rallye-1983-beamng-dusk.webp) |
 
 <div align="center"><img src="media/press/200B-1983-rally-poster.jpg" alt="200B Rallye poster" width="520"></div>
 
