@@ -119,7 +119,7 @@ def shell(vinyl, paint, p, wide, high, inward):
         line.append((-end + (end + 1.2) * math.cos(a) ** 0.8, -0.7 - 8.0 * math.sin(a)))
     line.append((0.002 - high, line[-1][1] - 0.01))
     middle = p.at(0, 0, -3)
-    return rim + facing_(loft(paint, [ring(*q) for q in line]) + solid.disc(paint, ring(*line[-1])[::-1]), lambda q: solid.sub(q, middle))
+    return facing_(rim, p.n) + facing_(loft(paint, [ring(*q) for q in line]) + solid.disc(paint, ring(*line[-1])[::-1]), lambda q: solid.sub(q, middle))
 
 
 def housing(looks, paint, p, wide, high, inward):

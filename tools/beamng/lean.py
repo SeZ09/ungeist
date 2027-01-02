@@ -34,7 +34,7 @@ RULES = [(re.compile(p), *rest) for p, *rest in (
     (r"", 0.8, 0.10, 0.02, 0))]
 # Within a mesh some materials have limits of their own, where these are tighter: paint (the export keeps the wings in the same mesh
 # as the underside) and lettering, which is flat and tiny.
-APART = [(re.compile(r"m_carpaint"), (0.4, 0.0012, 0.05, 7)), (re.compile(r"scharf_(cluster_print|print|icon|lamp_|lit_|radio|white|red|dash_blue|cluster_red|thread|seam|shift_cap|badge)"), (0.06, 0.1, 0.02, 0)),
+APART = [(re.compile(r"m_carpaint|paint_second|lower_grey"), (0.4, 0.0012, 0.05, 7)), (re.compile(r"scharf_(cluster_print|print|icon|lamp_|lit_|radio|white|red|dash_blue|cluster_red|thread|seam|shift_cap|badge)"), (0.06, 0.1, 0.02, 0)),
          (re.compile(r"scharf_(chrome|cluster_ring|front_mirror|front_edge|silver|alloy)"), (0.12, 0.1, 0.05, 0))]
 GEOMETRY = re.compile(r'<geometry\s+id\s*=\s*"([^"]+)-lib".*?</geometry>', re.S)
 TRIANGLES = re.compile(r'<triangles\s+count\s*=\s*"(\d+)"\s+material\s*=\s*"([^"]+)"\s*>(.*?)<p>([^<]*)</p>', re.S)

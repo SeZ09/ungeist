@@ -6,9 +6,11 @@ Coordinates are the body mesh's (centimetres, x right, y forward, z up).
 """
 import copy
 import math
+from types import SimpleNamespace
 
 import bay
 import black
+import editions
 import facelift
 import faces
 import letters
@@ -36,6 +38,7 @@ class Looks:
         mat["name"] = mat["mapTo"] = self.second
         mat["Stages"][0]["colorPaletteMap"] = SECOND
         glow.new[self.second] = mat
+        cars.slate = sk.slate
         self.red = glow.plain("ornias_red", diffuseColor=[0.46, 0.012, 0.016, 1], roughnessFactor=0.35)
         self.ink = glow.plain("ornias_ink", diffuseColor=[0.016, 0.018, 0.020, 1], roughnessFactor=0.35)
 
@@ -181,3 +184,66 @@ def parts(kit, k, ornament, stand, side_mirrors, corners, mirror_rows):
     holder += facing([(k.black, [((a * 0.985, y - 0.35, 29.6 + (c - 29.6) * 0.985), (0, 1, 0), (0, 0)) for a, c in t]) for t in solid.sheet(edge)], (0, 1, 0))
     table.append(("scharf_plate_front", "japan", "Japanese Front Plate", 0, add("plate_japan", {"scharf_trim_bumper_f": plate + holder}), ""))
     return table, mesh
+
+
+# ---------------------------------------------------------------- road wheels
+
+def capped(k, x, r, kind):
+    """A hub cap with the maker's sign."""
+    out = solid.lathe(k.chrome, (x, 0, 0), (1, 0, 0), [(r + 0.35, -0.6), (r + 0.35, 0.25), (r + 0.1, 0.45), (r - 0.1, 0.35)], 48) + solid.lathe(k.black, (x, 0, 0), (1, 0, 0), [(r - 0.1, 0.35), (r - 0.3, 0.45), None, (r - 0.3, 0.45), (0, 0.45)], 48)
+    place = lambda u, z, h: (x + 0.47 + h, u, z)
+    if kind == "ring":
+        return out + faces.ring(k.chrome, place, 0, 0, 0.72 * r, (1, 0, 0), 0.0)
+    return out + faces.crest(SimpleNamespace(chrome=k.chrome, slate=k.slate), place, 0, 0.04 * r, 0.16 * r, (1, 0, 0), 0.0)
+
+
+def moved(tris, shift):
+    return [(m, [((p[0] + shift, *p[1:]), n, uv) for p, n, uv in t]) for m, t in tris]
+
+
+def sector(count, r0, r1):
+    """Outline of one of `count` equal pieces of a ring."""
+    half, n = 180 / count, max(3, 120 // count)
+    arc = lambda r, way: [(r, way * (-half + 2 * half * i / n)) for i in range(n + 1)]
+    return editions.polar(arc(r1, 1) + arc(r0, -1), 0)
+
+
+def hub(mat, line, r):
+    """The smooth middle of a wheel, out to radius r."""
+    steps = 14
+    return solid.lathe(mat, (0, 0, 0), (1, 0, 0), [(r * (steps - i) / steps, editions.between(line)(r * (steps - i) / steps)) for i in range(steps + 1)], 64)
+
+
+def cover(k, shift):
+    """Ornias 200L: a full cover with thirty thin fins on a steel wheel."""
+    out = solid.lathe(k.silver, (0, 0, 0), (1, 0, 0), [*editions.BARREL[:8], (19.5, 7.6), (19.5, 8.7), (19.2, 9.0), (18.75, 8.8), (18.45, 8.3)], 80)
+    slot = [(16.5, -2.9), (16.6, 0), (16.5, 2.9), (15.9, 3.5), (9.3, 3.2), (8.8, 0), (9.3, -3.2), (15.9, -3.5)]
+    line = ((0, 8.9), (4.6, 8.85), (6.5, 8.6), (9, 8.5), (13, 8.8), (16.4, 8.9), (17.6, 8.6), (18.5, 8.3))
+    out += hub(k.silver, line, 8.2) + editions.face(k.silver, k.shadow, 30, sector(30, 8.2, 18.45), [editions.polar(slot, 0)], editions.between(line), 18.45, 1.2)
+    out += solid.lathe(k.shadow, (7.0, 0, 0), (1, 0, 0), [(17.6, 0), (0, 0)], 48)
+    return moved(out + capped(k, 8.9, 4.4, "ring"), shift)
+
+
+def eight(k, shift):
+    """Ornias 200STX: eight straight spokes in a dark casting, as every second coupé in Japan wore them."""
+    lip = [(19.5, 7.6), (19.5, 9.2), (19.2, 9.6), (18.85, 9.4), (18.5, 8.2), (18.0, 6.9), (17.6, 5.9), (17.3, 5.5)]
+    out = solid.lathe(k.silver, (0, 0, 0), (1, 0, 0), editions.BARREL[:7], 80) + solid.lathe(k.chrome, (0, 0, 0), (1, 0, 0), lip, 96)
+    hole = [(16.3, -13.0), (16.45, -6.5), (16.45, 0), (16.45, 6.5), (16.3, 13.0), (15.7, 14.3), (8.0, 9.0), (7.0, 4.0), (6.9, 0), (7.0, -4.0), (8.0, -9.0), (15.7, -14.3)]
+    line = ((0, 5.4), (5.4, 5.4), (7, 5.9), (11, 6.2), (15, 6.0), (17.4, 5.5))
+    out += editions.face(k.graphite, k.graphite, 8, editions.wedge(8, 17.3), [editions.polar(hole, 0)], editions.between(line), 17.3, 3.4)
+    return moved(out + editions.bolts(k.steel, 5.3, 4, 5.3, 0.85) + capped(k, 5.5, 3.1, "ring"), shift)
+
+
+def turned(k, shift):
+    """Test 2: a silver dish with sixteen oval openings near the rim and a polished edge."""
+    lip = [(19.5, 7.6), (19.5, 8.9), (19.2, 9.3), (18.85, 9.1), (18.5, 8.2), (18.0, 7.5), (17.3, 7.3)]
+    out = solid.lathe(k.silver, (0, 0, 0), (1, 0, 0), editions.BARREL[:7], 80) + solid.lathe(k.chrome, (0, 0, 0), (1, 0, 0), lip, 96)
+    hole = [(14.1 + 2.0 * math.cos(a), math.degrees(1.15 * math.sin(a) / 14.1)) for a in (2 * math.pi * i / 20 for i in range(20))]
+    line = ((0, 5.0), (3, 5.05), (6, 5.5), (9, 6.4), (11.4, 7.15), (13.5, 7.6), (15.5, 7.7), (17.4, 7.3))
+    out += hub(k.silver, line, 11.4) + editions.face(k.silver, k.shadow, 16, sector(16, 11.4, 17.3), [editions.polar(hole, 0)], editions.between(line), 17.3, 2.4)
+    return moved(out + editions.bolts(k.steel, 5.2, 5, 5.3, 0.85) + capped(k, 5.3, 3.3, "shield"), shift)
+
+
+WHEELS = {"ornias_l": (("Ornias 200L: Steel 195/65 R15 with Finned Covers", "Obyzouth", {"F": 195, "R": 195}, {"F": 0, "R": 0}, 1.0), cover),
+          "ornias_s": (("Ornias 200STX: Eight-Spoke 6.5J x 15, 205/60 R15", "Obyzouth", {"F": 205, "R": 205}, {"F": 0.004, "R": 0.006}, 1.04), eight),
+          "test2": (("Test 2: Alloy 6.5J x 15 with Oval Openings, 205/60 R15", "Without a Name", {"F": 205, "R": 205}, {"F": 0, "R": 0}, 1.02), turned)}

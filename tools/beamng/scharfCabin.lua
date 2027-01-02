@@ -362,6 +362,76 @@ local function compute(dt, e, level)
   end
 end
 
+-- Instruments that only some clusters have: boost with the vacuum below it, voltage, oil; and the digital cluster's bars.
+local SPARK, PSI = 300, 14.5038
+local more = {boost = 0, volt = 8, oil = 0, oilTemp = 50, digital = false, shown = {}, gate = {}, shift = {}, blink = 0}
+local SHIFT = {1700, 1250, 850, 500, 200}   -- revs below the limiter at which each of its lamps comes on
+
+local function light(e, name, on)
+  on = on and 1 or 0
+  if more.shown[name] ~= on then
+    more.shown[name] = on
+    e["scharf_dg_" .. name] = on
+  end
+end
+
+local function extras(dt, e, level, coolant)
+  local rpm = e.rpm or 0
+  local running = level >= 2 and rpm > SPARK
+  local boost = (e.turboBoost or 0) / PSI
+  -- The engine sucks against the closed throttle; the kit's boost fills the pipe.
+  if running and boost < 0.03 then boost = -0.68 * (1 - math.min(1, (e.throttle or 0) * 1.4)) * math.min(1, rpm / 700) end
+  more.boost = more.boost + ((running and math.max(-1, math.min(1, boost)) or 0) - more.boost) * math.min(1, dt * 12)
+  e.scharf_boost = more.boost
+  local volt = running and 13.9 or level >= 1 and 12.1 or 8
+  more.volt = more.volt + (volt - more.volt) * math.min(1, dt * 4)
+  e.scharf_volt = more.volt
+  local warm = e.oiltemp or coolant or 20
+  local oil = running and math.max(0.6, math.min(4.9, 0.9 + rpm / 1300 + math.max(0, 80 - warm) * 0.015)) or 0
+  more.oil = more.oil + (oil - more.oil) * math.min(1, dt * 3)
+  e.scharf_oil = more.oil
+  more.blink = more.blink + dt
+  local left = (e.maxrpm or 7000) - rpm                          -- the shift light: how many revs are left
+  for i, at in ipairs(SHIFT) do
+    local lit = level >= 1 and (level >= 2 and checkTime > 0 or running and left < at and (i < 5 or more.blink % 0.16 < 0.1)) and 1 or 0
+    if more.shift[i] ~= lit then
+      more.shift[i] = lit
+      e["scharf_shift_" .. i] = lit
+    end
+  end
+  local gate = math.floor((e.gear_A or 0) * 5 + 0.5)             -- the automatic's letters: the one it stands at lights up
+  for i = 0, 5 do
+    local lit = level >= 1 and i == gate and 1 or 0
+    if more.gate[i] ~= lit then
+      more.gate[i] = lit
+      e["scharf_gate_" .. i] = lit
+    end
+  end
+  more.oilTemp = approach(more.oilTemp, level >= 1 and math.max(50, math.min(150, warm)) or 50, dt * 40)
+  e.scharf_oil_temp = more.oilTemp
+
+  if not more.digital then return end
+  local on = level >= 1
+  e.scharf_digital = on and 1 or 0
+  local check = level >= 2 and checkTime > BULB_CHECK - 1.2       -- everything once, like the other lamps
+  local bars = math.floor(revs / 250 + 0.5)
+  for i = 0, 28 do light(e, "r" .. i, on and (check or bars > i)) end
+  local full = fuel > 0.01 and math.max(1, math.ceil(fuel * 8 - 0.05)) or 0
+  local hot = math.max(1, math.ceil((temp - 50) / 10))
+  for i = 0, 7 do
+    light(e, "f" .. i, on and (check or full > i))
+    light(e, "t" .. i, on and level >= 2 and (check or hot > i))
+  end
+  more.time = (more.time or 0) + dt
+  if more.time < 0.12 and not check then return end           -- figures that change faster cannot be read
+  more.time = 0
+  local text = on and (check and "888" or string.format("%3d", math.floor(math.abs(e.wheelspeed or 0) * 3.6 + 0.4))) or "   "
+  for i = 0, 2 do
+    local lit = BARS[text:sub(i + 1, i + 1)] or ""
+    for s in ("abcdefg"):gmatch(".") do light(e, i .. s, lit:find(s, 1, true) ~= nil) end
+  end
+end
+
 local function nextMode()
   if not board.fitted then return end
   board.mode = board.mode % #MODES + 1
@@ -394,6 +464,7 @@ local function updateGFX(dt)
   if level < 1 then coolant = 50 end
   temp = approach(temp, math.max(50, math.min(130, coolant or 50)), dt * 40)
   e.scharf_temp = temp
+  extras(dt, e, level, coolant)
 
   if wiperMode > 0 or wiperPhase > 0 then      -- always finishes the stroke and parks
     -- A bent cowl squeezes the linkage: slower and slower, then it stays where it is.
@@ -460,6 +531,8 @@ local function reset()
   revs, fuel, tripPeg, rearFog = 0, 0, 0, 0
   econ, econWant, econTime, econFuel, econWay = 0, 0, 0, nil, 0
   econUsed, econRoad, domeTime = 0.0018, 20, 0
+  more.boost, more.volt, more.oil, more.oilTemp, more.shown, more.time = 0, 8, 0, 50, {}, 1
+  more.gate, more.shift, more.blink = {}, {}, 0
   board.time, board.way, board.moving, board.used, board.fuel, board.shown = 1, 0, 0, 0, nil, {}
   for _, c in ipairs(corners) do c.bent = 0 end
   for _, l in ipairs(lamps) do l.on = 1 end
@@ -505,6 +578,7 @@ local function init()
   sequential = gearbox ~= nil and gearbox.type == "sequentialGearbox"
   engine = powertrain and powertrain.getDevice("mainEngine")
   frontFogs = false
+  more.digital = v and v.data and v.data.scharfDigital ~= nil or false
   board.fitted = v and v.data and v.data.scharfComputer ~= nil or false
   for _, n in pairs(v and v.data and v.data.nodes or {}) do
     local name = n.name or ""

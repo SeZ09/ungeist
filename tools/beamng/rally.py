@@ -4,6 +4,9 @@ Coordinates are the body mesh's (centimetres, x right, y forward, z up). Everyth
 """
 import math
 
+import cluster
+import clusters
+import dash
 import finish
 import panels
 import seats
@@ -45,6 +48,10 @@ class Looks:
         self.glass = glow.add("rally_glass", "fixtureglass_headlight_002", {"highbeam_filament": 1}, [1, 0.80, 0.50], opacityFactor=0.5, diffuseColor=[0.85, 0.87, 0.88, 0.5],
                               normalMap="scharf_flutes_n.dds", normalMapStrength=1)
         self.mirror = glow.add("rally_mirror", "chromefixture", {"highbeam_filament": 1}, [1, 0.80, 0.50], diffuseColor=[0.9, 0.9, 0.9, 1], roughnessFactor=0.06, metallicFactor=1)
+        self.bare = plain("rally_bare", diffuseColor=[0.42, 0.42, 0.43, 1], roughnessFactor=0.46, metallicFactor=1)
+        self.face = plain("stopwatch", diffuseColor=[0.80, 0.79, 0.74, 1], roughnessFactor=0.45)
+        self.shift = [glow.add(f"shift_lamp_{i}", None, {f"scharf_shift_{i}": 1}, lit, scale=2.2, diffuseColor=[*off, 1], roughnessFactor=0.18)
+                      for i, (lit, off) in enumerate((([0.05, 1, 0.16], (0.010, 0.070, 0.022)),) * 2 + (([1, 0.50, 0.02], (0.13, 0.060, 0.006)),) * 2 + (([1, 0.03, 0.01], (0.13, 0.008, 0.006)),), 1)]
         self.repeat = {self.cloth: 18, self.harness: 12}
 
 
@@ -275,6 +282,101 @@ def foils(k, sheets):
     return out
 
 
+# ---------------------------------------------------------------- what a crew works with
+
+def box(mat, p, wide, high, deep, r=0.5):
+    """A shallow case seen from the front; its face lies at 0."""
+    edge = lambda g: rounded(-wide / 2 - g, -high / 2 - g, wide / 2 + g, high / 2 + g, max(0.12, r + g), 5)
+    return loft(mat, [p.ring(edge(g), n) for g, n in ((-0.25, -deep), (0, -deep + 0.25), (0, -0.14), (-0.05, -0.04), (-0.16, 0))]) + solid.disc(mat, p.ring(edge(-0.25), -deep)[::-1]) + p.face(mat, edge(-0.16), 0)
+
+
+def shift_light(k):
+    """Five lamps in a little hood above the rev counter: two green, two amber, one red."""
+    x = cluster.ORIGIN[0] + cluster.REVS[0]
+    y, z, *_ = dash.lip(x)
+    p = clusters.towards((x, y + 1.9, z + 1.15))
+    out = box(k.satin, p, 9.6, 2.3, 3.0, 0.9)
+    for i, mat in enumerate(k.shift):
+        c = p.at((i - 2) * 1.75, 0)
+        out += lathe(k.chrome, c, p.n, [(0.80, 0), (0.80, 0.14), (0.72, 0.20), (0.66, 0.12)], 28)
+        out += lathe(mat, c, p.n, [(0.67 * math.cos(a), 0.10 + 0.30 * math.sin(a)) for a in (math.pi / 2 * j / 6 for j in range(6))] + [(0, 0.40)], 28)
+    return out
+
+
+def toggle(k, p, u, v, label, red=False):
+    """A metal lever in a hexagon nut; the important ones have a red cap to lift first."""
+    c = p.at(u, v)
+    out = lathe(k.zinc, c, p.n, [(0.50, 0), (0.50, 0.16), (0.42, 0.22), (0.26, 0.22)], 6) + lathe(k.chrome, c, unit(tuple(a + 0.45 * b for a, b in zip(p.n, p.u))), [(0.13, 0.1), (0.20, 1.05), (0.24, 1.2), (0.20, 1.32), (0, 1.36)], 14)
+    if red:
+        for s in (-1, 1):
+            side = [(u + s * 0.62 + a, v + b) for a, b in ((-0.07, -0.7), (0.07, -0.7), (0.07, 0.75), (-0.07, 0.75))]
+            out += loft(k.red, [p.ring(side, 0), p.ring(side, 0.85)], smooth=False) + p.face(k.red, side, 0.85)
+        bar = [(u - 0.69, v + 0.55), (u + 0.69, v + 0.55), (u + 0.69, v + 0.75), (u - 0.69, v + 0.75)]
+        out += loft(k.red, [p.ring(bar, 0), p.ring(bar, 0.85)], smooth=False) + p.face(k.red, bar, 0.85)
+    return out + p.text(k.ink, label, u, v - 1.25, 0.36, 0.06, 0.02)
+
+
+def office(kit, k):
+    """A bare aluminium board with a trip counter and two stopwatches for the co-driver, a row of switches in the middle, a
+    reading lamp and a plate to brace the feet on. Returns (what stays, {name: (frame, triangles, row)})"""
+    uid, x = kit.uid, 31.0
+    y, z, *_ = dash.lip(x)
+    p = clusters.towards((x, y + 3.2, z + 3.1), (33.2, -20.2, 94.3))
+    out, moving = box(k.bare, p, 23.0, 6.4, 3.2), {}
+    for s in (-1, 1):
+        for t in (-1, 1):
+            out += lathe(k.zinc, p.at(10.9 * s, 2.7 * t), p.n, [(0.28, 0), (0.28, 0.10), (0.20, 0.16), (0, 0.16)], 12)
+    case = dash.Panel(p.at(-5.0, 0, 0.9), p.r, p.u)         # the trip counter: two rows of figures that count with the car
+    out += box(k.satin, case, 11.0, 5.4, 1.2, 0.7)
+    for (n, what), v in zip((("trip", "STAGE  KM"), ("odo", "TOTAL  KM")), (1.25, -1.15)):
+        digits = {m: d for m, d in kit.drums.items() if m.startswith(n)}
+        across = [q for c, tris in digits.values() for _, t in tris for q in (cluster.measured(a)[0] for a, _, _ in t)]
+        mid, (_, row) = (min(across) + max(across)) / 2, next(iter(digits.values()))[0]
+        wide, grow = max(across) - min(across), 1.75
+        hold = dash.Panel(case.at(0.6, v, 0), case.r, case.u)
+        edge = lambda g: rounded(-wide * grow / 2 - 0.22 - g, -0.72 - g, wide * grow / 2 + 0.22 + g, 0.72 + g, 0.15 + max(0, g), 3)
+        out += loft(k.chrome, [hold.ring(edge(g), a) for g, a in ((0.16, 0), (0.14, 0.14), (0.02, 0.14), (0, 0.04))]) + hold.face(k.ink, edge(0), 0.03)
+        out += case.text(k.white, what, 0.6, v - 1.05, 0.26, 0.045, 0.02) + lathe(k.satin, case.at(-4.5, v), case.n, [(0.62, 0), (0.62, 0.55), (0.52, 0.70), (0, 0.70)], 20)
+        pivot = hold.at(0, 0, 0.16 - cluster.DRUM * grow)
+        frame = kit.Frame(uid, f"stage_{n}", kit.world(pivot), kit.world(hold.r, True), kit.world(hold.u, True))
+        for m, (c, tris) in digits.items():
+            def put(q):
+                a, b, h = cluster.measured(q)
+                return hold.at((a - mid) * grow, (b - row) * grow, (h - cluster.DIAL + 0.10) * grow + 0.16)
+            turn = lambda w: tuple(dot(w, cluster.RIGHT) * a + dot(w, cluster.UP) * b + dot(w, cluster.OUT) * c_ for a, b, c_ in zip(hold.r, hold.u, hold.n))
+            moving[f"stage_{m}"] = frame, [(mat, [(put(q), turn(w), uv) for q, w, uv in t]) for mat, t in tris], f"scharf_{m}", 36, 0, 10
+    for i, u in enumerate((3.9, 8.4)):                      # the stopwatches; one of them runs
+        c = p.at(u, -0.3)
+        out += lathe(k.chrome, c, p.n, [(2.15, 0), (2.15, 0.55), (2.0, 0.75), (1.84, 0.72), (1.80, 0.55)], 40) + lathe(k.face, c, p.n, [(1.82, 0.55), (0, 0.55)], 40)
+        for a, h, r in ((0, 2.65, 0.34), (0.55, 2.45, 0.22), (-0.55, 2.45, 0.22)):
+            out += lathe(k.chrome, p.at(u + 2.05 * math.sin(a), -0.3 + 2.05 * math.cos(a), 0.35), tuple(s * math.sin(a) + t * math.cos(a) for s, t in zip(p.r, p.u)), [(r * 0.7, 0), (r * 0.7, h - 2.35), (r, h - 2.3), (r, h - 2.0), (0, h - 1.95)], 14)
+        for j in range(60):
+            a = 2 * math.pi * j / 60
+            r = 1.42 if j % 5 == 0 else 1.55
+            out += p.pen(k.ink, [(u + r * math.sin(a), -0.3 + r * math.cos(a)), (u + 1.68 * math.sin(a), -0.3 + 1.68 * math.cos(a))], 0.05 if j % 5 == 0 else 0.022, 0.55)
+        for j, n in enumerate(("60", "15", "30", "45")):
+            out += p.text(k.ink, n, u + 1.05 * math.sin(math.pi * j / 2), -0.3 + 1.05 * math.cos(math.pi * j / 2), 0.38, 0.065, 0.55)
+        hand = [(-0.07, -0.45), (0.07, -0.45), (0.025, 1.50), (-0.025, 1.50)]
+        hub = lathe(k.red, p.at(u, -0.3, 0.55), p.n, [(0.14, 0), (0.14, 0.12), (0, 0.12)], 12)
+        if i:
+            out += hub + p.face(k.red, [(u + a, -0.3 + b) for a, b in hand], 0.62)
+        else:
+            frame = kit.Frame(uid, "stopwatch", kit.world(c), kit.world(p.n, True), kit.world(p.r, True))
+            moving["stopwatch"] = frame, hub + p.face(k.red, [(u + a, -0.3 + b) for a, b in hand], 0.62), "scharf_clock_s", -1, 0, 360
+    y, z, *_ = dash.lip(-3.0)
+    q = clusters.towards((-3.0, y + 2.6, z + 2.0), (-20, -20.2, 94.3))
+    out += box(k.bare, q, 14.5, 4.2, 2.6)
+    for i, (label, red) in enumerate((("MAIN", True), ("FUEL", True), ("LAMPS", False), ("FAN", False), ("HORN", False))):
+        out += toggle(k, q, (i - 2) * 2.7, 0.35, label, red)
+    y, z, *_ = dash.lip(47.0)
+    bend = [(47.0, y + 4.0, z - 1.0), (47.2, y + 3.0, z + 5.0), (45.0, y - 2.0, z + 11.5), (40.5, y - 5.0, z + 12.5)]
+    out += lathe(k.satin, (47.0, y + 4.0, z - 0.6), (0, 0, 1), [(1.5, -0.6), (1.5, 0.5), (1.2, 0.9), (0.4, 1.0)], 24)
+    tip = unit((-0.55, -0.35, -0.75))
+    out += solid.hose(k.satin, bend, 0.34, 12, 8) + lathe(k.satin, bend[-1], tip, [(0.36, -0.8), (0.62, -0.6), (0.72, 0.4), (1.25, 1.7), (1.15, 1.72), None, (1.12, 1.6), (0, 1.0)], 24)
+    brace = dash.Panel((32.0, 78.5, 27.0), (1, 0, 0), unit((0, 0.72, 0.69)))
+    return out + box(k.bare, brace, 30.0, 15.0, 0.9, 1.4), moving
+
+
 def parts(kit, k):
     """[(slot, key, title, value, [(mesh, group)], jbeam text)], meshes"""
     uid = kit.uid
@@ -294,6 +396,13 @@ def parts(kit, k):
         n = f"foil_rally_{g.replace('scharf_', '').lower()}"
         mesh[f"{uid}_{n}"] = tris
         rows.append((n, g))
+    mesh[f"{uid}_shift_light"] = shift_light(k)
+    mesh[f"{uid}_office"], moving = office(kit, k)
+    runs = []
+    for n, (frame, tris, func, rate, lo, hi) in moving.items():
+        mesh[f"{uid}_{n}"] = frame.local(tris, kit.world)
+        runs.append(frame.row(func, f"{uid}_{n}", rate, lo, hi))
+    office_text = kit.tied(list({id(f): f for f, *_ in moving.values()}.values())) + kit.props(runs)
     zero, nodes, props = {"x": 0, "y": 0, "z": 0}, {}, []
     for i, (c, s) in enumerate((c, s) for c in LAMP_AT for s in (-1, 1)):
         x, y, z = kit.world((s * c[0], c[1] + 3, c[2]))
@@ -305,6 +414,8 @@ def parts(kit, k):
     hold = {"weight": 0.4, "spring": 60000, "damp": 15, "deform": 4000, "strength": 9000}
     table = [("scharf_seats", "bucket", "Bucket Seats, No Rear Seat", 1900, [("seats_bucket", "CarBody")], ""),
              ("scharf_equipment", "cage", "Roll Cage", 2400, [("cage", "CarBody")], kit.stiffen()),
+             ("scharf_shiftlight", "five", "Shift Light, Five Lamps", 240, [("shift_light", "CarBody")], ""),
+             ("scharf_codriver", "board", "Co-Driver's Board: Trip Counter, Stopwatches, Switches", 680, [("office", "CarBody")], office_text),
              ("scharf_fogs", "rally", "Four Driving Lamps", 620, [("rally_lamps", "scharf_trim_bumper_f")], kit.structure(nodes, hold) + kit.props(props)),
              ("scharf_guard", "plate", "Sump Guard", 380, [("sump_guard", "CarBody")], kit.skid()),
              ("scharf_rack", "skis", "Chrome Roof Rack with Skis", 420, [("rack", "CarBody"), ("skis", "CarBody")], ""),

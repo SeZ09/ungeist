@@ -1,7 +1,7 @@
-"""The dashboards of the two studies. They take the place of the standard one's shells; instruments, radio, heater, clock,
+"""The sister cars' dashboards. They take the place of the standard one's shells; instruments, radio, heater, clock,
 knobs and stalks stay exactly where they are, so that everything that moves or is clicked still fits.
 
-Test 1: one soft moulding that flows from a round hood over the instruments into the centre and down to the passenger.
+Ornias 200STX: one soft moulding that flows from a round hood over the instruments into the centre and down to the passenger.
 Test 2: one long black panel for instruments, vents and radio, a brown upper half, a wood strip and light leather below.
 """
 import copy
@@ -59,7 +59,7 @@ def punch(tris, panel, outline, deep=5.0):
     return out
 
 
-# ---------------------------------------------------------------- test 1
+# ---------------------------------------------------------------- Ornias 200STX
 
 # The upper edge, up the slope from the foot of the instruments; and the lower one, as a height.
 CREST = ((-75.4, 5.6), (-69, 8.6), (-61, 13.0), (-50, 15.4), (-34, 16.4), (-18, 15.9), (-6, 15.4), (6, 14.9), (13, 14.1), (22, 11.9), (33, 8.9), (45, 6.8), (58, 6.0), (75.4, 5.6))
@@ -117,7 +117,7 @@ def section(x):
 
 
 def flowing(looks, suede, nappa, grey):
-    """Test 1's shells: dark grey, with the stack's face in black."""
+    """The Ornias 200STX's shells: dark grey, with the stack's face in black."""
     xs = sorted({*[-END + 2 * END * i / 64 for i in range(65)], *[LEFT - 1.3 + 0.13 * i for i in range(11)], *[11.4 + 0.75 * i for i in range(28)]})
     lines = {x: section(x) for x in xs}
     skin = loft(looks.pad, [[(x, *p) for p in lines[x]] for x in xs], closed=False)
@@ -251,7 +251,7 @@ LINE = -2.15                                                # lower edge of the 
 def parts(kit, looks, wood, more):
     """[(slot, key, title, value, [(mesh, group)], jbeam text)], meshes. more: {key: what every dashboard draws for itself}"""
     uid, table, mesh = kit.uid, [], {}
-    for key, title in (("standard", "Standard Dashboard"), ("flowing", "Test 1: Flowing Dashboard"), ("long", "Test 2: One Long Instrument Panel")):
+    for key, title in (("standard", "Standard Dashboard"), ("flowing", "Ornias 200STX: Flowing Dashboard"), ("long", "Test 2: One Long Instrument Panel")):
         mesh[f"{uid}_dash_{key}"] = more[key]
         table.append(("scharf_dash", key, title, 0, [(f"dash_{key}", "CarBody")], ""))
     return table, mesh

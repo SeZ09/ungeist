@@ -6,6 +6,7 @@ Every part turns around its pivot frame's y axis, right-handed, the same way
 the exported speedometer needle does.
 """
 import json
+import copy
 import math
 import re
 from types import SimpleNamespace
@@ -15,6 +16,7 @@ import bay
 import black as black_edition
 import brands
 import cluster
+import clusters
 import controls
 import crumple
 import skins as nets
@@ -31,6 +33,7 @@ import front
 import finish
 import hinges
 import lamps
+import levers as shifters
 import lighting
 import livery
 import mirrors
@@ -108,6 +111,7 @@ KNOBS = ("volume", "lights")
 FIXED_KNOBS = {"temperature": 35, "fan": -60, "flow": 75, "tuner": 25}
 FIXED_ROCKERS = ("ac", "rear", "seat")
 
+# One value drives both of the stick's axes: whole turns are invisible fore and aft but add GATE_STEP sideways.
 GATE_STEP = 0.5     # degrees sideways for every full turn of the stick's own axis
 
 
@@ -419,9 +423,7 @@ def build(uid, dae, main, glow):
     top = lambda t: max(p[2] for p, _, _ in t[1])
     plate = [t for t in whole if selector.BLACK not in t[0] and selector.SUEDE not in t[0] and top(t) < 45]
     gaiter = [t for t in whole if selector.BLACK in t[0]]
-    stick, slope = controls.knob([t for t in whole if t not in plate and t not in gaiter], looks, inside.SHIFT)
-    gaiters = controls.gaiter(looks, slope)
-    plate, stick = controls.frame(looks) + gaiters[0], stick + gaiters[-1]
+    stick = [t for t in whole if t not in plate and t not in gaiter]
     tris["key"] = controls.key(looks)
     tris |= controls.pedals(looks)
     tris["handbrake"], slot = controls.handbrake(looks)
@@ -433,15 +435,14 @@ def build(uid, dae, main, glow):
         mesh[f"{uid}_{name}"] = frames[frame].local(geometry, world, rest)
         return frames[frame].row(func, f"{uid}_{name}", rate, lo, hi, x)
 
-    pedal = lambda n, func, frame="pedals": add(f"pedal_{n}", frame, func, 13, 0, 1, tris[n])
     props += [
-        pedal("throttle", "throttle", "accelerator"), pedal("brake", "brake"),
         add("handbrake", "handbrake", "parkingbrake", 16, 0, 1, tris["handbrake"], -6),
         add("stalk_turn", "turn", "scharf_turn", -7, -1, 1, tris["turn"]),
         add("stalk_wash", "wash", "scharf_wiper_stalk", -10, 0, 1, tris["wash"]),
         add("key", "key", "scharf_key", 1, 0, 90, tris["key"]),
     ]
-    props += instruments(uid, looks, world, frames, add, dials := cluster.build(dials))
+    meter_rows, meters = instruments(uid, looks, world, frames, add, dials := cluster.build(dials))
+    props.append(meter_rows.pop())                          # the peg that resets the trip counter stays in every car
     eagle = emblem(dae, main)
     main = steering(uid, main, mesh, looks, glow, eagle)
     for hand in ("h", "m", "s"):
@@ -456,13 +457,6 @@ def build(uid, dae, main, glow):
     fixtures += tris["visor_l"] + tris["visor_r"]
     props.append(add("fan", "radiator_fan", "scharf_fan", 1, 0, 360, finish.fan(looks)))
     props += [add(f"knob_{n}", n, f"scharf_knob_{n}", -1, -180, 180, tris[n]) for n in KNOBS]
-    # One value drives both of the stick's axes: whole turns are invisible fore
-    # and aft but add GATE_STEP sideways.
-    manual = [pedal("clutch", "clutch"),
-              add("stick", "stick", "scharf_stick", 360, -100, 100, stick, x=GATE_STEP),
-              *(add(f"gaiter_{i}", "stick", f"scharf_gaiter_{i}", 360, -100, 100, g, x=GATE_STEP) for i, g in enumerate(gaiters[1:-1], 1))]
-    auto = [add("selector_lever", "selector", "gear_A", selector.TRAVEL, 0, 1, selector.lever(), -selector.TRAVEL / 2)]
-    mesh[f"{uid}_manual_plate"], mesh[f"{uid}_selector_gate"] = plate, selector.gate()
 
     row, pivot = wiper_row(main)
     axis = unit(WIPER_AXIS)
@@ -542,7 +536,6 @@ def build(uid, dae, main, glow):
     estate.skin, estate.inner = nets.split(rest + estate.sheet, estate.sheet)
     flex[f"{uid}_openings"], flex[f"{uid}_saloon_tail"], estate.skin = touring.shared(flex[f"{uid}_openings"], estate.skin + estate.close)
     behind_skin, saloon_inner, estate.inner = touring.shared(behind_skin, estate.inner)
-    flex[f"{uid}_cluster"] = dials[0]
     main, look, lower_lid = split_looks(uid, main, body, looks, opening, trim, grips)
     look["CarBody"] += bright
     mesh |= screen_mesh
@@ -626,9 +619,11 @@ def build(uid, dae, main, glow):
         return dashes.parts(kit, d, wood, {"standard": dash_shells + own(), "flowing": dashes.flowing(d, looks.suede, looks.nappa, grey) + own(), "long": dashes.long_panel(d, wood, looks.nappa) + own(d.gloss)})
     main, plate_on = front_plate(dae, main, uid, dy, dz)
     kit.faces, kit.eagle = sk, eagle
+    kit.frames, kit.gate_step, kit.drums = frames, GATE_STEP, dials[3]
+    kit.counters, kit.tied = {n: frames[n] for n in ("odo", "trip")}, lambda some: accessories.tied(some, body_nodes(main), anchors)
     kit.holders = lambda p: tuple(anchors(p, hinged["bonnet"].nodes))
     options, more, extra = accessories.parts(uid, glow, looks, paint, row[2], world, body_nodes(main), anchors, fronts, grille_row, [
-        wheels, dial_parts(uid, frames["dial_speed"], dials), at_work, on_gravel, overhead, in_town, dashboards, lambda extra, structure: facelift.parts(kit, extra.cars), lambda extra, structure: rennsport.parts(kit, extra.cars),
+        wheels, dial_parts(uid, meters["speed"], dials), at_work, on_gravel, overhead, in_town, lambda extra, structure: clusters.parts(kit, instruments_looks, extra.cars, (meter_rows, list(meters.values()), dials[0])), dashboards, lambda extra, structure: shifters.parts(kit, shifters.Looks(glow, looks, extra.cars), stick, controls.knob(stick, looks, inside.SHIFT)[0]), lambda extra, structure: facelift.parts(kit, extra.cars), lambda extra, structure: rennsport.parts(kit, extra.cars),
         lambda extra, structure: ([("scharf_dress", "standard", "G Engine", 0, [("engine_dress", "engine"), ("airway", "engine")], ""),
                                       ("scharf_dress", "turbo", "G Engine with Wolfrath Turbo", 0, [("engine_dress", "engine"), ("turbo", "engine")], "")], {f"{uid}_turbo": bay.turbo(glow, looks)}), lambda extra, structure: dirt.parts(kit), lambda extra, structure: tail.parts(kit, looks), lambda extra, structure: drawn.parts(kit, sk, eagle),
         lambda extra, structure: brands.parts(kit, brands.Looks(glow, paint, extra.cars, sk), ornament, stand[1], side_mirrors, corners, lambda rows: mirrors.table(main, rows)),
@@ -648,7 +643,7 @@ def build(uid, dae, main, glow):
     mesh = {n: looks.wrap([(rename.get(m, m), t) for m, t in g]) for n, g in mesh.items()}
     count |= {"crumple": zones, "dents": len(made), "old plate": plate_size, "old dashboard": old, "trim": added}
     looks.estate, looks.tools = estate, (world, anchors, insert_structure, hang, body_nodes, Frame)
-    return body.write(rename, fresh), mesh, props, manual, auto, main, count, lua, (look, looks, row[2], skins, studies), (options, extra)
+    return body.write(rename, fresh), mesh, props, main, count, lua, (look, looks, row[2], skins, studies), (options, extra)
 
 
 def wheel_pivot(main, dy, dz):
@@ -664,6 +659,7 @@ def wheel_pivot(main, dy, dz):
 def instruments(uid, looks, world, frames, add, dials):
     """Needles, counters and the reset peg. Clockwise is negative around an axis that points at the driver."""
     _, _, needles, drums, peg = dials
+    meters = {}
     base = cluster.DIAL
     drive = {"speed": ("wheelspeed", -3.6 * cluster.FULL / cluster.FACES["standard"][0], 0, 100),
              "revs": ("scharf_revs", -cluster.PER_RPM, 0, cluster.TOP_RPM + 200),
@@ -673,16 +669,20 @@ def instruments(uid, looks, world, frames, add, dials):
     out = []
     for n, (func, rate, lo, hi) in drive.items():
         c, tris = needles[n]
-        frames[f"dial_{n}"] = Frame(uid, f"dial_{n}", world(cluster.at(*c, base)), cluster.FACE, RIGHTWARD)
+        frames[f"dial_{n}"] = meters[n] = Frame(uid, f"dial_{n}", world(cluster.at(*c, base)), cluster.FACE, RIGHTWARD)
         row = add(f"needle_{n}", f"dial_{n}", func, rate, lo, hi, tris, -rate * lo)
         if n != "speed":                                    # comes with the scale it belongs to
             out.append(row)
-    for n, (c, tris) in drums.items():                      # the next digit comes up from below
-        frames[n] = Frame(uid, n, world(cluster.at(*c, base - 0.10 - cluster.DRUM)), (1, 0, 0), UP)
-        out.append(add(f"drum_{n}", n, f"scharf_{n}", 36, 0, 10, tris))
+    for n, (c, tris) in drums.items():                      # the next digit comes up from below; one axle for all wheels of a counter
+        row = n.split("_")[0]
+        if row not in frames:
+            frames[row] = Frame(uid, row, world(cluster.at(cluster.MID, c[1], base - 0.10 - cluster.DRUM)), (1, 0, 0), UP)
+        out.append(add(f"drum_{n}", row, f"scharf_{n}", 36, 0, 10, tris))
     frames["trip_reset"] = Frame(uid, "trip_reset", world(cluster.at(*cluster.RESET, cluster.BOARD + 1.0)), cluster.FACE, RIGHTWARD)
     out.append(add("trip_reset", "trip_reset", "scharf_sw_trip", 15, 0, 1, peg))
-    return out
+    for n in meters:
+        del frames[f"dial_{n}"]                             # they come with the cluster
+    return out, meters
 
 
 def dial_parts(uid, frame, dials):
@@ -729,7 +729,13 @@ def steering(uid, main, mesh, looks, glow, eagle):
     mesh[f"{uid}_steering_wheel"] = wheel.build(looks, eagle)
     looks.spoke = glow.plain("spoke", diffuseColor=[0.36, 0.36, 0.37, 1], roughnessFactor=0.38, metallicFactor=0.85)
     mesh[f"{uid}_sport_wheel"] = wheel.sport(looks, eagle)
-    mesh[f"{uid}_four_wheel"] = wheel.four(looks, eagle)
+    lay = lambda u, z, h: wheel.at(u, z, h)                  # other makers' signs, flat like the eagle
+    sign = drawn.ring(looks.chrome, lay, 0, 0, 2.45, (0, 1, 0), 0.0)
+    shield = drawn.crest(SimpleNamespace(chrome=looks.chrome, slate=glow.plain("wheel_shield", diffuseColor=[0.028, 0.050, 0.115, 1], roughnessFactor=0.28)), lay, 0, 0.15, 0.56, (0, 1, 0), 0.0)
+    plain = copy.copy(looks)
+    plain.nappa = looks.vinyl
+    mesh[f"{uid}_four_wheel"], mesh[f"{uid}_ornias_l_wheel"] = wheel.four(looks, shield), wheel.four(plain, sign)
+    mesh[f"{uid}_ornias_s_wheel"] = wheel.sport(looks, sign)
     main, a = re.subn(r'(\["steering", )"\w*eft_interior_prop_\d+"', rf'\1"{uid}_steering_wheel"', main)
     main, b = re.subn(r'^\s*\["(?:wheelspeed|rpm)", "\w*eft_interior_prop_\d+",.*\n', "", main, flags=re.M)
     if (a, b) != (1, 2):
@@ -750,6 +756,8 @@ def wheel_parts(uid, main):
              ("scharf_wheel", "sport", "Three-Spoke Sport Wheel", 240, [], '\t\t"scharfWheel": {"airbag":false},\n' + head + first.replace("_steering_wheel", "_sport_wheel") + "\t\t],\n")]
     table.append(("scharf_wheel", "rennsport", "Rennsport Wheel with Airbag", 320, [], head + first.replace("_steering_wheel", "_rennsport_wheel") + "\t\t],\n"))
     table.append(("scharf_wheel", "four", "Test 2: Four-Spoke Wheel with Airbag", 0, [], head + first.replace("_steering_wheel", "_four_wheel") + "\t\t],\n"))
+    table.append(("scharf_wheel", "ornias_l", "Ornias 200L: Four-Spoke Wheel", 0, [], head + first.replace("_steering_wheel", "_ornias_l_wheel") + "\t\t],\n"))
+    table.append(("scharf_wheel", "ornias_s", "Ornias 200STX: Sport Wheel", 0, [], '\t\t"scharfWheel": {"airbag":false},\n' + head + first.replace("_steering_wheel", "_ornias_s_wheel") + "\t\t],\n"))
     return main, lambda extra, structure: (table, {})
 
 

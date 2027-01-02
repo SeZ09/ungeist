@@ -11,6 +11,7 @@ import numpy as np
 
 import black
 import cluster
+import clusters
 import bay
 import dash
 import letters
@@ -358,38 +359,6 @@ def louvres(k, sheets):
 
 # ---------------------------------------------------------------- cabin
 
-def gauge(k):
-    """The boost gauge: a pod on the dash, turned to the driver. Returns (pod, needle, centre, axis)."""
-    x = -62.5
-    y, z, *_ = dash.lip(x)
-    y, z = y + 5.5, z + 4.6
-    eye = (-33.2, -20.2, 94.3)
-    n = unit(solid.sub(eye, (x, y, z)))
-    c = (x, y, z)
-    out = lathe(k.satin, c, n, [(1.6, -6.0), (2.7, -4.6), (3.15, -2.5), (3.2, 0.5), (3.05, 0.9), (2.8, 0.9), (2.72, 0.2)], 40)
-    out += lathe(k.black, c, n, [(2.72, 0.2), (0, 0.2)], 40)
-    out += lathe(k.satin, (x, y, z - 5.2), (0, 0, 1), [(2.7, 0), (2.5, 0.7), (1.3, 1.4), (1.05, 2.6), (1.05, 4.0)], 24)
-    right = unit(cross((0, 0, 1), n))
-    right = right if right[0] > 0 else tuple(-v for v in right)
-    up = unit(cross(right, n)) if cross(right, n)[2] > 0 else unit(cross(n, right))
-    at = lambda a, r, h: tuple(o + r * (math.sin(math.radians(a)) * p + math.cos(math.radians(a)) * q) + h * w for o, p, q, w in zip(c, right, up, n))
-    for i in range(11):
-        a = -120 + 24 * i
-        long = 0.62 if i % 5 == 0 else 0.36
-        quad = [at(a - 1.3, 2.5, 0.24), at(a - 1.3, 2.5 - long, 0.24), at(a + 1.3, 2.5 - long, 0.24), at(a + 1.3, 2.5, 0.24)]
-        f = panels.face(k.red if i > 6 else k.lit, *quad)
-        out += f if dot(f[0][1][0][1], n) > 0 else inside_out(f)
-    write = solid.write(k.lit, "BAR", 0, -1.25, 0.55, 0.09, lambda a, b: tuple(o + a * p + b * q + 0.24 * w for o, p, q, w in zip(c, right, up, n)), n)
-    out += write
-    needle = []
-    for a, r, b, q in ((-120, 2.25, 8, 0.24),):
-        tip, l, m, tail = at(a, r, 0.42), at(a - 90, 0.13, 0.42), at(a + 90, 0.13, 0.42), at(a + 180, 0.55, 0.42)
-        for f in (panels.face(k.needle, tip, l, m), panels.face(k.needle, l, tail, m)):
-            needle += f if dot(f[0][1][0][1], n) > 0 else inside_out(f)
-    needle += lathe(k.black, c, n, [(0.42, 0.24), (0.42, 0.55), (0, 0.58)], 20)
-    return out, needle, c, n
-
-
 class Looks:
     def __init__(self, glow, looks, extra, instruments):
         self.paint, self.chrome, self.black, self.satin = extra.paint, looks.chrome, looks.dark, looks.satin
@@ -469,14 +438,14 @@ def parts(kit, k):
             code = {"2": "G20R6", "7": "G27R6", "3": "SH30R6"}["3" if text[0] == "S" else text[1] if text[1] == "7" else "2"]
             table.append(("scharf_badge", f"{text.lower()}_{style}", f"Badge: {text}, {title} Letters", 20, add(f"badge_{text.lower()}_{style}", {
                 "scharf_boot": black.badge(kit.badge, lid, text, -58, high=3.3, edge=kit.edge, style=style)[0], "CarBody": dash.script(k.chrome, text) + bay.type_text(k.black, f"SCHARF {text}", code)}), ""))
-    # Boost gauge, and Sperber's plaque.
-    pod, needle, centre, axis = gauge(k)
-    across = unit(cross(axis, (0, 0, 1)))
-    f = kit.Frame(uid, "boost", kit.world(centre), kit.world(axis, True), kit.world(across, True))
-    mesh[f"{uid}_boost_pod"], mesh[f"{uid}_boost_needle"] = pod, f.local(needle, kit.world)
-    row = f.row("turboBoost", f"{uid}_boost_needle", -16.55, 0, 14.5)
-    table.append(("scharf_equipment", "boost", "Wolfrath Boost Gauge", 190, [("boost_pod", "CarBody")],
-                  kit.structure(f.nodes(), {"weight": 0.1, "spring": 20000, "damp": 10, "deform": 4000, "strength": 9000}) + kit.props([row])))
+    # Two more places for a boost gauge than the cluster, and Sperber's plaque.
+    for key, title, value, (fixed, needles) in (("boost", "Wolfrath Boost Gauge on the Windscreen Pillar", 190, clusters.pod(k)), ("boost_panel", "Wolfrath Panel: Boost, Oil Pressure, Oil Temperature", 460, clusters.panel(k))):
+        mesh[f"{uid}_{key}"], frames, rows = fixed, [], []
+        for n, (p, tris, func, rate, lo, hi) in needles.items():
+            frames.append(f := kit.Frame(uid, f"{key}_{n}", kit.world(p.o), kit.world(p.n, True), kit.world(p.r, True)))
+            mesh[f"{uid}_{key}_{n}"] = f.local(tris, kit.world, -rate * lo)
+            rows.append(f.row(func, f"{uid}_{key}_{n}", rate, lo, hi))
+        table.append(("scharf_equipment", key, title, value, [(key, "CarBody")], kit.tied(frames) + kit.props(rows)))
     mesh[f"{uid}_abs_lamp"] = cluster.abs_lamp(k.instruments)
     table.append(("Camso_ABS", "scharf", "Anti-Lock Braking System", 1900, [("abs_lamp", "CarBody")],
                   '\t\t"pressureWheels": [\n\t\t\t["name", "hubGroup", "group", "node1:", "node2:", "nodeS", "nodeArm:", "wheelDir"],\n\t\t\t{"enableABS":true}, {"absHz":60},\n\t\t],\n'))

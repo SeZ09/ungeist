@@ -35,18 +35,20 @@ def stitches(looks, path, normals, long=0.20, gap=0.12, wide=0.05, lift=0.03):
     return out
 
 
+def measure(stick):
+    """Middle of the exported knob, and how far the lever leans for every centimetre up."""
+    ball = [t for t in stick if "suede" in t[0] and min(p[2] for p, _, _ in t[1]) > 54]
+    if not 800 < len(ball) < 1100:
+        raise SystemExit(f"patch failed: gear knob {len(ball)}")
+    (_, y, z) = ((min(c) + max(c)) / 2 for c in zip(*(p for _, t in ball for p, _, _ in t)))
+    return (0.0, y, z - 0.3), (y - LEVER_Y) / (z - 0.3 - 43.5)
+
+
 def knob(stick, looks, shift):
     """A leather knob on its lever, with the shift pattern let into the cap. Lever, collar and knob share one axis.
     Returns it and how far the lever leans for every centimetre up."""
-    round_ = lambda t: "suede" in t[0] and min(p[2] for p, _, _ in t[1]) > 54
-    ball = [t for t in stick if round_(t)]
-    if not 800 < len(ball) < 1100:
-        raise SystemExit(f"patch failed: gear knob {len(ball)}")
-    pts = [p for _, t in ball for p, _, _ in t]
-    x, y, z = ((min(c) + max(c)) / 2 for c in zip(*pts))
-    x, z = 0.0, z - 0.3
+    (x, y, z), lean = measure(stick)
     axis = unit((0, y - LEVER_Y, z - 43.5))                 # one straight line from the pivot through the knob
-    lean = (y - LEVER_Y) / (z - 43.5)
     p = Panel((x, y, z), (1, 0, 0), unit(cross(axis, (1, 0, 0))))
     ring = lambda r, n: p.ring([(u, v * 1.04) for u, v in solid.circle(0, 0, r, 40)], n)
     shape = [(0.92, -2.62), (1.06, -2.50), (1.16, -2.20), (1.32, -1.65), (1.58, -0.95), (1.86, -0.20), (2.05, 0.50), (2.12, 1.05), (2.06, 1.50), (1.92, 1.78), (1.80, 1.86)]
@@ -215,7 +217,7 @@ def bar(mat, points, wide, thick):
     return out if dot(out[0][1][0][1], solid.sub(out[0][1][0][0], mid)) > 0 else loft(mat, [r[::-1] for r in rings])
 
 
-def pedals(looks):
+def pedals(looks, pad=pad):
     out = {}
     for n, x in PADS.items():
         p = Panel((x, *PAD), (1, 0, 0), unit((0, 0.46, 0.89)))

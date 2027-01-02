@@ -144,12 +144,12 @@ def abs_lamp(looks):
     return write(looks.lamp["abs"], "ABS", *LAMPS["abs"], .40, .09, printed(BOARD + 0.02), OUT)
 
 
-def lamps(looks, tris):
-    for name, (u, v) in LAMPS.items():
+def lamps(looks, tris, places=LAMPS, n=BOARD + 0.02, k=0.52):
+    for name, (u, v) in places.items():
         if name == "abs":
             continue
         mat = looks.lamp[name]
-        put = printed(BOARD + 0.02)
+        put = printed(n)
         if name in ("left", "right"):
             s = -1 if name == "left" else 1
             arrow = [(.62, 0), (0, .55), (0, .24), (-.55, .24), (-.55, -.24), (0, -.24), (0, -.55)]
@@ -159,9 +159,9 @@ def lamps(looks, tris):
         elif name == "stop":
             tris += write(mat, "STOP", u, v, .40, .09, put, OUT)
         else:
-            k = .52 if name != "high" else .46
+            size = k if name != "high" else .46
             for path in icon(name):
-                tris += pen(mat, [(u + x * k, v + y * k) for x, y in path], .075, put, OUT)
+                tris += pen(mat, [(u + x * size, v + y * size) for x, y in path], .075 * k / .52, put, OUT)
 
 
 # ---------------------------------------------------------------- the housing
@@ -184,15 +184,20 @@ def dial(looks, c, r, windows=()):
     return out + face
 
 
-def housing(looks):
-    out = []
+INSIDE = rounded(0.62 + 0.26, 0.60 + 0.26, WIDE - 0.62 - 0.26, 12.76 - 0.26, 0.66)      # the board within the frame
+
+
+def surround(looks):
     outline = lambda grow, r: rounded(-grow, -grow + 0.04, WIDE + grow, HIGH + grow, r)
     inner = lambda grow, r: rounded(0.62 - grow, 0.60 - grow, WIDE - 0.62 + grow, 12.76 + grow, r)
     # A soft frame that stands a little proud of the dashboard and falls away to the board.
-    out += loft(looks.frame, [ring(outline(0, 0.25), -0.4), ring(outline(0, 0.25), LIP - 0.22), ring(outline(-0.07, 0.25), LIP - 0.07), ring(outline(-0.22, 0.25), LIP),
+    return loft(looks.frame, [ring(outline(0, 0.25), -0.4), ring(outline(0, 0.25), LIP - 0.22), ring(outline(-0.07, 0.25), LIP - 0.07), ring(outline(-0.22, 0.25), LIP),
                               ring(inner(0.22, 0.95), LIP), ring(inner(0.07, 0.85), LIP - 0.06), ring(inner(0, 0.8), LIP - 0.22), ring(inner(-0.22, 0.7), BOARD + 0.12),
-                              ring(inner(-0.26, 0.66), BOARD)])
-    out += plate(looks.board, inner(-0.26, 0.66), [circle(*c, r + 0.27) for c, r in ((SPEED, BIG), (REVS, BIG), (FUEL, SMALL), (TEMP, SMALL))], BOARD)
+                              ring(INSIDE, BOARD)])
+
+
+def housing(looks):
+    out = surround(looks) + plate(looks.board, INSIDE, [circle(*c, r + 0.27) for c, r in ((SPEED, BIG), (REVS, BIG), (FUEL, SMALL), (TEMP, SMALL))], BOARD)
     e = 0.05
     windows = [(ODOMETER[0][0] - PITCH / 2 - e, ODOMETER[0][1] - 0.245, ODOMETER[-1][0] + PITCH / 2 + e, ODOMETER[0][1] + 0.245),
                (TRIP[0][0] - PITCH / 2 - e, TRIP[0][1] - 0.245, TRIP[-1][0] + PITCH / 2 + e, TRIP[0][1] + 0.245)]

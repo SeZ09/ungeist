@@ -157,6 +157,19 @@ def structure(nodes, hold, shell, anchors, extra=None):
             + "\n".join(beams) + "\n\t\t],\n")
 
 
+def tied(frames, shell, anchors):
+    """The pivots of things that turn, held like those of the main part."""
+    nodes, beams = [], []
+    for f in frames:
+        points = f.nodes()
+        a, b, c = points
+        nodes += [f'\t\t\t["{n}", {", ".join(f"{v:.6f}" for v in p)}],' for n, p in points.items()]
+        beams += [f'\t\t\t["{p}", "{q}"],' for p, q in ((a, b), (a, c), (b, c))] + [f'\t\t\t["{n}", "{s}"],' for n, p in points.items() for s in anchors(p, shell, 3)]
+    return ('\t\t"nodes": [\n\t\t\t["id", "posX", "posY", "posZ"],\n\t\t\t{"collision":false}, {"selfCollision":false}, {"nodeWeight":0.05},\n' + "\n".join(nodes)
+            + '\n\t\t],\n\t\t"beams": [\n\t\t\t["id1:", "id2:"],\n\t\t\t' + SPRING + ', {"beamSpring":10000, "beamDamp":15, "beamDeform":10000, "beamStrength":"FLT_MAX"},\n'
+            + "\n".join(beams) + "\n\t\t],\n")
+
+
 def braces(shell, joints, ties):
     """Stiff beams between the body's nodes nearest to a roll cage's joints."""
     near = [min(shell, key=lambda s: math.dist(shell[s], p)) for p in joints]
@@ -192,8 +205,8 @@ def fog_props(uid, world, tint):
 SLOTS = (("scharf_front", "scharf_front_a4_{uid}", "Front End", True), ("scharf_seats", "scharf_seats_standard_{uid}", "Seats", True), ("scharf_roof", "scharf_roof_standard_{uid}", "Sunroof", True), ("scharf_fogs", "", "Front Fog Lamps", False),
          ("scharf_rack", "", "Roof Rack", False), ("scharf_tow", "", "Tow Bar", False), ("scharf_flaps", "", "Mud Flaps", False),
          ("scharf_sign", "", "Roof Sign or Beacon", False), ("scharf_guard", "", "Underbody Guard", False), ("scharf_equipment", "", "Cabin Equipment", False), ("scharf_livery", "", "Lettering and Foils", False), ("scharf_dirt", "", "Dirt", False),
-         ("scharf_badge", "scharf_badge_standard_{uid}", "Badge", False), ("scharf_wood", "", "Wood Trim", False), ("scharf_computer", "", "On-Board Computer", False), ("scharf_dials", "scharf_dials_standard_{uid}", "Instruments", True), ("scharf_kit", "", "Body Kit", False),
-         ("scharf_dash", "scharf_dash_standard_{uid}", "Dashboard", True), ("scharf_wheel", "scharf_wheel_standard_{uid}", "Steering Wheel", True), ("scharf_pipes", "scharf_pipes_single_{uid}", "Tail Pipes", False), ("scharf_dress", "scharf_dress_standard_{uid}", "Engine Cover", True), 
+         ("scharf_badge", "scharf_badge_standard_{uid}", "Badge", False), ("scharf_wood", "", "Wood Trim", False), ("scharf_computer", "", "On-Board Computer", False), ("scharf_cluster", "scharf_cluster_standard_{uid}", "Instruments", True), ("scharf_kit", "", "Body Kit", False),
+         ("scharf_shiftlight", "", "Shift Light", False), ("scharf_codriver", "", "Co-Driver's Board", False), ("scharf_pedals", "scharf_pedals_rubber_{uid}", "Pedals", True), ("scharf_dash", "scharf_dash_standard_{uid}", "Dashboard", True), ("scharf_wheel", "scharf_wheel_standard_{uid}", "Steering Wheel", True), ("scharf_pipes", "scharf_pipes_single_{uid}", "Tail Pipes", False), ("scharf_dress", "scharf_dress_standard_{uid}", "Engine Cover", True), 
          ("scharf_emblem", "scharf_emblem_eagle_{uid}", "Signs on Bonnet and Boot", False), ("scharf_mirrors", "scharf_mirrors_doors_{uid}", "Outside Mirrors", True), ("scharf_plate_front", "scharf_plate_front_standard_{uid}", "Front Number Plate", False), ("scharf_tape", "scharf_tape_ungeist_{uid}", "Cassette", False), ("skin_interior", "", "Interior Colour", False), ("skin_plate", "", "Number Plates", False))
 
 

@@ -70,43 +70,9 @@ def _unit(v):
     return tuple(c / n for c in v)
 
 
-GLYPHS = {
-    "P": [[(0, 0), (0, 4), (2, 4), (2, 2), (0, 2)]],
-    "R": [[(0, 0), (0, 4), (2, 4), (2, 2), (0, 2)], [(0.8, 2), (2, 0)]],
-    "N": [[(0, 0), (0, 4), (2, 0), (2, 4)]],
-    "D": [[(0, 0), (0, 4), (1.3, 4), (2, 3.2), (2, 0.8), (1.3, 0), (0, 0)]],
-    "2": [[(0, 4), (2, 4), (2, 2), (0, 2), (0, 0), (2, 0)]],
-    "1": [[(0.4, 3.2), (1.1, 4), (1.1, 0)]],
-}
-
-
 def swing(degrees):
     """How far the lever moves at the console surface."""
     return (TOP + 1 - PIVOT[2]) * math.tan(math.radians(degrees))
-
-
-def gate():
-    s = Shape()
-    y = PIVOT[1]
-    s.slab(PLASTIC, -5.6, 5.6, y - 5.9, y + 5.9, TOP - 0.3, TOP + 0.6, 0.3)
-    s.slab(BLACK, -4.6, 4.6, y - 5.0, y + 5.0, TOP + 0.5, TOP + 1.0, 0.25)
-    s.slab(CHROME, -1.0, 1.0, y - 3.5, y + 3.5, TOP + 0.9, TOP + 1.06, 0.08)
-    s.slab(BLACK, -0.8, 0.8, y - 3.3, y + 3.3, TOP + 1.0, TOP + 1.09)
-    for i, letter in enumerate("PRND21"):
-        centre = y + swing(TRAVEL * (0.5 - i / 5))
-        for path in GLYPHS[letter]:
-            s.stroke(WHITE, [(-3.0 + px * 0.21, centre + (py - 2) * 0.15) for px, py in path], TOP + 1.03, 0.11)
-    return s.tris
-
-
-def lever():
-    """Upright; the caller tilts it to P."""
-    s = Shape()
-    s.tube(CHROME, [(TOP - 2, 0.5), (52.2, 0.5)])
-    s.tube(BLACK, [(50.6, 0.62), (50.7, 0.85), (52.6, 1.15), (53.2, 1.15)])
-    s.blob(SUEDE, (0, PIVOT[1], 54.6), (2.5, 1.55, 2.0))
-    s.blob(BLACK, (-2.45, PIVOT[1] + 0.25, 54.9), (0.35, 0.6, 0.6))      # release button, driver's side
-    return s.tris
 
 
 def shape(name):
