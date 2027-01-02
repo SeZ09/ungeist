@@ -13,6 +13,7 @@ from vectors import cross, unit
 
 RADIUS, TUBE, RIM_Y = 17.5, (1.40, 1.48), 6.75     # rim: middle of the tube, its half sizes, how far out
 EMBLEM, FLOOR = 3.0, 9.62                           # the eagle's radius, and how far out its seat lies
+COLLAR = ((4.1, -2.4), (4.1, 1.0), (4.35, 2.2), (4.9, 3.5), (5.6, 4.7))     # (radius, along the column): from inside the shroud to the back of the moulding
 DEEP = 1.9                                          # thickness of the moulding at its edge
 
 
@@ -181,7 +182,7 @@ def build(looks, eagle):
     """The whole wheel. eagle: the exported emblem's triangles, flat around the middle; they belong to the mesh, so nothing can slip."""
     front, middle = cushion(looks)
     letters = solid.write(looks.print, "AIRBAG", 0, -6.75, .34, .05, lambda u, v: at(u, v, crown(u, v) + 0.02), (0, 1, 0))
-    column = loft(looks.vinyl, [[at(*p, y) for p in circle(0, 0, r, 40)] for r, y in ((5.6, -0.5), (5.6, 2.6), (5.4, 3.4), (5.0, 4.6))])
+    column = loft(looks.vinyl, [[at(*p, y) for p in circle(0, 0, r, 40)] for r, y in COLLAR])
     return rim(looks) + spokes(looks) + front + middle + placed(eagle, 9.79) + letters + column
 
 
@@ -209,7 +210,7 @@ def four(looks, eagle):
     high = lambda u, v: 6.95 + 0.95 * math.exp(-(math.hypot(u, v) / 9.0) ** 2) - rolled(-wide_frame(u, v), 0.95)
     dome = lambda u, v: 9.72 - 0.75 * max(0, (math.hypot(u, v) - EMBLEM) / 8.0) ** 1.4 - rolled(-wide_pad(u, v), 1.0)
     front, middle = cushion(own, wide_pad, dome, high)
-    column = loft(looks.vinyl, [[at(*p, y) for p in circle(0, 0, r, 40)] for r, y in ((5.6, -0.5), (5.6, 2.6), (5.4, 3.4), (5.0, 4.6))])
+    column = loft(looks.vinyl, [[at(*p, y) for p in circle(0, 0, r, 40)] for r, y in COLLAR])
     return rim(looks) + spokes(own, wide_frame, high) + front + middle + placed(eagle, 9.79) + column
 
 
@@ -263,5 +264,5 @@ def sport(looks, eagle):
     # The cap in the middle.
     out += loft(looks.vinyl, [ring(3.95, HUB + 0.1), ring(3.95, HUB + 0.75), ring(3.82, HUB + 0.98), ring(3.5, HUB + 1.10), ring(3.2, HUB + 1.12)])
     out += loft(looks.chrome, [ring(3.20, HUB + 1.10), ring(3.18, HUB + 1.20), ring(3.10, HUB + 1.24), ring(3.0, HUB + 1.18)]) + flat(looks.dark, ring(3.02, HUB + 1.15), (0, 1, 0)) + placed(eagle, HUB + 1.20)
-    column = [(5.2, -0.5), (5.2, 1.2), (4.4, 1.7), (4.4, HUB)]
+    column = [(4.1, -2.4), (4.1, 1.5), (4.4, 1.9), (4.4, HUB)]
     return out + loft(looks.vinyl, [ring(r, y, 40) for r, y in column])

@@ -31,6 +31,9 @@ def smooth(a, b, x):
     return t * t * (3 - 2 * t)
 
 
+INK = 0.035                                                 # printing stands this much proud of what it is on: closer, and the game mixes the two
+
+
 class Panel:
     def __init__(self, origin, right=(1, 0, 0), up=SLOPE):
         self.o, self.r = origin, unit(right)
@@ -50,10 +53,10 @@ class Panel:
         return flat(mat, self.ring(outline, n), self.n)
 
     def text(self, mat, what, u, v, high, wide, n, **how):
-        return solid.write(mat, what, u, v, high, wide, lambda a, b: self.at(a, b, n), self.n, **how)
+        return solid.write(mat, what, u, v, high, wide, lambda a, b: self.at(a, b, n + INK), self.n, **how)
 
     def pen(self, mat, path, wide, n, **how):
-        return solid.pen(mat, path, wide, lambda a, b: self.at(a, b, n), self.n, **how)
+        return solid.pen(mat, path, wide, lambda a, b: self.at(a, b, n + INK), self.n, **how)
 
     def boss(self, mat, outline, rings):
         """rings: (how far in from the outline, height); outline(grow) -> points"""
@@ -576,8 +579,9 @@ def column(looks, pivot, axis):
     if up[2] < 0:
         up = tuple(-c for c in up)
     at = lambda u, v, s: tuple(o + u * r + v * w + s * a for o, r, w, a in zip(pivot, right, up, axis))
-    ring = lambda g, s, drop=0.0: [at(u, v, s) for u, v in rounded(-6.2 - g, -5.9 - g - drop, 6.2 + g, 3.7 + g, max(0.5, 1.9 + g), 5)]
-    out = loft(looks.pad, [ring(0.2, -24, 1.4), ring(0.15, -9, 0.7), ring(0, -2.2), ring(-0.12, -1.3), ring(-0.6, -0.85), ring(-2.2, -0.75)])
+    ring = lambda g, s, drop=0.0: [at(u, v, s) for u, v in rounded(-6.2 - g, -5.9 - g - drop, 6.2 + g, 4.75 + g, max(0.3, 2.2 + g), 6)]
+    out = loft(looks.pad, [ring(0.2, -24, 1.4), ring(0.15, -9, 0.7), ring(0, -2.2), ring(-0.12, -1.3), ring(-0.6, -0.85), ring(-1.1, -0.78)])
+    out += solid.disc(looks.pad, ring(-1.1, -0.78)) if dot(solid.disc(looks.pad, ring(-1.1, -0.78))[0][1][0][1], axis) > 0 else solid.disc(looks.pad, ring(-1.1, -0.78)[::-1])
     # The joint of the two halves.
     for s in (-1, 1):
         out += [t for t in bar(looks.deep, Panel(at(s * 6.2, 0, 0), axis, up), [(-1.05, 0.10), (-0.95, 0.10), (-0.95, -0.06), (-1.05, -0.06)], -20, -2)] if s > 0 else []

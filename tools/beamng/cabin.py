@@ -74,7 +74,7 @@ ROCKERS = {
     "rear_fog": ((-2.98, 31.57), True),
 }
 ROCKER_TIP, ROCKER_Z = 45, 43.55
-WINDOWS = {"window_fl": (2.21, 19.35), "window_fr": (4.29, 19.35), "window_rl": (2.21, 22.92), "window_rr": (4.29, 22.92)}
+WINDOWS = {"window_fl": (2.21, 22.92), "window_fr": (4.29, 22.92), "window_rl": (2.21, 19.35), "window_rr": (4.29, 19.35)}
 
 # Parts that come off in a crash: boxes around whole pieces.
 TRIM = {
@@ -418,7 +418,9 @@ def build(uid, dae, main, glow):
     plate = [t for t in whole if selector.BLACK not in t[0] and selector.SUEDE not in t[0] and top(t) < 45]
     gaiter = [t for t in whole if selector.BLACK in t[0]]
     stick, slope = controls.knob([t for t in whole if t not in plate and t not in gaiter], looks, inside.SHIFT)
-    plate, stick = controls.frame(looks), stick + controls.gaiter(looks, slope)
+    gaiters = controls.gaiter(looks, slope)
+    plate, stick = controls.frame(looks) + gaiters[0], stick + gaiters[-1]
+    tris["key"] = controls.key(looks)
     tris |= controls.pedals(looks)
     tris["handbrake"], slot = controls.handbrake(looks)
     fixtures += slot
@@ -455,7 +457,8 @@ def build(uid, dae, main, glow):
     # One value drives both of the stick's axes: whole turns are invisible fore
     # and aft but add GATE_STEP sideways.
     manual = [pedal("clutch", "clutch"),
-              add("stick", "stick", "scharf_stick", 360, -100, 100, stick, x=GATE_STEP)]
+              add("stick", "stick", "scharf_stick", 360, -100, 100, stick, x=GATE_STEP),
+              *(add(f"gaiter_{i}", "stick", f"scharf_gaiter_{i}", 360, -100, 100, g, x=GATE_STEP) for i, g in enumerate(gaiters[1:-1], 1))]
     auto = [add("selector_lever", "selector", "gear_A", selector.TRAVEL, 0, 1, selector.lever(), -selector.TRAVEL / 2)]
     mesh[f"{uid}_manual_plate"], mesh[f"{uid}_selector_gate"] = plate, selector.gate()
 
@@ -740,7 +743,7 @@ def fittings(uid, main, world, hinged, panes, looks, mesh):
     for d, tris in panes.items():
         origin, side = finish.glass_axis(tris, d[0])
         f = frame(f"glass_{d}", origin, (0, -side, side * finish.GLASS_LEAN[d[0]]), UP, hinged[f"door_{d}"].nodes)
-        add(f"glass_{d}", f, f"scharf_glass_{d}", finish.GLASS_TRAVEL[d[0]], 0, 1, tris, deformGroup=f"scharf_glass_{d}")
+        add(f"glass_{d}", f, f"scharf_glass_{d}", finish.GLASS_TRAVEL[d[0]], 0, 1, finish.both_sides(looks, tris), deformGroup=f"scharf_glass_{d}")
     for n in (n for n in panels.NAMES if n in finish.STRUTS):
         foot, head = finish.STRUTS[n]
         pairs = {side: tuple(frame(f"strut_{n}_{side}_{what}", (s * at[0], *at[1:]), (0, 1, 0), (1, 0, 0), host) for what, at, host in (("tube", foot, None), ("rod", head, hinged[n].nodes)))
@@ -757,6 +760,11 @@ def fittings(uid, main, world, hinged, panes, looks, mesh):
     for i, s in enumerate((-1, 1)):
         f = frame(f"plate_lamp_{i}", (s * finish.PLATE_LAMPS, -244.5, 56), UP, REARWARD, hinged["boot"].nodes)
         props.append(finish.lamp("taillight_filament", f.nodes(), 0.45, 0.03))
+    looks.levers = {}
+    for d in panes:                                         # what is clicked to open a door from the seats
+        s = -1 if d[1] == "l" else 1
+        y, z = inside.LEVER[d[0]]
+        looks.levers[d] = frame(f"lever_{d}", (s * (inside.POCKET - 1.5), y, z), (0, 1, 0), UP, hinged[f"door_{d}"].nodes).nodes()
     return hang(main, frames, props, hosts)
 
 
@@ -850,7 +858,8 @@ def handles(uid, main, hinged, looks):
         others = h.hinges
         shown = (f"look_grip_scharf_{n}", f"release_{n[5:]}") if n.startswith("door") else ("catch_bonnet" if n == "bonnet" else "lock_boot",)
         for i, node in enumerate([h.handle] + ([h.handle + "i"] if n.startswith("door") else [])):
-            rows.append([f"scharf_{n}_{i}", node, *others, "sphere", 0.05 if i else 0.07, zero, zero, zero, zero, {"mesh": f"{uid}_{shown[i]}"}])
+            at = list(looks.levers[n[5:]]) if i else [node, *others]
+            rows.append([f"scharf_{n}_{i}", *at, "sphere", 0.055 if i else 0.07, zero, zero, zero, zero, {"mesh": f"{uid}_{shown[i]}"}])
             links.append([f"scharf_{n}_{i}", "action0", f"scharf_{n}"])
     rows.append(["scharf_dome", *looks.dome_switch, "sphere", 0.05, zero, zero, zero, zero, {"mesh": f"{uid}_dome_lamp"}])
     links.append(["scharf_dome", "action0", "scharf_dome"])

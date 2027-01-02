@@ -362,6 +362,8 @@ def main(src, dst):
     put("lua/controller/scharfSafety.lua", (Path(__file__).parent / "scharfSafety.lua").read_text())
     put("sounds/twotone.wav", duty.two_tone())
     put("sounds/cassette.wav", safety.tape())
+    for name, data in zip(("open", "close"), safety.door_sounds()):
+        put(f"sounds/door_{name}.wav", data)
     put("input_actions_scharf.json", dump(cabin.panel_actions() | duty.ACTIONS | {"scharf_wipers": {
         "order": 1, "title": "Windscreen wiper", "desc": "Off, slow, fast",
         "onDown": "controller.getControllerSafe('scharfCabin').cycleWipers()"}, "scharf_computer": {

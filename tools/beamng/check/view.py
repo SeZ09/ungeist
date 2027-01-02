@@ -130,7 +130,7 @@ def skin(p, n, rest, now, near=10):
 
 class Studio:
     def __init__(self, mod, size):
-        self.mod, self.size = mod, size
+        self.mod, self.size, self.moved = mod, size, {}
         self.gl = moderngl.create_standalone_context(backend="egl")
         self.prog = self.gl.program(vertex_shader=VERTEX, fragment_shader=FRAGMENT)
         self.dark = self.gl.program(vertex_shader=SHADOW[0], fragment_shader=SHADOW[1])
@@ -231,7 +231,21 @@ class Studio:
                     owner |= {n: g2 for g2 in on for n in ns}
                     swing[g] = swing[next(iter(on))]
         everything = [(mesh, gs, m, o.get("mesh")) for mesh, gs, m, o in car.flexbodies()]
-        everything += [(mesh, [ref], m, func) for mesh, ref, m, func, _, _ in car.props()]
+        for mesh, ref, m, func, row, _ in car.props():
+            value = self.moved.get(func)
+            if value is not None:                           # a prop away from its rest: set=function:value
+                way = row.get("rotation") or {}
+                lo, hi = sorted((float(row.get("min", 0)), float(row.get("max", 0))))
+                value = max(lo, min(hi, value))
+                turn = np.eye(3)
+                for axis, k in (("x", 0), ("y", 1), ("z", 2)):
+                    a = math.radians(float(way.get(axis, 0)) * value)
+                    i, j = (k + 1) % 3, (k + 2) % 3
+                    r = np.eye(3)
+                    r[i, i], r[i, j], r[j, i], r[j, j] = math.cos(a), -math.sin(a), math.sin(a), math.cos(a)
+                    turn = r @ turn
+                m = np.hstack([m[:, :3] @ turn, m[:, 3:]])
+            everything.append((mesh, [ref], m, func))
         out = []
         bent = np.array([positions["at"][k] for k in car.nodes]) if positions else None
         rest, index = (np.array(list(car.nodes.values())), {k: i for i, k in enumerate(car.nodes)}) if positions else (None, None)
@@ -258,9 +272,9 @@ class Studio:
                 out.append((mat, p, n, t))
         return out
 
-    def shoot(self, key, eye, at, fov, opened=(), hide=None, on=None, night=0.0, override=None, studio=None, also=(), bent=None):
+    def shoot(self, key, eye, at, fov, opened=(), hide=None, on=None, night=0.0, override=None, studio=None, also=(), bent=None, set=None):
         """also: more cars as (key, metres to the left, metres to the rear, degrees)"""
-        on = on or {}
+        on, self.moved = on or {}, set or {}
         by, sorts = {}, {}
         for i, (name, dx, dy, turned) in enumerate(((key, 0, 0, 0), *also)):
             car = Car(self.mod, name, self.parts, override if not i else None)
@@ -364,7 +378,10 @@ class Studio:
             for k in ("rough", "metal", "coat", "alpha", "cut", "bump"):
                 P[k] = float(m[k])
             self.many.depth_mask = not m["clear"]
+            (self.gl.enable if not m.get("ds") else self.gl.disable)(moderngl.CULL_FACE)
+            self.gl.front_face="ccw"
             vao.render()
+        self.gl.disable(moderngl.CULL_FACE)
         self.many.depth_mask = True
 
 
@@ -376,6 +393,8 @@ def options(text):
             out["opened"] = v.split(",")
         elif k == "on":
             out["on"] = {n.split(":")[0]: float((n + ":1").split(":")[1]) for n in v.split(",")}
+        elif k == "set":                                # a moving part: set=scharf_glass_fl:1
+            out["set"] = {n.split(":")[0]: float(n.split(":")[1]) for n in v.split(",")}
         elif k == "with":                               # another part: with=slot:part
             out["override"] = dict(p.split(":") for p in v.split(","))
         elif k == "also":                               # also=273tb:3.1:0.5:0,... : key, metres left, metres back, degrees

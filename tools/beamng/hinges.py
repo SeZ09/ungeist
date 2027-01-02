@@ -11,7 +11,7 @@ from vectors import dot, turned, unit
 
 MASS = {**{f"door_{d}": 15.0 for d in ("fl", "fr", "rl", "rr")}, "bonnet": 14.0, "boot": 12.0, "tailgate": 24.0}
 # Newtons one beam carries before its group lets go: latch, hinge.
-HOLD = {"door": (6000, 8000), "bonnet": (5000, 6000), "boot": (8000, 7000), "tailgate": (6000, 9000)}
+HOLD = {"door": (6000, 9000), "bonnet": (7000, 6000), "boot": (8000, 7000), "tailgate": (6000, 9000)}
 PIN = 1.3                                                   # kg of the nodes at hinges and latches
 NEAR = 48                                                   # cm; nodes further apart only get a light brace
 SKIN = {"beamSpring": 130000, "beamDamp": 30, "beamDeform": 2400}
@@ -209,14 +209,16 @@ def rows_of(n, h, shell, world, anchors, struts):
         nodes += ['\t\t\t{"group":""},', *map(row, apart)]
     beams.append(f'\t\t\t{options(beamStrength="FLT_MAX", breakGroup="", breakGroupType=0)},')
     beams += [f'\t\t\t["{a}", "{b}", {{{", ".join(f"{chr(34)}{k}{chr(34)}:{v:.0f}" for k, v in how.items())}}}],' for a, b, how in h.beams()]
+    # A door comes off whole: with one hinge gone it would dangle from the other. A lid may hang by a corner.
+    low, up = (h.hinges[0], h.hinges[0]) if n.startswith("door") else h.hinges
     for x in h.hinges:                                  # the hinges pull on the frame, not only on the outer sheet
-        beams.append(f'\t\t\t{options(beamStrength=hinge, beamDeform=1.2 * hinge, breakGroup=x, beamSpring=190000, beamDamp=90)},')
+        beams.append(f'\t\t\t{options(beamStrength=hinge, beamDeform=1.2 * hinge, breakGroup=low if x == h.hinges[0] else up, beamSpring=190000, beamDamp=90)},')
         frame = {k: p for k, p in shell.items() if k[0] == "a" and math.dist(p, h.nodes[x]) < 0.95}
         hold = anchors(h.nodes[x], shell, 6)
         hold += [k for k in sorted(frame, key=lambda k: math.dist(frame[k], h.nodes[x])) if k not in hold][:4]
         beams += [f'\t\t\t["{x}", "{s}", {{  }}],' for s in hold]
     # The rubber around the opening: pushes only, a little compressed when shut. Goes with the hinges.
-    beams.append(f'\t\t\t{options(beamStrength="FLT_MAX", beamDeform=9000, breakGroup=h.hinges[0], breakGroupType=1, beamSpring=60000, beamDamp=180, beamType="|SUPPORT", beamLongBound=20, beamPrecompression=1.0)},')
+    beams.append(f'\t\t\t{options(beamStrength="FLT_MAX", beamDeform=9000, breakGroup=low, breakGroupType=1, beamSpring=60000, beamDamp=180, beamType="|SUPPORT", beamLongBound=20, beamPrecompression=1.0)},')
     beams += [f'\t\t\t["{a}", "{s}", {{  }}],' for a, s in h.rests(shell)]
     # Friction without a spring: calms the shut panel. The controller takes it away while a door hangs free; it goes with the latch.
     beams.append(f'\t\t\t{options(beamType="|NORMAL", beamLongBound=1, beamPrecompression=1, beamSpring=0, beamDamp=CALM, breakGroup=g + "_latch")},')
@@ -233,7 +235,7 @@ def rows_of(n, h, shell, world, anchors, struts):
         a, b, c = (v / l0 ** 2 for v in h.curve(node, shell[s]))
         rows.append(f'{{"{func}", {a:.7f}, {b:.7f}, {c:.7f}, {grow - 1:.5f}, {1 - shrink:.5f}}}')
         if stop:            # once the latch has burst: not past fully open. Lets go together with the upper hinge.
-            beams += [f'\t\t\t{options(beamStrength=1.3 * hinge, breakGroup=h.hinges[1], breakGroupType=0)}, '
+            beams += [f'\t\t\t{options(beamStrength=1.3 * hinge, breakGroup=up, breakGroupType=0)}, '
                       f'{{"beamType":"|BOUNDED","beamLongBound":{1.06 * lengths[-1] / l0 - 1:.5f},"beamShortBound":1}}, '
                       f'{{"beamSpring":0,"beamDamp":0,"beamLimitSpring":30000,"beamLimitDamp":150}},', f'\t\t\t["{node}", "{s}", {{  }}],']
     beams.append('\t\t\t{"beamType":"|NORMAL","beamLongBound":1,"beamShortBound":1,"beamLimitSpring":1,"beamLimitDamp":1}, {"breakGroupType":0},')

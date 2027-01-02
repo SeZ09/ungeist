@@ -100,9 +100,10 @@ def buckles(kit):
     nodes, rows, links = {}, [], []
     for s, at in kit.buckle.items():
         n = "belt_" + ("l" if s < 0 else "r")
+        at = (at[0], at[1], at[2] + 2.5)                    # where a hand reaches for it
         f = kit.Frame(kit.uid, n, kit.world(at), kit.world((1, 0, 0), True), kit.world((0, -1, 0), True))
         nodes |= f.nodes()
-        rows.append([f"scharf_{n}", *f.nodes(), "sphere", 0.05, zero, zero, zero, zero, {"mesh": f"{kit.uid}_seats_rear"}])
+        rows.append([f"scharf_{n}", *f.nodes(), "sphere", 0.06, zero, zero, zero, zero, {"mesh": f"{kit.uid}_seats_rear"}])
         links.append([f"scharf_{n}", "action0", f"scharf_{n}"])
     return kit.structure(nodes, {"weight": 0.1, "spring": 20000, "damp": 10, "deform": 10000, "strength": '"FLT_MAX"'}) + kit.triggers(rows, links)
 
@@ -115,6 +116,34 @@ def wav(sound, rate):
         w.setframerate(rate)
         w.writeframes((np.clip(sound, -1, 1) * 30000).astype("<i2").tobytes())
     return out.getvalue()
+
+
+def door_sounds(rate=44100):
+    """(opening, shutting) of a heavy door: the lock's claw, the rubber, the sheet metal behind the lining."""
+    rng = np.random.default_rng(200)
+    t = np.arange(int(0.62 * rate)) / rate
+
+    def band(x, lo, hi):
+        f = np.fft.rfftfreq(len(x), 1 / rate)
+        return np.fft.irfft(np.fft.rfft(x) / np.sqrt(1 + (lo / np.maximum(f, 1)) ** 6) / np.sqrt(1 + (f / hi) ** 6), len(x))
+
+    def hit(at, lo, hi, fade, loud, rise=0.0012):
+        s = np.maximum(0, t - at)
+        x = band(rng.normal(size=len(t)), lo, hi)
+        return loud * x / x.std() * np.minimum(1, s / rise) * np.exp(-s / fade) * (t >= at)
+
+    def ring(at, f, fade, loud, drop=0.0):
+        s = np.maximum(0, t - at)
+        return loud * np.sin(2 * np.pi * (f * s + drop * (1 - np.exp(-s / 0.02)))) * np.exp(-s / fade) * (t >= at) * np.minimum(1, s / 0.002)
+    shut = ring(0.012, 64, 0.085, 1.0, 1.2) + ring(0.012, 103, 0.060, 0.55) + ring(0.014, 171, 0.040, 0.30) + hit(0.010, 60, 420, 0.030, 0.30) + hit(0.008, 500, 1900, 0.010, 0.13)
+    shut += hit(0.031, 1100, 3600, 0.007, 0.10) + ring(0.031, 1320, 0.016, 0.05) + hit(0.046, 900, 2600, 0.009, 0.06) + hit(0.02, 200, 900, 0.07, 0.035)
+    lift = hit(0.004, 900, 3200, 0.006, 0.28) + ring(0.004, 1180, 0.012, 0.10) + hit(0.052, 300, 1500, 0.014, 0.42) + ring(0.054, 142, 0.030, 0.50) + ring(0.054, 88, 0.045, 0.45)
+    lift += hit(0.075, 250, 1100, 0.060, 0.07, 0.02)                                                     # the rubber lets go
+    out = []
+    for x, loud in ((lift, 0.55), (shut, 0.95)):
+        x = x * np.clip((t[-1] - t) / 0.05, 0, 1)
+        out.append(wav(x / np.abs(x).max() * loud, rate))
+    return out
 
 
 def tape(rate=22050, bpm=108, bars=16):

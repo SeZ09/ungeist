@@ -92,7 +92,8 @@ class Looks:
         self.white = glow.plain("white", "mi_plastic_matte_white")
         self.red = glow.plain("red", diffuseColor=[0.42, 0.015, 0.012, 1], roughnessFactor=0.45)
         self.steel = glow.plain("steel", diffuseColor=[0.30, 0.30, 0.31, 1], roughnessFactor=0.35, metallicFactor=1)
-        self.glass = {n: glow.plain(f"glass_{n}", GLASS) for n in ("windscreen", "rear", "door")}
+        self.glass = {n: glow.plain(f"glass_{n}", GLASS) for n in ("windscreen", "rear", "door", "door_in")}
+        self.glass_edge = glow.plain("glass_edge", diffuseColor=[0.10, 0.22, 0.18, 1], roughnessFactor=0.18)
         self.cracked = glow.plain("glass_cracked", GLASS, opacityMap="scharf_cracks_o.dds", opacityFactor=1,
                                   diffuseColor=[0.72, 0.78, 0.76, 1], roughnessFactor=0.35)
         self.film = lambda name, over, tint, thick, colour=None: glow.plain(name, GLASS, **({"diffuseMap": colour} if colour else {}), opacityMap=over, opacityFactor=thick, diffuseColor=[*tint, 1], roughnessFactor=0.95, metallicFactor=0)
@@ -386,6 +387,24 @@ def glass_axis(tris, axle):
     mid = ((foot + head) / 2, (lo + hi) / 2)
     y = sum(p[1] for p in pts) / len(pts)
     return (side * (mid[0] - radius * math.cos(lean)), y, mid[1] - radius * math.sin(lean)), side
+
+
+def both_sides(looks, tris):
+    """A door glass as it is seen from the seats as well: its inner face, and a ground edge that shows how far it is wound down.
+    The export has the outer face only, and the game does not draw a face from behind."""
+    way = lambda n: tuple(-0.42 * c for c in n)
+    inner = [(looks.glass["door_in"], [(tuple(a + b for a, b in zip(p, way(n))), tuple(-c for c in n), uv) for p, n, uv in reversed(t)]) for _, t in tris]
+    normal = {}
+    for _, t in tris:
+        for p, n, _ in t:
+            normal.setdefault(panels.key(p), n)
+    edge = []
+    for a, b in panels.border(tris).values():
+        na, nb = normal[panels.key(a)], normal[panels.key(b)]
+        q = (a, b, tuple(p + d for p, d in zip(b, way(nb))), tuple(p + d for p, d in zip(a, way(na))))
+        for f in (q, q[::-1]):
+            edge += panels.face(looks.glass_edge, *f)
+    return tris + inner + edge
 
 
 def fuses(pairs, group):

@@ -259,7 +259,7 @@ def small_scales(looks):
     out += band(W, ECON, ECON_R - .02, ECON_R + .02, -ECON_SWING, ECON_SWING)
     out += text(W, "l/100 km", REVS[0], REVS[1] - 1.42, .21, .036)
     cover = [(ECON[0] + x, ECON[1] + y) for x, y in solid.A(0, -.28, .62, .62, 5, 175, 16)]
-    out += loft(looks.gloss, [ring(cover, DIAL), ring(cover, DIAL + .30), None, ring([(ECON[0], ECON[1] - .22)] * len(cover), DIAL + .30)], closed=False)
+    out += loft(looks.gloss, [ring(cover, DIAL), ring(cover, DIAL + .16), None, ring([(ECON[0], ECON[1] - .22)] * len(cover), DIAL + .16)], closed=False)
     return out
 
 
@@ -310,7 +310,7 @@ def build(looks):
     faces = {n: scales(looks, *f) for n, f in FACES.items()}
     dials = {"speed": (SPEED, needle(looks, SPEED, START, BIG - .55, .74)), "revs": (REVS, needle(looks, REVS, START, BIG - .55, .74)),
              "fuel": (FUEL, needle(looks, FUEL, -SWING, SMALL - .42, .42, wide=.13)), "temp": (TEMP, needle(looks, TEMP, -SWING, SMALL - .42, .42, wide=.13)),
-             "econ": (ECON, needle(looks, ECON, -ECON_SWING, ECON_R - .02, .16, wide=.09, base=DIAL - .12))}
+             "econ": (ECON, needle(looks, ECON, -ECON_SWING, ECON_R - .02, .16, wide=.12, base=DIAL))}
     drums = {f"odo_{i}": (c, drum(looks, c)) for i, c in enumerate(ODOMETER)} | {f"trip_{i}": (c, drum(looks, c, i == 3)) for i, c in enumerate(TRIP)}
     return fixed, faces, dials, drums, peg(looks)
 

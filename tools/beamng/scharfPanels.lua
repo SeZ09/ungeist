@@ -6,18 +6,23 @@ M.type = "auxiliary"
 
 --PANELS--
 local SOUND = {
-  door = {"event:>Vehicle>Latches>Door>80s_open", "event:>Vehicle>Latches>Door>80s_close"},
+  door = {"vehicles/ungeist_scharf/sounds/door_open.wav", "vehicles/ungeist_scharf/sounds/door_close.wav"},      -- our own: the game has no fitting event
   bonnet = {"event:>Vehicle>Latches>Hood>90s_01_open_hood", "event:>Vehicle>Latches>Hood>90s_01_close"},
   boot = {"event:>Vehicle>Latches>Trunk>90s_01_open", "event:>Vehicle>Latches>Trunk>90s_01_close"},
 }
+local own, DOOR_LOUD = {}, 1.0            -- sources made for our own sounds
 local nodeOf = {}                        -- where each panel's latch is
 local state = {}
 local frame = {}                         -- the nodes a panel is made of, with their distances when new
 local grip = {}                          -- the beams that hold a panel: actuators and friction
+local root = {}                          -- a beam of each door's hinges, to see whether the door is still on them
+local TORN = 1.5                         -- a hinge beam this much longer than new is gone
 local struts = {}                        -- the two ends of a gas strut
 local STUCK = {door = 0.09, lid = 0.14}  -- metres of bending
 local FREE = 0.10                        -- of the actuators' damping is left in a door that hangs free
 local GRASP = 0.35                       -- seconds until a door that hung free is held again
+local MOVE, EASE = 0.28, 0.12             -- while a panel moves: the actuators' stiffness, and the friction that is left. A slow computer moves them in jumps
+local SLOW = 1 / 30                      -- seconds: a longer frame does not make a longer jump
 local CATCH, AWAY = 4, 12                -- degrees: a free door latches below this, once it has been further open than that
 
 local function approach(value, target, step)
@@ -27,8 +32,21 @@ end
 
 -- Sounds are an extra: nothing else may stop because the game does not know one.
 local function sound(name, closing)
-  if not (sounds and sounds.playSoundOnceFollowNode) then return end
+  if not (obj and sounds and sounds.playSoundOnceFollowNode) then return end
   local pair = SOUND[name] or SOUND.door
+  if pair == SOUND.door then
+    local key = name .. (closing and "2" or "1")
+    if own[key] == nil and obj.createSFXSource then
+      local ok, made = pcall(obj.createSFXSource, obj, pair[closing and 2 or 1], "AudioDefault3D", "scharf" .. key, nodeOf[name] or 0)
+      own[key] = ok and made or false
+    end
+    if own[key] then
+      pcall(obj.setVolume, obj, own[key], DOOR_LOUD)
+      pcall(obj.stopSFX, obj, own[key])
+      pcall(obj.playSFX, obj, own[key])
+    end
+    return
+  end
   pcall(sounds.playSoundOnceFollowNode, pair[closing and 2 or 1], nodeOf[name] or 0, 1)
 end
 
@@ -59,6 +77,16 @@ local function hold(name, much)
   s.held, s.free = much, much < 1
   for _, b in ipairs(g) do
     obj:setBeamSpringDamp(b.cid, b.spring * much, b.damp * (b.spring > 0 and math.max(much, FREE) or much), -1, -1)
+  end
+end
+
+-- On the way the actuators give a little, so that no jump of theirs can tear the latch.
+local function moving(name, on)
+  local g, s = grip[name], state[name]
+  if not g or s.moving == on then return end
+  s.moving = on
+  for _, b in ipairs(g) do
+    obj:setBeamSpringDamp(b.cid, b.spring * (on and MOVE or 1), b.damp * (on and (b.spring > 0 and 1 or EASE) or 1), -1, -1)
   end
 end
 
@@ -93,18 +121,31 @@ local function updateGFX(dt)
         follow(name, p, at)
         s.away = s.away or at > AWAY
         if s.away and at < CATCH then s.target = 0 end
-        if s.target == 0 then hold(name, math.min(1, s.held + dt / GRASP)) end
+        if s.target == 0 then
+          hold(name, math.min(MOVE, s.held + dt * MOVE / GRASP))
+          if s.held >= MOVE then s.free, s.held = false, 1; moving(name, true) end
+        end
       else
         hold(name, 1)
       end
     elseif s.now ~= s.target then
       if s.now == 0 then sound(name, false) end
-      s.now = approach(s.now, s.target, dt / p.time)
+      pcall(moving, name, true)
+      s.now = approach(s.now, s.target, math.min(dt, SLOW) / p.time)
       if s.now == 0 then sound(name, true) end
       place(name, p)
+      if s.now == s.target then pcall(moving, name, false) end
       if s.now == 1 and name:find("^door") then
         s.away = false
         pcall(hold, name, 0)
+      end
+    end
+    -- A door torn off its hinges does not go on hanging by its latch.
+    if root[name] and not s.torn then
+      local ok, long = pcall(apart, root[name].id1, root[name].id2)
+      if ok and long > root[name].rest * TORN then
+        s.torn = true
+        for _, b in ipairs(grip[name] or {}) do pcall(function() obj:breakBeam(b.cid) end) end
       end
     end
     -- A strut without its panel, or pulled out too far, is gone.
@@ -146,7 +187,7 @@ end
 
 local function toggle(name)
   local s = state[name]
-  if not s then return end
+  if not s or s.torn then return end
   if s.target == 1 then s.target = 0 else open(name) end
 end
 
@@ -160,6 +201,7 @@ end
 local function reset()
   for name, p in pairs(PANELS) do
     if state[name] and state[name].free then pcall(hold, name, 1) end
+    if state[name] and state[name].moving then pcall(moving, name, false) end
     state[name] = {now = 0, target = 0, free = false, held = 1}
     electrics.values["scharf_gone_" .. name] = 0
     place(name, p)
@@ -176,7 +218,7 @@ local function init()
     if n.name == "scharf_tail_ra0r" then PANELS.boot = TAILGATE.boot end      -- the estate
   end
   local names, byCid = {}, {}
-  frame, grip, struts = {}, {}, {}
+  frame, grip, struts, root = {}, {}, {}, {}
   for name in pairs(PANELS) do names["scharf_" .. name .. "_h"] = name end
   for _, n in pairs(nodes) do
     if n.cid then byCid[n.cid] = n end
@@ -202,7 +244,12 @@ local function init()
     for _, b in pairs(v.data.beams or {}) do all[#all + 1] = b end
     for _, h in pairs(v.data.hydros or {}) do if type(h.beam) == "table" then all[#all + 1] = h.beam end end
     for _, b in ipairs(all) do
-      local name = type(b.breakGroup) == "string" and b.breakGroup:match("^scharf_(door_%a+)_latch$")
+      local hung = type(b.breakGroup) == "string" and b.breakGroup:match("^scharf_(door_%a+)_x$")
+      if hung and PANELS[hung] and byCid[b.id1] and byCid[b.id2] and (tonumber(b.beamSpring) or 0) > 150000 then
+        local long = far(byCid[b.id1], byCid[b.id2])
+        if not root[hung] or long < root[hung].rest then root[hung] = {id1 = b.id1, id2 = b.id2, rest = long} end
+      end
+      local name = type(b.breakGroup) == "string" and b.breakGroup:match("^scharf_([%w_]+)_latch$")
       if name and PANELS[name] and b.cid and not known[b.cid] and byCid[b.id1] and byCid[b.id2] then
         known[b.cid] = true
         found[name] = found[name] or {}

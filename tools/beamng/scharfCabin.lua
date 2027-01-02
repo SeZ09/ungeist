@@ -5,6 +5,7 @@ local M = {}
 M.type = "auxiliary"
 
 local THROW, GATE, STEP = 8, 5, 0.5      -- degrees fore-aft, degrees per gate, see GATE_STEP in cabin.py
+local GAITER = {0.16, 0.34, 0.54, 0.77}  -- how much of the lever's way each slice of its gaiter goes, see controls.py
 local KEY = {[0] = 0, 25, 50, 80}        -- degrees for off, accessory, on, starter
 local WIPER_TIME = {1.6, 1.0}            -- seconds per stroke and back
 local WIPER_NAME = {[0] = "off", "slow", "fast"}
@@ -18,7 +19,7 @@ local sequential, engine
 local LAMPS = {"low", "fog", "bulb", "reserve", "door", "belt", "oil", "battery", "brake", "temp", "stop", "washer", "abs", "left", "high", "right"}
 local TANK, RESERVE = 60, 0.12           -- litres, share of the tank
 local ECON_TOP, ECON_STEP = 40, 0.25     -- litres per 100 km at the end of the scale, seconds per reading
-local ECON_WAY = 250                     -- metres the gauge averages over, so that it settles instead of hitting its end
+local ECON_WAY = 45                      -- metres the gauge averages over: short enough to follow the right foot
 local BULB_CHECK = 3                     -- seconds
 local switches = {rear_fog = 0, front_wiper = 0, window_fl = 0, window_fr = 0, window_rl = 0, window_rr = 0, dome = 0, sunroof = 0}
 local SWITCH_SPEED = {sunroof = 1.6}
@@ -37,7 +38,7 @@ local driven, tripStart = 0, nil         -- metres, in case the game does not co
 local tripPeg = 0
 local rearFog, fan, lightSwitch = 0, 0, 0
 local econ, econWant, econTime, econFuel, econWay = 0, 0, 0, nil, 0
-local econUsed, econRoad = 0.0045, 50       -- litres and metres that still count: starts at 9 litres per 100 km
+local econUsed, econRoad = 0.0018, 20       -- litres and metres that still count: starts at 9 litres per 100 km
 
 --LAMPS--
 -- How far the sheet metal around a lamp may bend before it goes out, in metres.
@@ -93,6 +94,7 @@ local function moveStick(dt, e)
   end
   -- Positive tilts to the rear and to the right.
   e.scharf_stick = pack(throw * THROW, plane * GATE)
+  for i, share in ipairs(GAITER) do e["scharf_gaiter_" .. i] = pack(throw * THROW * share, plane * GATE * share) end
 end
 
 local function moveClock(e)
@@ -175,13 +177,25 @@ local function resetTrip()
   sound(CLICK, 0.3)
 end
 
+-- Litres in the tank: from the tank itself, because the value for the dashboard is rounded and smoothed.
+local function tankful(e)
+  local ok, litres = pcall(function()
+    local all
+    for _, s in pairs(energyStorage.getStorages()) do
+      if s.type == "fuelTank" and s.remainingVolume then all = (all or 0) + s.remainingVolume end
+    end
+    return all
+  end)
+  return ok and litres or (e.fuel or 0) * TANK
+end
+
 -- Consumption from what leaves the tank, averaged over the last stretch of road; it rests while standing still.
 local function gauges(dt, e, level)
   revs = revs + ((e.rpm or 0) - revs) * math.min(1, dt * 18)
   e.scharf_revs = level >= 1 and revs or 0
   fuel = approach(fuel, level >= 2 and (e.fuel or 0) or 0, dt * 0.6)
   e.scharf_fuel = fuel
-  local litres = (e.fuel or 0) * TANK
+  local litres = tankful(e)
   econFuel = econFuel or litres
   econTime, econWay = econTime + dt, econWay + math.abs(e.wheelspeed or 0) * dt
   if econTime >= ECON_STEP then
@@ -194,7 +208,7 @@ local function gauges(dt, e, level)
     end
     econTime, econWay, econFuel = 0, 0, litres
   end
-  econ = econ + ((math.abs(e.wheelspeed or 0) > 1.5 and econWant or 0) - econ) * math.min(1, dt * 1.5)
+  econ = econ + ((math.abs(e.wheelspeed or 0) > 1.5 and level >= 1 and econWant or 0) - econ) * math.min(1, dt * 3)
   e.scharf_econ = econ
 end
 
@@ -445,7 +459,7 @@ local function reset()
   moving, checkTime, radio, climate = {}, BULB_CHECK, 0, 0
   revs, fuel, tripPeg, rearFog = 0, 0, 0, 0
   econ, econWant, econTime, econFuel, econWay = 0, 0, 0, nil, 0
-  econUsed, econRoad, domeTime = 0.0045, 50, 0
+  econUsed, econRoad, domeTime = 0.0018, 20, 0
   board.time, board.way, board.moving, board.used, board.fuel, board.shown = 1, 0, 0, 0, nil, {}
   for _, c in ipairs(corners) do c.bent = 0 end
   for _, l in ipairs(lamps) do l.on = 1 end

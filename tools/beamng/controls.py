@@ -35,9 +35,6 @@ def stitches(looks, path, normals, long=0.20, gap=0.12, wide=0.05, lift=0.03):
     return out
 
 
-TILT = 0.20                                                 # the knob leans towards the driver, and so does the lever's upper end
-
-
 def knob(stick, looks, shift):
     """A leather knob on its lever, with the shift pattern let into the cap. Lever, collar and knob share one axis.
     Returns it and how far the lever leans for every centimetre up."""
@@ -48,7 +45,8 @@ def knob(stick, looks, shift):
     pts = [p for _, t in ball for p, _, _ in t]
     x, y, z = ((min(c) + max(c)) / 2 for c in zip(*pts))
     x, z = 0.0, z - 0.3
-    axis = unit((0, -TILT, 1))
+    axis = unit((0, y - LEVER_Y, z - 43.5))                 # one straight line from the pivot through the knob
+    lean = (y - LEVER_Y) / (z - 43.5)
     p = Panel((x, y, z), (1, 0, 0), unit(cross(axis, (1, 0, 0))))
     ring = lambda r, n: p.ring([(u, v * 1.04) for u, v in solid.circle(0, 0, r, 40)], n)
     shape = [(0.92, -2.62), (1.06, -2.50), (1.16, -2.20), (1.32, -1.65), (1.58, -0.95), (1.86, -0.20), (2.05, 0.50), (2.12, 1.05), (2.06, 1.50), (1.92, 1.78), (1.80, 1.86)]
@@ -67,39 +65,46 @@ def knob(stick, looks, shift):
         seam.append(p.at(0, -r0 * 1.04, n0))
         normals.append(unit(tuple(-a * (n1 - n0) - b * (r1 - r0) for a, b in zip(p.u, p.n))))
     out += stitches(looks, seam, normals, 0.17, 0.11, 0.035, 0.02)
-    foot, head = (x, LEVER_Y, 44.5), p.at(0, 0, -2.9)
-    bend = p.at(0, 0, -6.0)
-    slope = (bend[1] - foot[1]) / (bend[2] - foot[2])
-    return out + solid.hose(looks.satin, [foot, solid.mix(foot, bend, 0.6), bend, head], 0.50, 16, 4), slope
+    foot, head = (x, LEVER_Y + lean * 1.0, 44.5), p.at(0, 0, -2.9)
+    return out + solid.hose(looks.satin, [foot, solid.mix(foot, head, 0.5), head], 0.50, 16, 4), lean
+
+
+SLICES = (0.0, 0.16, 0.34, 0.54, 0.77, 1.0)                 # of the lever's way, from the foot to the neck; also in scharfCabin.lua
 
 
 def gaiter(looks, slope):
-    """Soft leather, sewn at the corners, gathered around the lever. It moves with the lever: its foot lies under the frame."""
+    """Soft leather, sewn at the corners, gathered around the lever. Its foot stays under the frame, its neck goes with the
+    lever: it is made of SLICES, each of which takes a larger share of the lever's way than the one below. Returns them."""
     wide, deep, low, high = GAITER
-    sides, steps, rings = 56, 22, []
+    sides = 48
 
-    def on(t, a):
+    def on(t, a, tuck=0.0):
         c, s = math.cos(a), math.sin(a)
         e = 0.30 + 0.70 * min(1, t * 1.25) ** 0.8           # from a rounded square to round
         body = 1 - 0.82 * t ** 0.85 + 0.06 * math.sin(math.pi * min(1, t * 1.15))
         folds = 0.13 * math.sin(math.pi * min(1, t / 0.96)) ** 0.7
         roll = 0.13 * math.sin(2 * math.pi * (3.2 * t + 0.10 * math.cos(2 * a) + 0.05 * math.sin(5 * a))) * min(1, max(0, (t - 0.12) * 4)) * max(0, 1 - t ** 6)
         k = roll + folds * 0.5 * math.cos(4 * a) + 0.05 * math.sin(7 * a + 5 * t) * folds * 6
-        u = (wide * body + k) * math.copysign(abs(c) ** e, c)
-        v = (deep * body + k) * math.copysign(abs(s) ** e, s)
+        u = (wide * body + k - tuck) * math.copysign(abs(c) ** e, c)
+        v = (deep * body + k - tuck) * math.copysign(abs(s) ** e, s)
         up = low + (high - low) * (t ** 0.88)
         return u, LEVER_Y + v + slope * (up - 44.5) * t, up
-    for i in range(steps + 1):
-        rings.append([on(i / steps, 2 * math.pi * k / sides) for k in range(sides)])
-    out = loft(looks.boot, rings)
-    for q in (1, 3, 5, 7):
-        a = q * math.pi / 4
-        path = [on(i / 40, a) for i in range(37)]
-        way = unit((math.cos(a), math.sin(a), 0.35))
-        out += stitches(looks, path, [way] * 36, 0.22, 0.13, 0.035, 0.03)
+    count, slices = len(SLICES), []
+    seams = [[on(i / 40, q * math.pi / 4) for i in range(37)] for q in (1, 3, 5, 7)]
+    for j in range(count):
+        t0, t1 = j / count, (j + 1) / count
+        inside = [[on(t0 - 0.035, 2 * math.pi * k / sides, 0.30) for k in range(sides)]] if j else []       # tucked into the slice below
+        part = loft(looks.boot, inside + [[on(t0 + (t1 - t0) * i / 5, 2 * math.pi * k / sides) for k in range(sides)] for i in range(6)])
+        for q, path in zip((1, 3, 5, 7), seams):
+            a = q * math.pi / 4
+            way = unit((math.cos(a), math.sin(a), 0.35))
+            piece = [p for i, p in enumerate(path) if t0 - 1e-6 <= i / 40 <= t1 + 1e-6]
+            part += stitches(looks, piece, [way] * (len(piece) - 1), 0.22, 0.13, 0.035, 0.03) if len(piece) > 1 else []
+        slices.append(part)
     back = slope * (high - 44.5)
     neck = lambda r, z: [(r * math.cos(a), LEVER_Y + back + r * math.sin(a), z) for a in (2 * math.pi * k / 24 for k in range(24))]
-    return out + loft(looks.satin, [neck(0.95, high - 0.5), neck(1.02, high - 0.3), neck(1.02, high + 0.15), neck(0.90, high + 0.32), neck(0.44, high + 0.36)])
+    slices[-1] += loft(looks.satin, [neck(0.95, high - 0.5), neck(1.02, high - 0.3), neck(1.02, high + 0.15), neck(0.90, high + 0.32), neck(0.44, high + 0.36)])
+    return slices
 
 
 def frame(looks):
@@ -112,6 +117,33 @@ def frame(looks):
 
 BRAKE_X, BRAKE_Y = -2.1, (15.0, 23.4)                        # the handbrake's slot in the console
 BRAKE_AT = (-2.1, 17.6, 43.0)                                # where its lever turns
+
+
+KEYHOLE = (-23.6, 55.65, 61.2)                              # the lock's face; the key turns around this line to the right
+
+
+def key(looks):
+    """One key, pushed home: a short stretch of blade, a flat head with a hole, and a leather tag on its ring."""
+    x, y, z = KEYHOLE
+    out = solid.case(looks.satin, (x - 1.0, y - 0.11, z - 0.42), (x + 1.1, y + 0.11, z + 0.42), 0.1, 0.03, 2)
+    head = [(x + 0.9 + a, z + b) for a, b in ((0, -0.62), (0.5, -1.15), (1.5, -1.45), (2.6, -1.15), (3.0, 0.0), (2.6, 1.15), (1.5, 1.45), (0.5, 1.15), (0, 0.62))]
+    c = (x + 2.3, z)
+    smooth = [p[:2] for p in curve([(*p, 0.0) for p in head + head[:1]], 4)][:-1]
+    eye = [(x + 3.25 + 0.30 * math.cos(a), z + 0.30 * math.sin(a)) for a in (2 * math.pi * k / 16 for k in range(16))]
+    ring = lambda s, d: [(c[0] + (a - c[0]) * s, y + d, c[1] + (b - c[1]) * s) for a, b in smooth]
+    shell = loft(looks.vinyl, [ring(0.90, -0.34), ring(0.985, -0.27), ring(1.0, -0.12), ring(1.0, 0.12), ring(0.985, 0.27), ring(0.90, 0.34)])
+    middle = lambda p: (c[0], p[1], c[1])
+    if sum(dot(n, solid.sub(p, middle(p))) for _, t in shell for p, n, _ in t) < 0:
+        shell = [(m, [(p, tuple(-k for k in n), uv) for p, n, uv in reversed(t)]) for m, t in shell]
+    out += shell
+    for s in (-1, 1):
+        rim = ring(0.90, 0.34 * s)
+        cap = solid.disc(looks.vinyl, rim)
+        out += cap if cap[0][1][0][1][1] * s > 0 else solid.disc(looks.vinyl, rim[::-1])
+        spot = [(x + 2.1 + 0.62 * math.cos(a), y + 0.35 * s, z + 0.62 * math.sin(a)) for a in (2 * math.pi * k / 24 for k in range(24))]
+        cap = solid.disc(looks.chrome, spot)
+        out += cap if cap[0][1][0][1][1] * s > 0 else solid.disc(looks.chrome, spot[::-1])
+    return out
 
 
 def handbrake(looks):
