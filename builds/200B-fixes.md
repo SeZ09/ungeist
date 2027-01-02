@@ -43,56 +43,56 @@ Test of version 13. These apply to every car on the body. Done in version 14, wh
 
 # Second list, 2 January 2027 (test of version 16)
 
-Collected, not built yet; the owner is still adding to it. Causes marked "likely" are not proven.
+Done in version 17, which waits for the owner's test: everything was checked in renders, a crash simulation and a run of the script code, not in the game. Causes marked "likely" were never proven, so those fixes may miss. Bold: what was done.
 
-**Why these were missed:** the viewer in `tools/beamng/check/` drew both sides of every surface, the game only draws the front. Holes and hollow parts looked solid. With back sides hidden it shows the black band across the boot exactly as in the game. Fix the viewer first.
+**Why these were missed:** the viewer in `tools/beamng/check/` drew both sides of every surface, the game only draws the front. Holes and hollow parts looked solid. With back sides hidden it shows the black band across the boot exactly as in the game. The viewer now hides back sides too.
 
-1. Boot: where the chrome line was there is an empty band. Cause: the sheet metal under the line was never there.
-2. Chrome line along the doors and wings: remove, and close the metal under it.
-3. Consumption gauge (l/100 km, under the revs; confirmed) does not work. Likely: its needle lies almost flush with the dial and sinks into it.
-4. Radio and heater lettering clips. Likely: it stands too little proud of the panel.
-5. Steering wheel floats: gap between its hub and the column.
-6. Two keys: one turns beside the lock, one sits too deep in the barrel. Keep one good key, in line.
-7. Gear lever: knob, lever and gaiter out of line; the gaiter moves as a whole and uncovers the console. Its foot has to stay, only the top may move.
-8. Windows move, but not seen from inside. Cause open.
-9. Window switches: the front pair works the rear windows and the other way round. Cause: rows swapped.
-10. Doors do not open from inside. Cause: the click point is about 60 cm behind the lever.
-11. Belt buckle: click point higher.
-12. Bonnet breaks every time it is opened: it reaches the top, breaks, falls shut and never opens again. Likely: the actuators that lift it are all that holds it, and they let go at the end of the swing.
-13. Torn doors stay connected at the middle. Likely: each hinge lets go on its own, so one can hold.
-14. Gap between grille and bonnet; the bonnet's edge is jagged.
-15. Bonnet ornament: its square foot floats above the metal.
-16. Front doors wobble while opening and closing.
-17. No door sounds, the boot's works. Likely: the name of the door sound does not exist in the game.
-18. Rear and front bumper: random cuts at the sides.
-19. New headlamps are mediocre, the grille too. Sketches first.
-20. No front number plate. It is in the mod and shows in the viewer; cause open.
-21. Seen in the same photos: shards in the front wheel arch, a burgundy piece behind the rear door handle, dark wedges on the windscreen pillar, a jagged piece beside the light switch.
+1. Boot: where the chrome line was there is an empty band. Cause: the sheet metal under the line was never there. **Sheet metal closed.**
+2. Chrome line along the doors and wings: remove, and close the metal under it. **Gone, metal closed.**
+3. Consumption gauge (l/100 km, under the revs; confirmed) does not work. Likely: its needle lies almost flush with the dial and sinks into it. **Needle stands clear of the dial.**
+4. Radio and heater lettering clips. Likely: it stands too little proud of the panel. **Raised off the panel.**
+5. Steering wheel floats: gap between its hub and the column. **Hub joins the column.**
+6. Two keys: one turns beside the lock, one sits too deep in the barrel. Keep one good key, in line. **One key, in line with the barrel.**
+7. Gear lever: knob, lever and gaiter out of line; the gaiter moves as a whole and uncovers the console. Its foot has to stay, only the top may move. **One axis; the gaiter's foot stays on the console.**
+8. Windows move, but not seen from inside. Cause open. **The glass is drawn from inside too.**
+9. Window switches: the front pair works the rear windows and the other way round. Cause: rows swapped. **Rows swapped back.**
+10. Doors do not open from inside. Cause: the click point is about 60 cm behind the lever. **Click point on the lever.**
+11. Belt buckle: click point higher. **Moved up.**
+12. Bonnet breaks every time it is opened: it reaches the top, breaks, falls shut and never opens again. Likely: the actuators that lift it are all that holds it, and they let go at the end of the swing. **The actuators give a little on the way and grip again at the end, and a slow frame no longer makes them jump. In the simulator it opens and shuts without a bent beam, also at 30 frames a second.**
+13. Torn doors stay connected at the middle. Likely: each hinge lets go on its own, so one can hold. **The two hinges let go together, and a door off its hinges lets go of its latch too.**
+14. Gap between grille and bonnet; the bonnet's edge is jagged. **Edge redrawn, gap closed.**
+15. Bonnet ornament: its square foot floats above the metal. **Foot sits on the metal.**
+16. Front doors wobble while opening and closing. **Same change as the bonnet: softer actuators with friction while moving.**
+17. No door sounds, the boot's works. Likely: the name of the door sound does not exist in the game. **Own sounds for opening and closing; the game has no fitting one.**
+18. Rear and front bumper: random cuts at the sides. **Sides redrawn in one piece.**
+19. New headlamps are mediocre, the grille too. Sketches first. **Sheet A is built: seven faces to choose from, A4 (Arrow) is the standard for now.**
+20. No front number plate. It is in the mod and shows in the viewer; cause open. **Own part with its own slot.**
+21. Seen in the same photos: shards in the front wheel arch, a burgundy piece behind the rear door handle, dark wedges on the windscreen pillar, a jagged piece beside the light switch. **All gone; the white sliver beside the pedals was the frame rail and is covered by the carpet.**
 
-From the list of open ideas the owner picked: mud that splashes up on the rally car; ribs under the bonnet; S30B wheels; door sounds and a louder cabin with something open; the second engine sound; glowing brake discs and the newer bulbs; headlamp wipers as an option; more sketches of fronts, rears and dashboards (not to be built yet).
+From the list of open ideas the owner picked: mud that splashes up on the rally car; ribs under the bonnet; S30B wheels; door sounds and a louder cabin with something open; the second engine sound; glowing brake discs and the newer bulbs; headlamp wipers as an option; more sketches of fronts, rears and dashboards. **All built:** the Rallye starts dusty and gathers mud on loose ground, water washes it off; a pressed frame around the bonnet's insulation; headlamp wipers on the 270B, running with the big wiper when the lamps are on; wind and engine louder with a window, door or the boot open; the second engine sound has less hiss; brake discs glow.
 
-Tyres: the 200B's grip is good and stays. The others use its tyre with 2 to 9 per cent more grip, far too little; the owner fitted the game's sport and rally tyres to the S30B and the Rallye. Idea: tyres as a separate part, so that the game's own fit our wheels.
+Tyres: the 200B's grip is good and stays. The others use its tyre with 2 to 9 per cent more grip, far too little; the owner fitted the game's sport and rally tyres to the S30B and the Rallye. **Six kinds of tyre are now a part of their own, front and rear.**
 
-Wolfrath Sturm: the boost gauge is bad.
+Wolfrath Sturm: the boost gauge is bad. **Three replacements: between the dials, on the windscreen pillar, or a panel with three gauges.**
 
 ## Added the same day
 
-22. Lettering on the boot ("200B" and the others): new typeface. Sketches first.
-23. 200B Automatic: "Auto" beside the name on the boot; a better looking selector.
-24. S30B: the blue of the 200B Travel's cabin instead of black.
-25. Modellpflege of 1986: differs too little, the owner only noticed the digital clock. New ideas needed; head and tail lamps wrap around the body.
-26. Bright dots that float ahead of the headlamps. Cause: the patch moved the light sources ahead of the glass so that the lamp does not throw its own shadow; the game draws its glare there, in the air.
-27. Spoilers of the Sperber, Sturm and S30B: longer, over the wings too, not only on the lid.
-28. Exhausts of the Rauhfeld and the like: new from scratch, they look blocky. With back sides hidden the Rauhfeld's tips also show gaps.
-29. New instrument clusters for the Ornias and for Test 2.
-30. Pedals, gear knobs and other small cabin parts differ from model to model.
-31. Rallye: shift light; cabin in the manner of a real competition car (the owner's example: Ibishu BX with cage, bare doors, switch panel, tall shifter).
-32. Menu picture: the car faces left, all others in the game face right. Background white instead of the game's dark grey.
-33. The Sturm's turbocharger fits every engine but builds no boost there. Cause, read from the engine's code: the wastegate follows the pressure column of each engine's table, and that is zero boost for all engines except the Sturm's; the same column also caps the torque.
-34. More ways of charging: several turbochargers and a Kompressor, for every engine.
-35. Rev limit as a slider on the tuning screen, with a sensible upper end for each engine.
-36. Front camber as a slider. Cause: the Automation export has one only for the rear double wishbones; the front struts come without. Add it at the top of the strut, as with adjustable strut mounts.
-37. Cassette: better music, three to four times louder.
+22. Lettering on the boot ("200B" and the others): new typeface. Sketches first. **Six typefaces built; "Slanted" and the others are parts.**
+23. 200B Automatic: "Auto" beside the name on the boot; a better looking selector. **"Auto" on the boot; three selectors.**
+24. S30B: the blue of the 200B Travel's cabin instead of black. **Travel's blue in the sport fabric.**
+25. Modellpflege of 1986: differs too little, the owner only noticed the digital clock. New ideas needed; head and tail lamps wrap around the body. **Sheet B is built: B1 on the normal cars, B2 on the 273B Werk and the S30B, B3 as a part.**
+26. Bright dots that float ahead of the headlamps. Cause: the patch moved the light sources ahead of the glass so that the lamp does not throw its own shadow; the game draws its glare there, in the air. **Light sources moved back, from 9 cm to 1.7 cm ahead of the lamp glass, and a smaller glare.**
+27. Spoilers of the Sperber, Sturm and S30B: longer, over the wings too, not only on the lid. **All three run over the wings.**
+28. Exhausts of the Rauhfeld and the like: new from scratch, they look blocky. With back sides hidden the Rauhfeld's tips also show gaps. **Five new tail pipes with rolled edges.**
+29. New instrument clusters for the Ornias and for Test 2. **Digital cluster for the Ornias 200L, amber on black for the 200STX, cream dials in walnut for Test 2.**
+30. Pedals, gear knobs and other small cabin parts differ from model to model. **Seven levers, three selectors, four sets of pedals, a steering wheel for each sister car.**
+31. Rallye: shift light; cabin in the manner of a real competition car (the owner's example: Ibishu BX with cage, bare doors, switch panel, tall shifter). **Five-lamp shift light; co-driver's board with a running trip counter and stopwatch, switches, reading lamp, foot plate, bare pedals, tall lever.**
+32. Menu picture: the car faces left, all others in the game face right. Background white instead of the game's dark grey. **Faces right, on dark grey.**
+33. The Sturm's turbocharger fits every engine but builds no boost there. Cause, read from the engine's code: the wastegate follows the pressure column of each engine's table, and that is zero boost for all engines except the Sturm's; the same column also caps the torque. **The kit brings its own pressure.**
+34. More ways of charging: several turbochargers and a Kompressor, for every engine. **Small, Wolfrath and big turbocharger, and a Kompressor, each with a boost slider.**
+35. Rev limit as a slider on the tuning screen, with a sensible upper end for each engine. **Slider.**
+36. Front camber as a slider. Cause: the Automation export has one only for the rear double wishbones; the front struts come without. Add it at the top of the strut, as with adjustable strut mounts. **Slider.**
+37. Cassette: better music, three to four times louder. **Three new songs each for the Ungeist, the Ornias and Test 2, louder.**
 
 Decided: the S30B keeps its sport fabric, in the Travel's blue.
 
@@ -100,7 +100,7 @@ Decided: the S30B keeps its sport fabric, in the Travel's blue.
 
 ### Sketches for version 17, 2 January 2027
 
-Nothing is built yet. Eight sheets in `media/drafts/sketches-v17/`, drawn onto renders of version 16; the owner picks from them.
+Eight sheets in `media/drafts/sketches-v17/`, drawn onto renders of version 16. The owner wanted all of them built and tries them in the game; what does not please goes again.
 
 | Sheet | Contents |
 |---|---|

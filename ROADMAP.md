@@ -15,7 +15,7 @@
 
 ## In progress
 
-**Scharf 200B**: see the [build log](builds/200B.md). The patched BeamNG version (automatic, moving parts, opening panels, windows, new cockpit, working mirrors, engine bay, sounds, interior colours, accessories, trial front end, panels that break off, polished cabin and boot, new seats, airbag and belts, lamp damage, dirt and rust, clean crumpling, a new front and new mirrors, further cars from taxi and rally to the 270B, the first three tuner cars and the 1986 range with the S30B) and the 200B Black Edition made with it await their test drive; version 14 with the owner's [38 fixes](builds/200B-fixes.md) is next to be tested.
+**Scharf 200B**: see the [build log](builds/200B.md). The patched BeamNG version (automatic, moving parts, opening panels, windows, new cockpit, working mirrors, engine bay, sounds, interior colours, accessories, trial front end, panels that break off, polished cabin and boot, new seats, airbag and belts, lamp damage, dirt and rust, clean crumpling, a new front and new mirrors, further cars from taxi and rally to the 270B, the first three tuner cars and the 1986 range with the S30B) and the 200B Black Edition made with it await their test drive; version 17 with the owner's second [fix list](builds/200B-fixes.md) and all sketches as parts is next to be tested.
 
 **Scharf 270B**: see the [build log](builds/270B.md).
 
@@ -24,7 +24,7 @@
 ## Next
 
 1. Finish the 200B
-2. The rest of the B: 230B, 250B, 270B, TB, 300B, S350B, facelift, S500B, STB
+2. The rest of the B: 230B, 250B, 270B, TB, S350B, facelift, S500B, STB
 3. The A
 4. The F and K
 5. The S230A and its Evo versions, the S230CA Turbo, the S550CK
@@ -37,8 +37,8 @@ Suggested order: Pfeil 1500, Pfeil 2, Gleiter L, Brandt, Typ 4 Roadster, Typ 1, 
 
 Agreed on 1 January 2027; the mod is the owner's own for now and may be released one day. Always built for the latest BeamNG.
 
-1. Test of version 16: three fixes on every car, on top of the performance and polish of version 15 (decisions in [the notes](notes/conversation-notes.md))
-2. Decide what to take from 200B Test 1 and Test 2: fronts, rears, dashboards, the four-spoke wheel
+1. Test of version 17: the second fix list, and every sketch as a part
+2. Decide which faces, tails, letterings, spoilers and instruments stay, and take the rest out of the mod
 3. Later: the game's own driver, a light version for traffic
 4. After everything else is finished: career mode
 

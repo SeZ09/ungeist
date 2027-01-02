@@ -56,6 +56,7 @@ def main():
     e.ignitionLevel = 2
     drive(60, 30, 9.4)
     got = {}
+    assert abs(e.scharf_econ - 9.4) < 0.3, e.scharf_econ       # the needle below the rev counter
     for _ in range(6):
         drive(0.6, 30, 9.4)
         text, lit = shown()
