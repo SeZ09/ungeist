@@ -49,7 +49,7 @@ Collected, not built yet; the owner is still adding to it. Causes marked "likely
 
 1. Boot: where the chrome line was there is an empty band. Cause: the sheet metal under the line was never there.
 2. Chrome line along the doors and wings: remove, and close the metal under it.
-3. Consumption gauge does not work. Likely: its needle lies almost flush with the dial and sinks into it.
+3. Consumption gauge (l/100 km, under the revs; confirmed) does not work. Likely: its needle lies almost flush with the dial and sinks into it.
 4. Radio and heater lettering clips. Likely: it stands too little proud of the panel.
 5. Steering wheel floats: gap between its hub and the column.
 6. Two keys: one turns beside the lock, one sits too deep in the barrel. Keep one good key, in line.
@@ -58,7 +58,7 @@ Collected, not built yet; the owner is still adding to it. Causes marked "likely
 9. Window switches: the front pair works the rear windows and the other way round. Cause: rows swapped.
 10. Doors do not open from inside. Cause: the click point is about 60 cm behind the lever.
 11. Belt buckle: click point higher.
-12. Bonnet still breaks when opened.
+12. Bonnet breaks every time it is opened: it reaches the top, breaks, falls shut and never opens again. Likely: the actuators that lift it are all that holds it, and they let go at the end of the swing.
 13. Torn doors stay connected at the middle. Likely: each hinge lets go on its own, so one can hold.
 14. Gap between grille and bonnet; the bonnet's edge is jagged.
 15. Bonnet ornament: its square foot floats above the metal.
