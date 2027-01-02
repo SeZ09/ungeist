@@ -90,5 +90,27 @@ Wolfrath Sturm: the boost gauge is bad.
 32. Menu picture: the car faces left, all others in the game face right. Background white instead of the game's dark grey.
 33. The Sturm's turbocharger fits every engine but builds no boost there. Cause, read from the engine's code: the wastegate follows the pressure column of each engine's table, and that is zero boost for all engines except the Sturm's; the same column also caps the torque.
 34. More ways of charging: several turbochargers and a Kompressor, for every engine.
+35. Rev limit as a slider on the tuning screen, with a sensible upper end for each engine.
+36. Front camber as a slider. Cause: the Automation export has one only for the rear double wishbones; the front struts come without. Add it at the top of the strut, as with adjustable strut mounts.
+37. Cassette: better music, three to four times louder.
+
+Decided: the S30B keeps its sport fabric, in the Travel's blue.
 
 **References from the owner (screenshots, BeamNG's own cars):** Ibishu BX competition cabin and BX touring car of 1993; Ibishu Covet MR Turbo Evo, a homologation special, and the Covet's red cabin; ETK I-Series with body kit and its plain cabin (ours is to be more luxurious); Civetta Bolide, a more refined sports car cabin; Bruckell LeGran Sport S V6 of 1984.
+
+### Sketches for version 17, 2 January 2027
+
+Nothing is built yet. Eight sheets in `media/drafts/sketches-v17/`, drawn onto renders of version 16; the owner picks from them.
+
+| Sheet | Contents |
+|---|---|
+| A | Seven new faces for the 1982 car |
+| B | Three directions for the 1986 facelift, front and rear |
+| C | Obyzouth Ornias: comfort version and sport version |
+| D | Three directions for Test 2, front and rear |
+| E | Clusters for the Ornias and Test 2, boost gauge for the Sturm |
+| F | Six letterings for the boot badges, with "Auto" beside the name |
+| G | Longer spoilers for the S30B, Sperber and Sturm, new exhausts |
+| H | Gear levers, pedals and the rally shift light |
+
+"200L" and "200STX" on sheet C are working names.
