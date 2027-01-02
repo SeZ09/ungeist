@@ -44,6 +44,7 @@ Agreed on 1 January 2027; the mod is the owner's own for now and may be released
 
 ## Later
 
+- Recheck the three Ibishu advertisements once more Obyzouths exist ([notes](notes/conversation-notes.md))
 - Ungeist's answer to ETK's rally advertisement; the owner has an idea ([notes](notes/conversation-notes.md))
 - Race and time-trial versions
 - 230B, 230TB and 270TB in Automation (trials exist in the BeamNG version, see [270TB](builds/270TB.md))
