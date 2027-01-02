@@ -44,7 +44,6 @@ Agreed on 1 January 2027; the mod is the owner's own for now and may be released
 
 ## Later
 
-- Ungeist's answer to the two ETK advertisements ([notes](notes/conversation-notes.md))
 - Race and time-trial versions
 - 230B, 230TB and 270TB in Automation (trials exist in the BeamNG version, see [270TB](builds/270TB.md))
 - Sperber, Rauhfeld and Wolfrath cars in Automation (the B2 2.8, 3.4 and Sturm exist in the BeamNG version of the 200B)
