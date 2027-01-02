@@ -74,3 +74,14 @@ From the list of open ideas the owner picked: mud that splashes up on the rally 
 Tyres: the 200B's grip is good and stays. The others use its tyre with 2 to 9 per cent more grip, far too little; the owner fitted the game's sport and rally tyres to the S30B and the Rallye. Idea: tyres as a separate part, so that the game's own fit our wheels.
 
 Wolfrath Sturm: the boost gauge is bad.
+
+## Added the same day
+
+22. Lettering on the boot ("200B" and the others): new typeface. Sketches first.
+23. 200B Automatic: "Auto" beside the name on the boot; a better looking selector.
+24. S30B: the blue of the 200B Travel's cabin instead of black.
+25. Modellpflege of 1986: differs too little, the owner only noticed the digital clock. New ideas needed; head and tail lamps wrap around the body.
+26. Bright dots that float ahead of the headlamps. Cause: the patch moved the light sources ahead of the glass so that the lamp does not throw its own shadow; the game draws its glare there, in the air.
+27. Spoilers of the Sperber, Sturm and S30B: longer, over the wings too, not only on the lid.
+28. Exhausts of the Rauhfeld and the like: new from scratch, they look blocky. With back sides hidden the Rauhfeld's tips also show gaps.
+29. New instrument clusters for the Ornias and for Test 2.
