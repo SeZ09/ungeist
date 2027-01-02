@@ -85,3 +85,10 @@ Wolfrath Sturm: the boost gauge is bad.
 27. Spoilers of the Sperber, Sturm and S30B: longer, over the wings too, not only on the lid.
 28. Exhausts of the Rauhfeld and the like: new from scratch, they look blocky. With back sides hidden the Rauhfeld's tips also show gaps.
 29. New instrument clusters for the Ornias and for Test 2.
+30. Pedals, gear knobs and other small cabin parts differ from model to model.
+31. Rallye: shift light; cabin in the manner of a real competition car (the owner's example: Ibishu BX with cage, bare doors, switch panel, tall shifter).
+32. Menu picture: the car faces left, all others in the game face right. Background white instead of the game's dark grey.
+33. The Sturm's turbocharger fits every engine but builds no boost there. Cause, read from the engine's code: the wastegate follows the pressure column of each engine's table, and that is zero boost for all engines except the Sturm's; the same column also caps the torque.
+34. More ways of charging: several turbochargers and a Kompressor, for every engine.
+
+**References from the owner (screenshots, BeamNG's own cars):** Ibishu BX competition cabin and BX touring car of 1993; Ibishu Covet MR Turbo Evo, a homologation special, and the Covet's red cabin; ETK I-Series with body kit and its plain cabin (ours is to be more luxurious); Civetta Bolide, a more refined sports car cabin; Bruckell LeGran Sport S V6 of 1984.
