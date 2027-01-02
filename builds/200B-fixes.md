@@ -114,3 +114,8 @@ Eight sheets in `media/drafts/sketches-v17/`, drawn onto renders of version 16. 
 | H | Gear levers, pedals and the rally shift light |
 
 "200L" and "200STX" on sheet C are working names.
+
+## Seen in the owner's photos of version 17 (2027-01-02)
+
+- Rallye and Evo I: the bonnet louvres cover the first two letters of UNGEIST; the name needs to sit between them or in front of them.
+- Rallye and Evo I: the N of UNGEIST on the rear doors is hard to make out from a distance.
