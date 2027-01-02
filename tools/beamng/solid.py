@@ -292,13 +292,16 @@ def measure(text, high, gap=.24):
     return sum(GLYPHS[c][0] + gap for c in text) * high - gap * high
 
 
-def write(mat, text, x, y, high, wide, at, normal, gap=.24, middle=True):
-    """Text around (x, y): the centre, or the lower left corner."""
+def write(mat, text, x, y, high, wide, at, normal, gap=.24, middle=True, full=False):
+    """Text around (x, y): the centre, or the lower left corner. full: an N in three strokes, which keep their width in the sharp corners."""
     if middle:
         x, y = x - measure(text, high, gap) / 2, y - high / 2
     out = []
     for c in text:
         width, paths = GLYPHS[c]
+        if full and c == "N":
+            slant = wide / high * 0.5
+            paths = [[(0, 0), (0, 1)], [(slant * 0.3, 1 - slant), (width - slant * 0.3, slant)], [(width, 0), (width, 1)]]
         for path in paths:
             out += pen(mat, [(x + a * high, y + b * high) for a, b in path], wide, at, normal)
         x += (width + gap) * high

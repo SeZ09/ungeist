@@ -482,8 +482,10 @@ def main(src, dst):
     mopf_touring = part("scharf_kit_touring", "1986") | {n: v for n, v in mopf.items() if n != "scharf_kit"}
     if_sedan = part("scharf_look", "1986")
     for key, name, text, value, parts, colour, more in (
-            ("front", "200B Front Study", "Test of another face: upright blades in the grille between wide ribbed lamps.", 12900,
-             part("scharf_front", "test"), "Rauchsilber", {}),
+            ("test1", "200B Test 1", "A study, not part of the range. Black visor, red band across the rear, flowing dashboard, sport seats in grey cloth.", 12900,
+             part("scharf_front", "visor") | part("scharf_look", "band") | part("scharf_seats", "sport") | part("scharf_wheel", "sport") | part("scharf_dash", "flowing") | part("scharf_badge", "test1") | seats("graphite_cloth"), "Signalrot", {}),
+            ("test2", "200B Test 2", "A study, not part of the range. Standing chrome shield, arrow recess at the rear, one long instrument panel, cream and brown leather.", 12900,
+             part("scharf_front", "shield") | part("scharf_look", "arrow") | part("scharf_dash", "long") | part("scharf_wheel", "four") | part("scharf_badge", "test2") | seats("saddle_leather"), "Nachtblau", {}),
             ("travel", "200B Travel", "Steel wheels, roof rack with luggage, tow bar, mud flaps, yellow fog lamps and blue velour.", 13700,
              part("scharf_rack", "luggage") | part("scharf_tow", "ball") | part("scharf_flaps", "rubber") | part("scharf_fogs", "yellow") | seats("blue_cloth") | feet("steel"), "Elfenbein", {}),
             ("sport", "200B Sport", "Lower, stiffer springs, limited-slip differential, short final drive, fog lamps, black interior.", 14900,
@@ -554,7 +556,7 @@ def main(src, dst):
             continue
         values = more.pop("vars", {})
         row = dict(base, **{"Configuration": name, "Description": text, "Value": value, "defaultPaintName1": colour}, **more)
-        row["Config Type"] = {"police": "Police", "police86": "Police", "rally": "Race"}.get(key, "Custom" if key in ("sperber", "sturm", "rauhfeld", "handling", "front") else "Factory")
+        row["Config Type"] = {"police": "Police", "police86": "Police", "rally": "Race"}.get(key, "Custom" if key in ("sperber", "sturm", "rauhfeld", "handling", "test1", "test2") else "Factory")
         first, last = {"rally": (1983, 1985), "sturm": (1983, 1985), "sperber": (1984, 1985), "rauhfeld": (1984, 1985), "aged": (1996, 1996), "270tb": (1985, 1985), "230tb": (1985, 1985), **{k: (1986, 1989) for k in ("203b", "273b", "273tb", "taxi86", "police86", "s30b", "273w")}}.get(key, (1982, 1985))
         row["Years"] = {"min": first, "max": last}
         row["Weight/Power"] = round(row["Weight"] / row["Power"], 4)

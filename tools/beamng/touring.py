@@ -690,5 +690,6 @@ def look(uid, text):
             if part.count(a) != 1:
                 raise SystemExit(f"patch failed: estate trim, {a}")
             part = part.replace(a, b)
+        part = re.sub(rf'\t*\["{uid}_look_plate".*\n', "", part)     # the tailgate has its own
         out.append(part)
     return "{\n\t" + ",\n\t".join(out) + "\n}\n"

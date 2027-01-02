@@ -144,7 +144,8 @@ ALIKE = {
                                           "material_66_mi_plastic_matte_black material_93_mi_plastic_matte_black material_114_mi_roughplasticspline material_45_m_blackplastic "
                                           "material_26_fixturemat_blackplastic_001 material_44_black",
     "material_34_mi_plastic_matte": "material_37_mi_plastic_matte material_43_mi_plastic_matte material_87_mi_plastic_matte material_95_mi_plastic_matte material_58_panel_0",
-    "scharf_trim_black": "scharf_extra_black scharf_dash_key scharf_dash_face scharf_bay_black scharf_cluster_well scharf_cluster_board scharf_sign_ink",
+    "scharf_trim_black": "scharf_extra_black scharf_dash_key scharf_bay_black scharf_cluster_well scharf_cluster_board scharf_sign_ink",
+    "scharf_vinyl": "scharf_dash_face",
     "scharf_gap": "scharf_dash_deep scharf_cluster_dial scharf_cluster_window scharf_extra_hole scharf_rs_opening scharf_bay_rubber material_82_m_blackhole material_116_m_blackhole",
     "scharf_gloss_black": "scharf_dash_gloss scharf_rs_black scharf_cluster_hub scharf_bucket_shell",
     "material_3_chassis_steel": "material_4_m_seamsealer material_5_m_blackrubber material_113_m_blackrubber material_7_mi_suspensionpaintblack material_15_mi_suspensionpaintred "

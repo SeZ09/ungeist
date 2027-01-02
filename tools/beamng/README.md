@@ -21,6 +21,7 @@ Python 3 with numpy, scipy, Pillow and meshoptimizer. Two variables help while t
 | Sheet metal: panels that open, folding, breaking off | `panels.py`, `hinges.py`, `skins.py`, `crumple.py`, `scharfPanels.lua` |
 | Touring body | `touring.py` |
 | Front end, mirrors, handles, strips, screens | `front.py`, `mirrors.py`, `exterior.py`, `strips.py`, `finish.py` |
+| The two test cars: fronts and rears, dashboards | `study.py`, `dashes.py` |
 | Cockpit | `dash.py`, `cluster.py`, `wheel.py`, `controls.py`, `selector.py`, `scharfCabin.lua` |
 | Seats, doors, headliner, boot | `seats.py`, `trim.py`, `doors.py`, `trunk.py`, `cabin.py` |
 | Suspension as solid parts | `suspension.py` |

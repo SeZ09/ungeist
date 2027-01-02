@@ -37,8 +37,8 @@ Suggested order: Pfeil 1500, Pfeil 2, Gleiter L, Brandt, Typ 4 Roadster, Typ 1, 
 
 Agreed on 1 January 2027; the mod is the owner's own for now and may be released one day. Always built for the latest BeamNG.
 
-1. Test of version 15: performance, polish and fixes of the 200B (decisions in [the notes](notes/conversation-notes.md))
-2. Decide on the front study: keep, change or drop it
+1. Test of version 16: three fixes on every car, on top of the performance and polish of version 15 (decisions in [the notes](notes/conversation-notes.md))
+2. Decide what to take from 200B Test 1 and Test 2: fronts, rears, dashboards, the four-spoke wheel
 3. Later: the game's own driver, a light version for traffic
 4. After everything else is finished: career mode
 

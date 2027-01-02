@@ -80,7 +80,8 @@ class Looks:
     def __init__(self, glow, looks, dials):
         self.pad, self.dials, self.trim = looks.vinyl, dials, dials.ring
         self.hide = looks.hide
-        self.face = glow.plain("dash_face", diffuseColor=[0.020, 0.020, 0.021, 1], roughnessFactor=0.50)
+        self.face = glow.plain("dash_face", diffuseColor=[0.030, 0.030, 0.031, 1], roughnessFactor=0.55)     # lean.py turns it into the pad's grained plastic
+        looks.repeat[self.face] = looks.repeat[looks.vinyl]
         self.gloss = glow.plain("dash_gloss", diffuseColor=[0.010, 0.010, 0.011, 1], roughnessFactor=0.22)
         self.key = glow.plain("dash_key", diffuseColor=[0.032, 0.032, 0.034, 1], roughnessFactor=0.42)
         self.deep = glow.plain("dash_deep", diffuseColor=[0.004, 0.004, 0.004, 1], roughnessFactor=0.9)
@@ -105,7 +106,7 @@ def lip(x):
     return y - out - turn, z + 2.5, up, y - turn
 
 
-def pad(looks):
+def pad(looks, lip=lip):
     """From the windscreen over the edge to the panel."""
     xs = sorted({-END, END, *[-END + 2 * END * i / 90 for i in range(91)], *[k * 0.7 - 68.5 for k in range(26)], *[RIGHT + k * 0.7 for k in range(29)]})
     rings, ends = [], []
@@ -276,9 +277,9 @@ def vent_hole(u, v, w, h):
     return rounded(u - w / 2 + 0.3, v - h / 2 + 0.3, u + w / 2 - 0.3, v + h / 2 - 0.3, 0.35, 4)
 
 
-def vent(looks, p, u, v, w, h, depth=3.4):
+def vent(looks, p, u, v, w, h, depth=3.4, soft=0.6):
     """A square nozzle: frame, five blades, a comb of upright ones behind, a slider and a thumbwheel."""
-    edge = lambda g: rounded(u - w / 2 - g, v - h / 2 - g, u + w / 2 + g, v + h / 2 + g, 0.6 + g, 4)
+    edge = lambda g: rounded(u - w / 2 - g, v - h / 2 - g, u + w / 2 + g, v + h / 2 + g, soft + g, 4 if soft < 1 else 7)
     out = p.boss(looks.key, edge, [(0, 0), (0, 0.22), (0.10, 0.34), (0.26, 0.36), (0.40, 0.26), (0.46, -0.2), (0.46, -depth)])
     out += p.face(looks.deep, edge(-0.46), -depth)
     x0, x1, y0, y1 = u - w / 2 + 0.46, u + w / 2 - 1.35, v - h / 2 + 0.46, v + h / 2 - 0.46
@@ -320,7 +321,7 @@ def bar(mat, p, section, a, b, upright=False):
 
 # ---------------------------------------------------------------- centre stack
 
-def tower(looks):
+def tower(looks, foot_too=True):
     """The block itself, with openings for the vents."""
     mid = (LEFT + RIGHT) / 2
     row = stack("vents")
@@ -345,7 +346,7 @@ def tower(looks):
     out += plane.plate(looks.face, [local(*p) for p in face], holes, 0)
     for s in (-1, 1):
         out += vent(looks, row, s * 7.6, 0, 7.4, 6.4)
-    return out + bridge(looks)
+    return out + (bridge(looks) if foot_too else [])
 
 
 SHELF = 43.75                                               # its floor, just above the console's top
@@ -435,10 +436,10 @@ def plate(looks, p, w, h, mat):
     return p.boss(mat, shape, [(0, 0), (0, 0.24), (0.07, 0.33), (0.2, 0.36)]) + p.face(mat, shape(-0.2), 0.36)
 
 
-def radio(looks):
+def radio(looks, mat=None):
     """Cassette radio of the time: two knobs, a slot, six stations."""
     p, top = stack("radio"), 0.36
-    out = plate(looks, p, 18.4, 5.4, looks.gloss)
+    out = plate(looks, p, 18.4, 5.4, mat or looks.face)
     # Display.
     out += p.boss(looks.key, lambda g: rounded(-5.4 - g, 0.85 - g, 1.3 + g, 2.25 + g, 0.12 + g, 3), [(-0.1, top), (0, top + 0.08), (0, top - 0.02)])
     out += p.face(looks.deep, rounded(-5.4, 0.85, 1.3, 2.25, 0.12, 3), top + 0.01)
@@ -552,10 +553,10 @@ def knobs(looks):
     return out
 
 
-def light_switch(looks):
+def light_switch(looks, mat=None):
     """Its scale: off, side lamps, headlamps."""
     u, v = along(SWITCH[0]), SWITCH[1]
-    out = loft(looks.gloss, [FRONT.ring(circle(u, v, r, 48), n) for r, n in ((3.05, 0), (3.05, 0.07), (2.97, 0.10), (0, 0.10))])
+    out = loft(mat or looks.face, [FRONT.ring(circle(u, v, r, 48), n) for r, n in ((3.05, 0), (3.05, 0.07), (2.97, 0.10), (0, 0.10))])
     spot = lambda a, r=2.42: (u + r * math.sin(math.radians(a)), v + r * math.cos(math.radians(a)))
     out += FRONT.text(looks.white, "0", *spot(0), 0.42, 0.07, 0.115)
     side = [[(-.15, .4), *solid.A(-.15, 0, .5, .4, 90, -90, 8), (-.15, -.4), (-.15, .4)], [(-.4, .3), (-.85, .5)], [(-.45, 0), (-.95, 0)], [(-.4, -.3), (-.85, -.5)]]
@@ -649,10 +650,9 @@ def cap(looks, line, side):
 
 
 def build(looks, pivot, axis):
-    """(fixed parts, {knob: (pivot, axis, triangles)}, {stalk: triangles}, {stalk: pivot}, {hand: triangles}, glovebox lid)"""
+    """(what every dashboard has, the standard one's shells, {knob: (pivot, axis, triangles)}, {stalk: triangles}, {stalk: pivot}, {hand: triangles})"""
     top, ends = pad(looks)
-    fixed = top + knees(looks) + band(looks) + tower(looks) + dial_clock(looks) + radio(looks) + heater(looks) + ashtray(looks) + light_switch(looks)
-    fixed += cap(looks, ends[0], -1) + cap(looks, ends[1], 1)
+    shells = top + knees(looks) + band(looks) + tower(looks) + cap(looks, ends[0], -1) + cap(looks, ends[1], 1) + glovebox(looks)      # the glovebox stays shut
     shroud, at = column(looks, pivot, axis)
     levers, where = stalks(looks, at)
-    return fixed + shroud, knobs(looks), levers, where, hands(looks), glovebox(looks)
+    return dial_clock(looks) + heater(looks) + ashtray(looks) + shroud, shells, knobs(looks), levers, where, hands(looks)

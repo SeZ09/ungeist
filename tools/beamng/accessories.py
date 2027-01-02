@@ -193,7 +193,7 @@ SLOTS = (("scharf_front", "scharf_front_standard_{uid}", "Front End", True), ("s
          ("scharf_rack", "", "Roof Rack", False), ("scharf_tow", "", "Tow Bar", False), ("scharf_flaps", "", "Mud Flaps", False),
          ("scharf_sign", "", "Roof Sign or Beacon", False), ("scharf_guard", "", "Underbody Guard", False), ("scharf_equipment", "", "Cabin Equipment", False), ("scharf_livery", "", "Lettering and Foils", False), ("scharf_dirt", "", "Dirt", False),
          ("scharf_badge", "scharf_badge_standard_{uid}", "Badge", False), ("scharf_wood", "", "Wood Trim", False), ("scharf_computer", "", "On-Board Computer", False), ("scharf_dials", "scharf_dials_standard_{uid}", "Instruments", True), ("scharf_kit", "", "Body Kit", False),
-         ("scharf_wheel", "scharf_wheel_standard_{uid}", "Steering Wheel", True), ("scharf_dress", "scharf_dress_standard_{uid}", "Engine Cover", True), 
+         ("scharf_dash", "scharf_dash_standard_{uid}", "Dashboard", True), ("scharf_wheel", "scharf_wheel_standard_{uid}", "Steering Wheel", True), ("scharf_dress", "scharf_dress_standard_{uid}", "Engine Cover", True), 
          ("skin_interior", "", "Interior Colour", False), ("skin_plate", "", "Number Plates", False))
 
 
@@ -212,7 +212,7 @@ def parts(uid, glow, looks, paint, place, world, shell, anchors, fronts, grille,
     k = Looks(glow, looks, paint)
     looks.repeat |= k.repeat
     roof, bags = rack(k), luggage(k)
-    mesh = {"type_none": bay.type_text(looks.dark, "SCHARF B", "G SIX"), "front_mesh": fronts[0], "front_standard": fronts[1], "front_test": fronts[2], "front_black": [(looks.dark if m == looks.chrome else m, t) for m, t in fronts[1]], "rack": roof, "luggage": bags, "tow_bar": tow_bar(k), "mud_flaps": flaps(k),
+    mesh = {"type_none": bay.type_text(looks.dark, "SCHARF B", "G SIX"), "front_mesh": fronts[0], "front_standard": fronts[1], "front_visor": fronts[2], "front_shield": fronts[3][0] + fronts[4], "front_shield_bonnet": fronts[3][1], "front_black": [(looks.dark if m == looks.chrome else m, t) for m, t in fronts[1]], "rack": roof, "luggage": bags, "tow_bar": tow_bar(k), "mud_flaps": flaps(k),
             "fogs_white": fogs(k, "white"), "fogs_yellow": fogs(k, "yellow")}
     row = lambda n, group="CarBody": f'\t\t\t["{uid}_{n}", ["{group}"], [], {place}],\n'
     bumper = "scharf_trim_bumper_f"
@@ -221,7 +221,8 @@ def parts(uid, glow, looks, paint, place, world, shell, anchors, fronts, grille,
     table = [("scharf_front", "standard", "Standard Front", 0, row("front_standard"), ""),
              ("scharf_front", "mesh", "Square Mesh Grille and Fluted Lamps", 0, row("front_mesh") + f"\t\t\t{grille},\n", ""),
              ("scharf_front", "black", "Standard Front, Black", 0, row("front_black"), ""),
-             ("scharf_front", "test", "Front Study: Upright Blades, Wide Lamps", 0, row("front_test"), ""),
+             ("scharf_front", "visor", "Test 1: Black Visor", 0, row("front_visor"), ""),
+             ("scharf_front", "shield", "Test 2: Standing Shield, Wide Lamps", 0, row("front_shield") + row("front_shield_bonnet", "scharf_bonnet"), ""),
              ("scharf_rack", "chrome", "Chrome Roof Rack", 220, row("rack"), ""),
              ("scharf_rack", "luggage", "Chrome Roof Rack with Suitcases", 380, row("rack") + row("luggage"), ""),
              ("scharf_tow", "ball", "Tow Bar", 350, row("tow_bar"), ball),
@@ -259,6 +260,8 @@ INTERIORS = {"cream": ((0.800, 0.735, 0.610), (0.74, 0.66, 0.53), (0.45, 0.33, 0
              "black": ((0.055, 0.055, 0.058), (0.10, 0.10, 0.105), (0.16, 0.16, 0.165), (0.045, 0.045, 0.047), (0.62, 0.62, 0.64)),
              "blue": ((0.165, 0.200, 0.285), (0.19, 0.23, 0.34), (0.30, 0.35, 0.45), (0.050, 0.060, 0.085), (0.78, 0.85, 1.0)),
              "grey": ((0.330, 0.335, 0.345), (0.13, 0.13, 0.135), (0.30, 0.30, 0.31), (0.085, 0.086, 0.090), (0.88, 0.89, 0.92)),
+             "graphite": ((0.300, 0.306, 0.322), (0.090, 0.091, 0.096), (0.34, 0.05, 0.04), (0.040, 0.040, 0.042), (0.50, 0.51, 0.54)),
+             "saddle": ((0.800, 0.735, 0.610), (0.660, 0.420, 0.280), (0.62, 0.50, 0.34), (0.200, 0.135, 0.090), (1.0, 0.97, 0.88)),
              "werk": ((0.052, 0.052, 0.055), (0.10, 0.10, 0.105), (0.34, 0.05, 0.04), (0.040, 0.040, 0.042), (0.66, 0.36, 0.32)),
              "rennsport": ((0.052, 0.053, 0.058), (0.10, 0.10, 0.105), (0.05, 0.13, 0.42), (0.040, 0.040, 0.043), (0.40, 0.50, 0.72)),
              "beige": ((0.700, 0.600, 0.485), (0.60, 0.43, 0.31), (0.55, 0.46, 0.36), (0.200, 0.160, 0.120), (1.0, 0.92, 0.80)),
@@ -294,7 +297,8 @@ def interiors(uid, materials):
                 new[key] = mat
             if not all(count.values()):
                 raise SystemExit(f"patch failed: interior colours {count}")
-            title = f"{colour.title()} Leather" if stuff == "leather" else f"{colour.title()} Velour with Houndstooth"
+            named = {"saddle": "Cream and Brown"}.get(colour, colour.title())
+            title = f"{named} Leather" if stuff == "leather" else f"{named} Velour with Houndstooth"
             parts[f"scharf_interior_{colour}_{stuff}_{uid}"] = {
                 "information": {"authors": "SeZ09", "name": title, "value": 900 if stuff == "leather" else 150}, "slotType": "skin_interior", "skinName": skin}
     return parts, new

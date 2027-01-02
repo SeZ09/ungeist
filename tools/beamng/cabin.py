@@ -18,6 +18,7 @@ import controls
 import crumple
 import skins as nets
 import dash
+import dashes
 import dirt
 import doors
 import duty
@@ -32,6 +33,7 @@ import lighting
 import livery
 import mirrors
 import strips
+import study
 import panels
 import rally
 import rennsport
@@ -340,7 +342,7 @@ def build(uid, dae, main, glow):
     outer = exterior.Looks(glow, looks)
     exterior.clear(body)
     old_front, behind, *lamp_glass = front.take(body)
-    moulding, turned_knobs, levers, where, hands, lid = dash.build(dash_looks, pivot, axis)
+    moulding, dash_shells, turned_knobs, levers, where, hands = dash.build(dash_looks, pivot, axis)
     for n, deg in FIXED_KNOBS.items():
         moulding += turned_tris(turned_knobs[n][2], *turned_knobs[n][:2], -deg)
         del turned_knobs[n]
@@ -355,7 +357,6 @@ def build(uid, dae, main, glow):
     tape = dash.stack("radio")
     flap = dash.tape(dash_looks)
     frames["cassette"] = Frame(uid, "cassette", world(tape.at(0, -0.25, 0.4)), world(tape.n, True), RIGHTWARD)
-    moulding += lid                                         # the glovebox stays shut
     tris |= rockers(body)
     tris["rear_fog"] += symbol
     tris |= {n: body.part((x - 0.95, y - 1.85, 43.0), (x + 0.95, y + 1.85, 44.0)) for n, (x, y) in WINDOWS.items()}
@@ -373,7 +374,7 @@ def build(uid, dae, main, glow):
     rubber_line = strips.build(rubber_mat, ends["bumper_r"] + rest)
     fixed += rest + behind + underside.build(glow, looks) + safety.worn(looks, looks.belts, chairs + sport_seats, buckle)
     trim |= ends
-    opening["boot"] += finish.plate_lights(looks)
+    opening["boot"] = [t for t in opening["boot"] if t[0] != looks.chrome or min(p[2] for p, _, _ in t[1]) < 61] + finish.plate_lights(looks)     # without the chrome strip above the plate; its recess stays bright
     bright, lip = strips.chrome(outer.black, outer.black, body, [r for r, m in body.tags.items() if m == looks.chrome and r not in body.gone])
     fixed += lip
     for glass in screens.values():
@@ -437,7 +438,8 @@ def build(uid, dae, main, glow):
         add("key", "key", "scharf_key", 1, 0, 90, tris["key"]),
     ]
     props += instruments(uid, looks, world, frames, add, dials := cluster.build(dials))
-    main = steering(uid, main, mesh, looks, glow, emblem(dae, main))
+    eagle = emblem(dae, main)
+    main = steering(uid, main, mesh, looks, glow, eagle)
     for hand in ("h", "m", "s"):
         props.append(add(f"clock_{hand}", "clock", f"scharf_clock_{hand}", -1, 0, 360, hands[hand]))
     for n, ((x, y), on) in ROCKERS.items():
@@ -538,7 +540,7 @@ def build(uid, dae, main, glow):
     flex[f"{uid}_openings"], flex[f"{uid}_saloon_tail"], estate.skin = touring.shared(flex[f"{uid}_openings"], estate.skin + estate.close)
     behind_skin, saloon_inner, estate.inner = touring.shared(behind_skin, estate.inner)
     flex[f"{uid}_cluster"] = dials[0]
-    main, look = split_looks(uid, main, body, looks, opening, trim, grips)
+    main, look, lower_lid = split_looks(uid, main, body, looks, opening, trim, grips)
     look["CarBody"] += bright + line
     mesh |= screen_mesh
     mesh |= flex | {f"{uid}_{n}": t for n, t in opening.items()} | {f"{uid}_trim_{n}": t for n, t in trim.items()}
@@ -572,7 +574,10 @@ def build(uid, dae, main, glow):
     grille = re.search(rf'^\s*(\["{uid}_efixturetype__eft_grill4\w*", .*\]),?\s*$\n', main, re.M)
     main = main.replace(grille[0], "", 1)
     grille_row = re.sub(r"\"[^\"]*EFT_GRILL4\"", '"scharf_nose_grille"', grille[1])
-    fronts = old_front, *front.build(glow, looks, paint, *lamp_glass)
+    new_front, fk = front.build(glow, looks, paint, *lamp_glass)
+    sk = study.Looks(glow, looks, fk, paint)
+    fronts = old_front, new_front, study.visor(sk, eagle), study.shield(sk), study.wide_lamps(sk)
+    studies = study.rears(sk, look, lower_lid)
     kit = SimpleNamespace(uid=uid, glow=glow, looks=looks, world=world, Frame=Frame, props=accessories.prop_rows, strips=moulded,
                           sheets=livery.Sheets(outside | {"rear": screens["rear"]} | {f"scharf_trim_{n}": t for n, t in ends_of.items()}),
                           pedals=tris, chairs=chairs, seats={"seats": chairs_front, "seats_rear": rear_seats, "seats_sport": sport_seats}, buckle=buckle, pads=controls.PADS, hung=controls.HUNG, organ=controls.ORGAN, paint=paint, steer=mesh[f"{uid}_steering_wheel"])
@@ -589,7 +594,7 @@ def build(uid, dae, main, glow):
     def in_town(extra, structure):
         """The other models and the tuners' cars."""
         kit.structure, kit.skins, kit.edge = structure, skins, outer.black
-        kit.badge, kit.wooden = outer.badge, {"dashboard": moulding}
+        kit.badge, kit.wooden = outer.badge, {"dashboard": moulding + dash_shells}
         extra.cars = editions.Looks(glow, looks, extra, instruments_looks)
         return editions.parts(kit, extra.cars)
 
@@ -600,8 +605,15 @@ def build(uid, dae, main, glow):
         kit.skid = lambda: accessories.skid(uid, [world(p) for p in rally.CORNERS], shell, anchors)
         return rally.parts(kit, rally.Looks(glow, looks, extra, glow.plain("rally_white", diffuseColor=[0.82, 0.82, 0.80, 1], roughnessFactor=0.38)))
     main, wheels = wheel_parts(uid, main)
+
+    def dashboards(extra, structure):
+        d, wood = dash_looks, extra.cars.wood["burr"]
+        grey = glow.plain("study_vinyl", normalMap="scharf_grain_n.dds", diffuseColor=[0.195, 0.197, 0.203, 1], roughnessFactor=0.55)
+        looks.repeat[grey] = looks.repeat[looks.vinyl]
+        own = lambda mat=None: dash.radio(d, mat) + dash.light_switch(d, mat)
+        return dashes.parts(kit, d, wood, {"standard": dash_shells + own(), "flowing": dashes.flowing(d, looks.suede, looks.nappa, grey) + own(), "long": dashes.long_panel(d, wood, looks.nappa) + own(d.gloss)})
     options, more, extra = accessories.parts(uid, glow, looks, paint, row[2], world, body_nodes(main), anchors, fronts, grille_row, [
-        wheels, dial_parts(uid, frames["dial_speed"], dials), at_work, on_gravel, overhead, in_town, lambda extra, structure: facelift.parts(kit, extra.cars), lambda extra, structure: rennsport.parts(kit, extra.cars),
+        wheels, dial_parts(uid, frames["dial_speed"], dials), at_work, on_gravel, overhead, in_town, dashboards, lambda extra, structure: facelift.parts(kit, extra.cars), lambda extra, structure: rennsport.parts(kit, extra.cars),
         lambda extra, structure: ([("scharf_dress", "standard", "G Engine", 0, [("engine_dress", "engine"), ("airway", "engine")], ""),
                                       ("scharf_dress", "turbo", "G Engine with Wolfrath Turbo", 0, [("engine_dress", "engine"), ("turbo", "engine")], "")], {f"{uid}_turbo": bay.turbo(glow, looks)}), lambda extra, structure: dirt.parts(kit)])
     mesh |= more
@@ -619,7 +631,7 @@ def build(uid, dae, main, glow):
     mesh = {n: looks.wrap([(rename.get(m, m), t) for m, t in g]) for n, g in mesh.items()}
     count |= {"crumple": zones, "dents": len(made), "old plate": plate_size, "old dashboard": old, "trim": added}
     looks.estate, looks.tools = estate, (world, anchors, insert_structure, hang, body_nodes, Frame)
-    return body.write(rename, fresh), mesh, props, manual, auto, main, count, lua, (look, looks, row[2], skins, exterior.tip(outer)), (options, extra)
+    return body.write(rename, fresh), mesh, props, manual, auto, main, count, lua, (look, looks, row[2], skins, exterior.tip(outer), studies), (options, extra)
 
 
 def wheel_pivot(main, dy, dz):
@@ -687,6 +699,7 @@ def steering(uid, main, mesh, looks, glow, eagle):
     mesh[f"{uid}_steering_wheel"] = wheel.build(looks, eagle)
     looks.spoke = glow.plain("spoke", diffuseColor=[0.36, 0.36, 0.37, 1], roughnessFactor=0.38, metallicFactor=0.85)
     mesh[f"{uid}_sport_wheel"] = wheel.sport(looks, eagle)
+    mesh[f"{uid}_four_wheel"] = wheel.four(looks, eagle)
     main, a = re.subn(r'(\["steering", )"\w*eft_interior_prop_\d+"', rf'\1"{uid}_steering_wheel"', main)
     main, b = re.subn(r'^\s*\["(?:wheelspeed|rpm)", "\w*eft_interior_prop_\d+",.*\n', "", main, flags=re.M)
     if (a, b) != (1, 2):
@@ -706,6 +719,7 @@ def wheel_parts(uid, main):
     table = [("scharf_wheel", "standard", "Standard Wheel with Airbag", 0, [], head + first + "\t\t],\n"),
              ("scharf_wheel", "sport", "Three-Spoke Sport Wheel", 240, [], '\t\t"scharfWheel": {"airbag":false},\n' + head + first.replace("_steering_wheel", "_sport_wheel") + "\t\t],\n")]
     table.append(("scharf_wheel", "rennsport", "Rennsport Wheel with Airbag", 320, [], head + first.replace("_steering_wheel", "_rennsport_wheel") + "\t\t],\n"))
+    table.append(("scharf_wheel", "four", "Test 2: Four-Spoke Wheel with Airbag", 0, [], head + first.replace("_steering_wheel", "_four_wheel") + "\t\t],\n"))
     return main, lambda extra, structure: (table, {})
 
 
@@ -778,6 +792,22 @@ def split_looks(uid, main, body, looks, opening, trim, grips):
     look["lampframe"] = body.take([r for r in body.select((-90, -245, 28), (90, -200, 64), "_mi_plastic_matte") if r not in body.gone])
     if len(look["lampframe"]) < 1000:
         raise SystemExit("patch failed: tail lamp frames")
+    # Everything else that makes this rear: bulbs and bowls behind the glass, the recess with the plate, its lamps, the sheet around it.
+    look["tail"] = body.take([r for r in body.select((-73, -245, 40), (73, -233.5, 58.5), "") if r not in body.gone and re.search("fixture|plastic", body.rows[r][1]) and r not in body.tags])
+    ledge = [r for r in body.select((-41, -245, 47.9), (41, -239, 49.4), "_m_carpaint") if r not in body.gone and r not in body.tags]     # of the shut line, behind the lamp's frame
+    look["tail"] += body.take(ledge)
+    low = lambda t: max(p[2] for p, _, _ in t[1]) < 62.6 and max(p[1] for p, _, _ in t[1]) < -235
+    look["plate"], opening["boot"] = finish.split(opening["boot"], lambda t: low(t) and bool(re.search("numberplate|plate_lamp|mi_plastic_matte_black", t[0])) or t[0] in (looks.dark, looks.plate_lamp) and low(t)
+                                                       or t[0] == looks.gap and max(p[2] for p, _, _ in t[1]) < 50.5)
+    painted, opening["boot"] = finish.split(opening["boot"], lambda t: "paint" in t[0] and min(p[1] for p, _, _ in t[1]) < -234)
+    ledges, painted = finish.split(painted, lambda t: 48 < min(p[2] for p, _, _ in t[1]) and max(p[2] for p, _, _ in t[1]) < 49.3)     # of the old shut line
+    look["plate"] += ledges
+    for f in (lambda p: 62.6 - p[2], lambda p: 36.6 - abs(p[0])):
+        painted, rest = panels.clip(painted, f)
+        opening["boot"] += rest
+    look["plate"] += painted
+    if len(look["tail"]) < 1500 or len(look["plate"]) < 900 or len(painted) < 100:
+        raise SystemExit(f"patch failed: the rear {len(look['tail'])}, {len(look['plate'])}, {len(painted)}")
     for prefix, group in (("scharf_", opening), ("scharf_trim_", trim)):
         for n in group:
             bright, group[n] = finish.split(group[n], lambda t: t[0] == looks.chrome)
@@ -788,7 +818,7 @@ def split_looks(uid, main, body, looks, opening, trim, grips):
                       main, count=1)
     if k != 1 or not look["lens"]:
         raise SystemExit("patch failed: trim package")
-    return main, look
+    return main, look, painted
 
 
 def clickable(uid, main, frames):

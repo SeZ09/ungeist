@@ -144,7 +144,7 @@ def computer(glow, kit):
     p, amber = dash.stack("vents"), [1.0, 0.42, 0.04]
     shape = lambda g: rounded(-3.15 - g, -3.10 - g, 3.15 + g, 3.10 + g, 0.45 + g, 4)
     print_ = next(m for m in glow.names() if "cluster_print" in m)
-    face = next(m for m in glow.names() if "dash_gloss" in m)
+    face = next(m for m in glow.names() if "dash_face" in m)
     key = next(m for m in glow.names() if "dash_key" in m)
     deep = next(m for m in glow.names() if "dash_deep" in m)
     dark = dict(diffuseColor=[0.020, 0.017, 0.015, 1], roughnessFactor=0.35)

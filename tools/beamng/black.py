@@ -262,7 +262,7 @@ def wheels(uid, body, texts, glow, looks):
     return parts, mesh
 
 
-def packages(uid, look, looks, place, skins, tip, glow):
+def packages(uid, look, looks, place, skins, tip, studies, glow):
     """The trim packages: chrome, or black with smoked lamps and twin pipes, with the Black Edition's badge or without."""
     glass = smoked(uid, glow)
     letters, end = badge(looks.chrome, skins["boot"])
@@ -277,6 +277,10 @@ def packages(uid, look, looks, place, skins, tip, glow):
             if short in m and (not side or (side == "l") == (t[0][0][0] < 0)):
                 return new
         return m
+    for host in ("tail", "plate"):                          # the same with every trim
+        mesh[f"{uid}_look_{host}"] = look.pop(host)
+        for kind in ("standard", "black"):
+            rows[kind].append(f'\t\t\t["{uid}_look_{host}", ["{"CarBody" if host == "tail" else "scharf_boot"}"], [], {place}],')
     for host, tris in look.items():
         group = "CarBody" if host in ("lens", "lampframe") else host.removeprefix("grip_")
         mesh[f"{uid}_look_{host}"] = tris
@@ -292,9 +296,15 @@ def packages(uid, look, looks, place, skins, tip, glow):
     mesh[f"{uid}_ribbed_lens"] = lamps.ribbed(look["lens"])
     for kind, base in (("1986", "standard"), ("rennsport", "shadow")):     # ribbed glass in its usual colours
         rows[kind] = [r.replace(f"{uid}_look_lens", f"{uid}_ribbed_lens").replace(f"{uid}_black_lens", f"{uid}_ribbed_lens") for r in rows[base]]
+    for kind, base in (("band", "shadow"), ("arrow", "standard")):           # the studies bring a rear of their own
+        rows[kind] = [r for r in rows[base] if not re.search("_(lens|lampframe|tail|plate|scharf_boot)\"", r)]
+        for group, tris in studies[kind].items():
+            mesh[n := f"{uid}_study_{kind}_{group.removeprefix('scharf_').lower()}"] = tris
+            rows[kind].append(f'\t\t\t["{n}", ["{group}"], [], {place}],')
     text = ",\n".join(
         f'\t"scharf_look_{kind}_{uid}": {{\n\t\t"information": {{"authors":"SeZ09", "name":"{name}", "value":{value}}},\n\t\t"slotType": "scharf_look",\n'
         f'\t\t"flexbodies": [\n\t\t\t["mesh", "[group]:", "nonFlexMaterials"],\n' + "\n".join(rows[kind]) + "\n\t\t]\n\t}"
         for kind, name, value in (("standard", "Standard Trim, Chrome", 300), ("black", "Black Edition Trim", 900), ("shadow", "Black Trim without Badge", 860),
-                                  ("1986", "1986 Trim, Chrome and Ribbed Tail Lamps", 340), ("rennsport", "Rennsport Trim, Black with Ribbed Tail Lamps", 980)))
+                                  ("1986", "1986 Trim, Chrome and Ribbed Tail Lamps", 340), ("rennsport", "Rennsport Trim, Black with Ribbed Tail Lamps", 980),
+                                  ("band", "Test 1: Black Trim, Red Band across the Rear", 900), ("arrow", "Test 2: Chrome Trim, Slanted Lamps, Arrow Recess", 600)))
     return "{\n" + text + "\n}\n", mesh

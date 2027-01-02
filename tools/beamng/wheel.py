@@ -3,6 +3,7 @@
 It hangs on the exported wheel's own pivot. Positions are (u, v, y) in centimetres from there: to the
 driver's right, up, and out along the column towards the driver.
 """
+import copy
 import math
 
 import panels
@@ -39,7 +40,8 @@ def frame(u, v):
     side = strut(u, v, (3.0, 0.1), (far, 0.9), 2.5, 1.75)
     foot = strut(u, v, (0, -3.0), (0, -far), 2.7, 2.0)
     flare = min(strut(u, v, (far, -0.5), (far, 2.4), 0.9, 0.9), strut(u, v, (0, -far), (1.7, -far), 0.9, 0.9))
-    return melt(melt(melt(hub, side, 3.4), foot, 3.4), flare, 2.4)
+    shape = melt(melt(melt(hub, side, 3.4), foot, 3.4), flare, 2.4)
+    return max(shape, math.hypot(u, v) - RADIUS - 0.35)     # ends inside the rim
 
 
 def pad(u, v):
@@ -111,7 +113,7 @@ def crown(u, v):
     return 9.72 - 1.05 * max(0, (r - EMBLEM) / 6.0) ** 1.3 - rolled(d, 0.85)
 
 
-def cushion(looks):
+def cushion(looks, pad=pad, crown=crown, top=top):
     """(the cushion, what sits in its middle)"""
     shares = (1, 0.99, 0.975, 0.955, 0.93, 0.90, 0.86, 0.81, 0.75, 0.68, 0.60, 0.50, 0.38, 0.24, 0.0)
     front = skin(looks.vinyl, pad, crown, 132, shares)
@@ -123,7 +125,7 @@ def cushion(looks):
     return front, bright + flat(looks.dark, ring(EMBLEM, 9.735), (0, 1, 0))
 
 
-def spokes(looks):
+def spokes(looks, frame=frame, top=top):
     """One moulding from the hub to the rim."""
     shares = (1, 0.992, 0.98, 0.965, 0.945, 0.92, 0.89, 0.85, 0.80, 0.74, 0.67, 0.58, 0.48, 0.36)
     out = skin(looks.foam, frame, top, 220, shares)
@@ -181,6 +183,34 @@ def build(looks, eagle):
     letters = solid.write(looks.print, "AIRBAG", 0, -6.75, .34, .05, lambda u, v: at(u, v, crown(u, v) + 0.02), (0, 1, 0))
     column = loft(looks.vinyl, [[at(*p, y) for p in circle(0, 0, r, 40)] for r, y in ((5.6, -0.5), (5.6, 2.6), (5.4, 3.4), (5.0, 4.6))])
     return rim(looks) + spokes(looks) + front + middle + placed(eagle, 9.79) + letters + column
+
+
+def wide_frame(u, v):
+    """The moulding of the four-spoke wheel: a broad hub, two spokes at the height of the instruments' foot, two towards the lower corners."""
+    u, far = abs(u), RADIUS + 0.2
+    hub = math.hypot(max(0, u - 4.2), max(0, abs(v + 0.6) - 1.2)) - 4.9
+    side = strut(u, v, (4.0, 0.9), (far, 2.1), 2.7, 1.75)
+    foot = strut(u, v, (3.6, -2.6), (11.9, -12.8), 2.5, 1.75)
+    return max(melt(melt(hub, side, 3.0), foot, 3.0), math.hypot(u, v) - RADIUS - 0.35)
+
+
+def wide_pad(u, v):
+    """Its cushion: a large calm shield."""
+    u = abs(u)
+    hub = math.hypot(max(0, u - 4.4), max(0, abs(v + 0.5) - 1.5)) - 3.9
+    side = strut(u, v, (4.0, 0.9), (10.4, 1.5), 2.3, 1.5)
+    return melt(hub, side, 3.2)
+
+
+def four(looks, eagle):
+    """Test 2's wheel: large, flat and calm, all in the trim's leather."""
+    own = copy.copy(looks)
+    own.vinyl = own.foam = looks.nappa
+    high = lambda u, v: 6.95 + 0.95 * math.exp(-(math.hypot(u, v) / 9.0) ** 2) - rolled(-wide_frame(u, v), 0.95)
+    dome = lambda u, v: 9.72 - 0.75 * max(0, (math.hypot(u, v) - EMBLEM) / 8.0) ** 1.4 - rolled(-wide_pad(u, v), 1.0)
+    front, middle = cushion(own, wide_pad, dome, high)
+    column = loft(looks.vinyl, [[at(*p, y) for p in circle(0, 0, r, 40)] for r, y in ((5.6, -0.5), (5.6, 2.6), (5.4, 3.4), (5.0, 4.6))])
+    return rim(looks) + spokes(own, wide_frame, high) + front + middle + placed(eagle, 9.79) + column
 
 
 def placed(eagle, y):

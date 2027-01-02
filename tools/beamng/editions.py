@@ -440,6 +440,11 @@ def parts(kit, k):
                                         ("b2", "Sperber B2 2.8", "B2 2.8", k.chrome, sheets.text(k.chrome, "scharf_boot", "rear", "SPERBER", 47.0, 68.6, 2.9, 0.46, lift=0.3, gap=.36))):
         table.append(("scharf_badge", key, f"Badge: {title}", 20, add(f"badge_{key}", {"scharf_boot": black.badge(mat, lid, text, -58, high=3.3, edge=kit.edge)[0] + more,
                                                                                 "CarBody": (dash.script(k.chrome, text) if key != "b2" else []) + bay.type_text(k.black, f"SCHARF {text}" if key != "b2" else "SPERBER B2", {"2": "G20R6", "7": "G27R6", "3": "G23R6"}[text[1] if text[1] in "73" else "2"] if key != "b2" else "G28R6")}), ""))
+    # The studies: the same badge on the lid, the script where their dashboards have room for it.
+    for key, where in (("test1", None), ("test2", (dash.along(24.5), 6.6))):
+        script = dash.FRONT.text(k.chrome, "200B", *where, 1.5, 0.20, 0.12) if where else []
+        table.append(("scharf_badge", key, f"Badge: 200B, {key.title()[:4]} {key[-1]}", 20, add(f"badge_{key}", {"scharf_boot": black.badge(kit.badge, lid, "200B", -58, high=3.3, edge=kit.edge)[0],
+                                                                                                           "CarBody": script + bay.type_text(k.black, "SCHARF 200B", "G20R6")}), ""))
     # Boost gauge, and Sperber's plaque.
     pod, needle, centre, axis = gauge(k)
     across = unit(cross(axis, (0, 0, 1)))
