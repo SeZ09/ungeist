@@ -40,3 +40,37 @@ Test of version 13. These apply to every car on the body. Done in version 14, wh
 36. The text under the bonnet clips in. **Plate lies on the sheet in one piece.**
 37. The suspension looks like jelly. **Each arm, hub, spring and bar is a solid part of its own.**
 38. A line on the bonnet spills over. **Gap narrowed and evened, strip removed.**
+
+# Second list, 2 January 2027 (test of version 16)
+
+Collected, not built yet; the owner is still adding to it. Causes marked "likely" are not proven.
+
+**Why these were missed:** the viewer in `tools/beamng/check/` drew both sides of every surface, the game only draws the front. Holes and hollow parts looked solid. With back sides hidden it shows the black band across the boot exactly as in the game. Fix the viewer first.
+
+1. Boot: where the chrome line was there is an empty band. Cause: the sheet metal under the line was never there.
+2. Chrome line along the doors and wings: remove, and close the metal under it.
+3. Consumption gauge does not work. Likely: its needle lies almost flush with the dial and sinks into it.
+4. Radio and heater lettering clips. Likely: it stands too little proud of the panel.
+5. Steering wheel floats: gap between its hub and the column.
+6. Two keys: one turns beside the lock, one sits too deep in the barrel. Keep one good key, in line.
+7. Gear lever: knob, lever and gaiter out of line; the gaiter moves as a whole and uncovers the console. Its foot has to stay, only the top may move.
+8. Windows move, but not seen from inside. Cause open.
+9. Window switches: the front pair works the rear windows and the other way round. Cause: rows swapped.
+10. Doors do not open from inside. Cause: the click point is about 60 cm behind the lever.
+11. Belt buckle: click point higher.
+12. Bonnet still breaks when opened.
+13. Torn doors stay connected at the middle. Likely: each hinge lets go on its own, so one can hold.
+14. Gap between grille and bonnet; the bonnet's edge is jagged.
+15. Bonnet ornament: its square foot floats above the metal.
+16. Front doors wobble while opening and closing.
+17. No door sounds, the boot's works. Likely: the name of the door sound does not exist in the game.
+18. Rear and front bumper: random cuts at the sides.
+19. New headlamps are mediocre, the grille too. Sketches first.
+20. No front number plate. It is in the mod and shows in the viewer; cause open.
+21. Seen in the same photos: shards in the front wheel arch, a burgundy piece behind the rear door handle, dark wedges on the windscreen pillar, a jagged piece beside the light switch.
+
+From the list of open ideas the owner picked: mud that splashes up on the rally car; ribs under the bonnet; S30B wheels; door sounds and a louder cabin with something open; the second engine sound; glowing brake discs and the newer bulbs; headlamp wipers as an option; more sketches of fronts, rears and dashboards (not to be built yet).
+
+Tyres: the 200B's grip is good and stays. The others use its tyre with 2 to 9 per cent more grip, far too little; the owner fitted the game's sport and rally tyres to the S30B and the Rallye. Idea: tyres as a separate part, so that the game's own fit our wheels.
+
+Wolfrath Sturm: the boost gauge is bad.
