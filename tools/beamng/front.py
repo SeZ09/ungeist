@@ -1,5 +1,5 @@
 """The front end: a pointed chrome grille that stands forward like the bow of a ship between twin round lamps. The exported
-front with its square mesh is an optional part. study.py has two other faces.
+front with its square mesh is an optional part. faces.py has the others.
 
 Coordinates are the body mesh's (centimetres, x right, y forward, z up).
 """
@@ -17,6 +17,7 @@ UPRIGHT = 41.6                                              # below this the fro
 OUT = unit((0, 1, -LEAN))
 BARS = ((-37.5, 202, 38), (37.5, 219.5, 60))
 LAMP = ((33, 184, 39), (80, 217, 61))
+INDICATOR = "fixtureglass_indicatorlight_001"
 GLASS, BULB = "fixtureglass_headlight_002", "fixturebulb_light_001"
 DIVIDE = 68.4                                               # the indicator starts here
 CELLS = ((43.0, "high"), (59.9, "low"))
@@ -33,7 +34,7 @@ def surface(x, z, n=0.0):
 
 
 def take(body):
-    """Everything a different front replaces: ({material: ...} triangles for the standard front, the lamp glass)."""
+    """Everything a different front replaces: (the grille and lamps, the corners with the indicators, the lamp glass)."""
     bars = [p for p in body.pieces if p[0] not in body.gone and len(p) in (364, 728) and body.inside(p, *BARS)]
     if len(bars) != 33:
         raise SystemExit(f"patch failed: grille bars {len(bars)}")
@@ -47,6 +48,7 @@ def take(body):
             if any(GLASS in body.rows[r][1] for r in p):
                 frame += [r for r in p if "mi_plastic_matte_black" in body.rows[r][1]]
             kept += [r for r in p if GLASS in body.rows[r][1] or BULB in body.rows[r][1]]
+    turn = [r for r in range(len(body.rows)) if r not in body.gone and INDICATOR in body.rows[r][1] and body.pos[body.corners[r][0]][1] > 185 and body.pos[body.corners[r][0]][2] > 38]
     glass = body.copy([r for r in kept if GLASS in body.rows[r][1]])
     tris = body.take(rows) + body.take(kept)
     frame, post = panels.clip(body.take(frame), lambda p: abs(p[0]) - 38.5)       # the inner upright stands where the new lamps are
@@ -54,7 +56,7 @@ def take(body):
     behind, ahead = panels.clip([t for t in tris if BULB in t[0]], lambda p: abs(p[0]) - DIVIDE)
     if not 250 < len(glass) < 400 or not behind or len(post) < 100:
         raise SystemExit(f"patch failed: headlamps {len(glass)}, {len(behind)}, {len(post)}")
-    return [t for t in tris if BULB not in t[0]] + ahead + post, behind + frame, glass, post
+    return [t for t in tris if BULB not in t[0]] + ahead + post, behind + frame + body.take(turn), glass, post
 
 
 class Looks:

@@ -245,6 +245,12 @@ def wheels(uid, body, texts, glow, looks):
     return parts, mesh
 
 
+# Trims with tail lamps of their own: title, price, the trim they build on, the drawing in faces.py
+TAILS = {"1986": ("1986 B1: Ribbed Tail Lamps round the Corner", 340, "standard", "b1"), "1986_sharp": ("1986 B2: Black Panel between the Lamps", 360, "standard", "b2"), "1986_grand": ("1986 B3: L-Shaped Tail Lamps", 360, "standard", "b3"),
+         "rennsport": ("Rennsport Trim: Black, with the B2 Lamps", 980, "shadow", "b2"), "ornias_l": ("Ornias 200L: Full-Width Lamps in Chrome", 0, "standard", "c1"), "ornias_s": ("Ornias 200STX: Black Panel, Round Brake Lamps", 0, "shadow", "c2"),
+         "test2_shield": ("Test 2 D1: Arrow Recess", 0, "standard", "d1"), "test2_italian": ("Test 2 D2: Walnut Panel", 0, "standard", "d2"), "test2_state": ("Test 2 D3: One Lamp across the Rear", 0, "standard", "d3")}
+
+
 def packages(uid, look, looks, place, skins, studies, glow):
     """The trim packages: chrome, or black with smoked lamps and twin pipes, with the Black Edition's badge or without."""
     glass = smoked(uid, glow)
@@ -273,18 +279,16 @@ def packages(uid, look, looks, place, skins, studies, glow):
     mesh[f"{uid}_black_badge"] = edition
     rows["black"] += [f'\t\t\t["{uid}_black_badge", ["scharf_boot"], [], {place}],']
     rows["shadow"] = [r for r in rows["black"] if "_black_badge" not in r]
-    mesh[f"{uid}_ribbed_lens"] = lamps.ribbed(look["lens"])
-    for kind, base in (("1986", "standard"), ("rennsport", "shadow")):     # ribbed glass in its usual colours
-        rows[kind] = [r.replace(f"{uid}_look_lens", f"{uid}_ribbed_lens").replace(f"{uid}_black_lens", f"{uid}_ribbed_lens") for r in rows[base]]
-    for kind, base in (("band", "shadow"), ("arrow", "standard")):           # the studies bring a rear of their own
-        rows[kind] = [r for r in rows[base] if not re.search("_(lens|lampframe|tail|plate|scharf_boot)\"", r)]
-        for group, tris in studies[kind].items():
-            mesh[n := f"{uid}_study_{kind}_{group.removeprefix('scharf_').lower()}"] = tris
+    for kind, (name, value, base, shape) in TAILS.items():                    # rears of their own
+        groups, plate = studies[shape]
+        gone = "lens|lampframe|tail" + ("" if plate else "|plate|scharf_boot")
+        rows[kind] = [r for r in rows[base] if not re.search(f"_({gone})\"", r)]
+        for group, tris in groups.items():
+            mesh[n := f"{uid}_tail_{shape}_{group.removeprefix('scharf_').lower()}"] = tris
             rows[kind].append(f'\t\t\t["{n}", ["{group}"], [], {place}],')
     text = ",\n".join(
         f'\t"scharf_look_{kind}_{uid}": {{\n\t\t"information": {{"authors":"SeZ09", "name":"{name}", "value":{value}}},\n\t\t"slotType": "scharf_look",\n'
         f'\t\t"flexbodies": [\n\t\t\t["mesh", "[group]:", "nonFlexMaterials"],\n' + "\n".join(rows[kind]) + "\n\t\t]\n\t}"
         for kind, name, value in (("standard", "Standard Trim, Chrome", 300), ("black", "Black Edition Trim", 900), ("shadow", "Black Trim without Badge", 860),
-                                  ("1986", "1986 Trim, Chrome and Ribbed Tail Lamps", 340), ("rennsport", "Rennsport Trim, Black with Ribbed Tail Lamps", 980),
-                                  ("band", "Test 1: Black Trim, Red Band across the Rear", 900), ("arrow", "Test 2: Chrome Trim, Slanted Lamps, Arrow Recess", 600)))
+                                  *((kind, name, value) for kind, (name, value, *_) in TAILS.items())))
     return "{\n" + text + "\n}\n", mesh

@@ -11,7 +11,7 @@ import cluster
 import dash
 import panels
 import solid
-import study
+import faces
 from dash import BAND, END, FRONT, LEFT, RIGHT, ROWS, YAW, Panel, along, smooth, stack, stack_point
 from solid import loft, rounded
 from vectors import cross, dot, unit
@@ -70,7 +70,7 @@ PASSENGER = ((48.0, 67.6), (50.0, 65.9), (53.5, 63.5), (57.5, 61.6), (61.5, 60.9
 ROUND = 6.0
 
 
-INSERT = study.soften([(-11.7, 51.7), (10.8, 51.7), (12.9, 65.0), (13.6, 78.6), (-11.7, 79.6)], [0.3, 1.5, 9.0, 2.6, 1.2], 7)     # the stack's black face
+INSERT = faces.soften([(-11.7, 51.7), (10.8, 51.7), (12.9, 65.0), (13.6, 78.6), (-11.7, 79.6)], [0.3, 1.5, 9.0, 2.6, 1.2], 7)     # the stack's black face
 
 
 def field(x, z):
@@ -145,18 +145,18 @@ def flowing(looks, suede, nappa, grey):
         p = outer[s]
         out += collar(grey, p, 9.4, 5.2, 1.6) + dash.vent(looks, p, 0, 0, 9.4, 5.2, soft=1.6)
     # A frame around the instruments: round shoulders, so that the hood ends in a curve.
-    hole = study.soften([(0.05, 0.05), (w - 0.05, 0.05), (w - 0.05, h - 0.05), (0.05, h - 0.05)], [1.6, 1.6, 6.5, 6.5], 9)
+    hole = faces.soften([(0.05, 0.05), (w - 0.05, 0.05), (w - 0.05, h - 0.05), (0.05, h - 0.05)], [1.6, 1.6, 6.5, 6.5], 9)
     rim = rounded(-0.5, -0.45, w + 0.5, h + 0.45, 0.3, 4)
     out += FRONT.plate(grey, rim, [hole], 0.55)
-    out += study.facing(loft(looks.pad, [FRONT.ring(hole, 0.55), FRONT.ring(hole, -0.9)], smooth=True), lambda p: solid.sub(FRONT.at(w / 2, h / 2, 0), p))
-    out += study.facing(loft(grey, [FRONT.ring(rim, 0.55), FRONT.ring(rim, -0.4)]), lambda p: solid.sub(p, FRONT.at(w / 2, h / 2, 0)))
+    out += faces.facing(loft(looks.pad, [FRONT.ring(hole, 0.55), FRONT.ring(hole, -0.9)], smooth=True), lambda p: solid.sub(FRONT.at(w / 2, h / 2, 0), p))
+    out += faces.facing(loft(grey, [FRONT.ring(rim, 0.55), FRONT.ring(rim, -0.4)]), lambda p: solid.sub(p, FRONT.at(w / 2, h / 2, 0)))
     # Cloth in front of the passenger, with a piped edge; the glovebox below it.
     on = lambda x, z, n=0.0: (x, field(x, z) - n, z)
-    patch = study.soften([(22.5, 60.6), (70.5, 60.2), (70.5, 66.4), (25.5, 67.2)], 2.2, 7)
+    patch = faces.soften([(22.5, 60.6), (70.5, 60.2), (70.5, 66.4), (25.5, 67.2)], 2.2, 7)
     cloth, out = inside(out, patch)
     out += [(suede, [(panels.add(p, n, 0.10), n, uv) for p, n, uv in t]) for _, t in cloth]
-    out += study.bead(nappa, patch, [(-0.24, -0.3), (-0.24, 0.08), (-0.14, 0.27), (0, 0.32), (0.14, 0.27), (0.24, 0.08), (0.24, -0.3)], on, (0, -1, 0))
-    lid = study.soften([(21.5, 50.9), (66.0, 50.9), (66.0, 58.9), (21.5, 58.9)], 1.2)
+    out += faces.bead(nappa, patch, [(-0.24, -0.3), (-0.24, 0.08), (-0.14, 0.27), (0, 0.32), (0.14, 0.27), (0.24, 0.08), (0.24, -0.3)], on, (0, -1, 0))
+    lid = faces.soften([(21.5, 50.9), (66.0, 50.9), (66.0, 58.9), (21.5, 58.9)], 1.2)
     out += groove(looks, lid, on)
     y = field(43.7, 57.4)
     lock = Panel((43.7, y - 0.05, 57.4), (1, 0, 0), (0, field(43.7, 57.9) - field(43.7, 56.9), 1.0))
@@ -189,7 +189,7 @@ def inside(tris, outline, left=15):
 
 def groove(looks, outline, on):
     """A joint, drawn as a dark line that lies in the moulding."""
-    return study.bead(looks.deep, outline, [(-0.13, -0.2), (-0.11, 0.035), (0.11, 0.035), (0.13, -0.2)], on, (0, -1, 0))
+    return faces.bead(looks.deep, outline, [(-0.13, -0.2), (-0.11, 0.035), (0.11, 0.035), (0.13, -0.2)], on, (0, -1, 0))
 
 
 def collar(mat, p, w, h, soft):
@@ -236,7 +236,7 @@ def long_panel(looks, wood, nappa):
     place = lambda x, v, n=0.0: cluster.at(along(x), v, n) if x < LEFT - 0.35 else stack_point(max(x, LEFT + 0.05), v, n)
     a, b, low, high = START, RIGHT - 0.75, LINE, 13.9
     frame = [(a, low), (LEFT - 0.9, low), (LEFT + 0.9, low), (b, low), (b, high), (LEFT + 0.9, high), (LEFT - 0.9, high), (a, high)]
-    out += study.bead(looks.trim, study.soften(frame, [0.9, 0.01, 0.01, 0.9, 0.9, 0.01, 0.01, 0.9], 4), [(-0.16, -0.1), (-0.16, 0.12), (0, 0.22), (0.16, 0.12), (0.16, -0.1)], place, (0, -1, 0.4), step=4)
+    out += faces.bead(looks.trim, faces.soften(frame, [0.9, 0.01, 0.01, 0.9, 0.9, 0.01, 0.01, 0.9], 4), [(-0.16, -0.1), (-0.16, 0.12), (0, 0.22), (0.16, 0.12), (0.16, -0.1)], place, (0, -1, 0.4), step=4)
     # Wood in front of the passenger, between two bright lines; one of them runs on to the left.
     strip = lambda mat, x0, x1, v, n=0.0: loft(mat, [[cluster.at(along(x), v + p, q + n) for p, q in ((0.18, 0), (0.17, 0.14), (0.08, 0.20), (-0.08, 0.20), (-0.17, 0.14), (-0.18, 0))] for x in (x0, x1)], closed=False)
     out += strip(looks.trim, -END, LEFT, BAND + 0.15) + strip(looks.trim, RIGHT, END, BAND + 0.15) + strip(looks.trim, RIGHT, 62.6, BAND + 3.0)

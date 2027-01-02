@@ -27,7 +27,7 @@ RULES = [(re.compile(p), *rest) for p, *rest in (
     (r"^(chassis|suspension|brakecaliper|brakedisc|exhaust|mainexhaust|underside|under|tank|crossmember)", 7.0, 0.9, 1.0, 0),
     (r"^(engine|bay|inner|openings|trunk|boot_lining|saloon_inner|radiator|airway)", 2.5, 0.2, 0.05, 0),
     (r"^tyre", 0.6, 0.06, 0.003, 0), (r"^(wheel|rim|cap)", 0.5, 0.003, 0.05, 0),
-    (r"^(body|bonnet|boot|door|look_|saloon_tail|gate)", 0.5, 0.003, 0.03, 9),
+    (r"^(body|bonnet|boot|door|look_|saloon_tail|gate|two_tone|sign_)", 0.5, 0.003, 0.03, 9),
     (r"^(trim_bumper|front|mirror|trim)", 0.6, 0.02, 0.02, 9),
     (r"^(headliner|floor|mats)", 1.5, 0.2, 0.02, 12), (r"^inside", 0.5, 0.05, 0.02, 0), (r"^(rs_|kit_|lip_|sperber|sturm|rauhfeld)", 0.2, 0.003, 0.02, 9),
     (r"^seats", 0.8, 0.12, 0.02, 0), (r"^(steering_wheel|stick|gaiter|stalk|key|dashboard|cluster|dials|handbrake|knob|switch|pedal)", 0.35, 0.04, 0.02, 0),

@@ -18,6 +18,7 @@ from pathlib import Path
 import accessories
 import bay
 import black
+import brands
 import cabin
 import duty
 import editions
@@ -429,6 +430,7 @@ def main(src, dst):
                          for key, (title, songs) in music.TAPES.items()}).strip()[1:-1])
     put(f"{uid}/scharf_options_{uid}.jbeam", "{\n" + ",\n".join(options) + "\n}\n")
 
+    put(brands.SECOND, brands.second_texture((car / "camso_col_0xffff0000.dds").read_bytes()))
     paints = info["paints"]
     info.update({"Name": "Scharf", "Brand": "Ungeist", "Type": "Car", "Body Style": "Sedan",
                  "Country": "Hetvesia", "Author": "SeZ09, exported from Automation (Camshaft Software LTD)",
@@ -440,7 +442,8 @@ def main(src, dst):
                       "Nachtschwarz": paint((0.006, 0.006, 0.008), 0.2, 0.12),
                       "Elfenbein matt": paint((0.55, 0.51, 0.40), 0.0, 0.62), "Polarweiß": paint((0.80, 0.80, 0.78), 0.0, 0.35),
                       "Bordeauxrot": paint((0.115, 0.006, 0.012), 0.35, 0.28), "Signalrot": paint((0.36, 0.0045, 0.004), 0.0, 0.20),
-                      "Nachtblau": paint((0.010, 0.022, 0.075), 0.45, 0.25), "Tiefschwarz": paint((0.003, 0.003, 0.0035), 0.0, 0.06), "Gewitterviolett": paint((0.075, 0.018, 0.115), 0.55, 0.28), **paints}
+                      "Nachtblau": paint((0.010, 0.022, 0.075), 0.45, 0.25), "Tiefschwarz": paint((0.003, 0.003, 0.0035), 0.0, 0.06), "Champagner": paint((0.50, 0.42, 0.285), 0.45, 0.30), "Kastanie": paint((0.115, 0.060, 0.032), 0.45, 0.30), "Mintgrün": paint((0.42, 0.55, 0.43), 0.30, 0.30),
+                      "Moosgrün": paint((0.045, 0.085, 0.068), 0.40, 0.30), "Petrol": paint((0.018, 0.105, 0.120), 0.45, 0.26), "Gewitterviolett": paint((0.075, 0.018, 0.115), 0.55, 0.28), **paints}
     put("info.json", dump(info))
 
     cfg = json.loads((car / f"info_{uid}.json").read_text())
@@ -498,14 +501,17 @@ def main(src, dst):
     abs_on = {"Camso_ABS": f"Camso_ABS_scharf_{uid}"}
     long_axle = {"Camso_differential_rear": f"Camso_differential_rear_lsd_{uid}"}
     told = lambda key: dict(zip(("Power", "PowerPeakRPM", "Torque", "TorquePeakRPM"), (round(v) for pair in figures[key] for v in pair)))
-    mopf = part("scharf_kit", "1986") | part("scharf_front", "1986") | part("scharf_computer", "standard")
+    mopf = part("scharf_kit", "1986") | part("scharf_front", "b1") | part("scharf_computer", "standard")
     mopf_touring = part("scharf_kit_touring", "1986") | {n: v for n, v in mopf.items() if n != "scharf_kit"}
     if_sedan = part("scharf_look", "1986")
+    obyzouth = part("scharf_emblem", "ring") | part("scharf_mirrors", "wings") | part("scharf_plate_front", "japan")
     for key, name, text, value, parts, colour, more in (
-            ("test1", "200B Test 1", "A study, not part of the range. Black visor, red band across the rear, flowing dashboard, sport seats in grey cloth.", 12900,
-             part("scharf_front", "visor") | part("scharf_look", "band") | part("scharf_seats", "sport") | part("scharf_wheel", "sport") | part("scharf_dash", "flowing") | part("scharf_badge", "test1") | seats("graphite_cloth"), "Signalrot", {}),
-            ("test2", "200B Test 2", "A study, not part of the range. Standing chrome shield, arrow recess at the rear, one long instrument panel, cream and brown leather.", 12900,
-             part("scharf_front", "shield") | part("scharf_look", "arrow") | part("scharf_dash", "long") | part("scharf_wheel", "four") | part("scharf_badge", "test2") | seats("saddle_leather"), "Nachtblau", {}),
+            ("ornias", "Obyzouth Ornias 200L", "Sister car from Obyzouth, the quiet one: two-tone paint, mirrors on the wings, digital instruments, automatic.", 13600,
+             lazy | part("scharf_front", "c1") | part("scharf_look", "ornias_l") | part("scharf_kit", "two_tone") | obyzouth | part("scharf_badge", "ornias_l") | seats("beige_cloth"), ("Champagner", "Kastanie"), {"Transmission": "Automatic", "0-100 km/h": 10.5, "Top Speed": 55.6}),
+            ("test1", "Obyzouth Ornias 200STX", "Sister car from Obyzouth, the sporty one: thin lamps, no grille, flowing dashboard, sport seats.", 13900,
+             part("scharf_front", "c2") | part("scharf_look", "ornias_s") | part("scharf_kit", "two_tone") | obyzouth | part("scharf_seats", "sport") | part("scharf_wheel", "sport") | part("scharf_dash", "flowing") | part("scharf_badge", "ornias_s") | seats("graphite_cloth"), ("Mintgrün", "Moosgrün"), {}),
+            ("test2", "200B Test 2", "A car without a name yet: framed grille with a blue shield, walnut between the tail lamps, one long instrument panel, cream and brown leather.", 15900,
+             part("scharf_front", "d2") | part("scharf_look", "test2_italian") | part("scharf_kit", "test2") | part("scharf_emblem", "shield") | part("scharf_dash", "long") | part("scharf_wheel", "four") | part("scharf_badge", "test2") | seats("saddle_leather"), "Petrol", {}),
             ("travel", "200B Travel", "Steel wheels, roof rack with luggage, tow bar, mud flaps, yellow fog lamps and blue velour.", 13700,
              part("scharf_rack", "luggage") | part("scharf_tow", "ball") | part("scharf_flaps", "rubber") | part("scharf_fogs", "yellow") | seats("blue_cloth") | feet("steel"), "Elfenbein", {}),
             ("sport", "200B Sport", "Lower, stiffer springs, limited-slip differential, short final drive, fog lamps, black interior.", 14900,
@@ -575,22 +581,25 @@ def main(src, dst):
         if key in SHELVED:
             continue
         values = more.pop("vars", {})
-        row = dict(base, **{"Configuration": name, "Description": text, "Value": value, "defaultPaintName1": colour}, **more)
-        row["Config Type"] = {"police": "Police", "police86": "Police", "rally": "Race"}.get(key, "Custom" if key in ("sperber", "sturm", "rauhfeld", "handling", "test1", "test2") else "Factory")
+        row = dict(base, **{"Configuration": name, "Description": text, "Value": value, "defaultPaintName1": colour if isinstance(colour, str) else colour[0]}, **more)
+        row["Config Type"] = {"police": "Police", "police86": "Police", "rally": "Race"}.get(key, "Custom" if key in ("sperber", "sturm", "rauhfeld", "handling", "ornias", "test1", "test2") else "Factory")
         first, last = {"rally": (1983, 1985), "sturm": (1983, 1985), "sperber": (1984, 1985), "rauhfeld": (1984, 1985), "aged": (1996, 1996), "270tb": (1985, 1985), "230tb": (1985, 1985), **{k: (1986, 1989) for k in ("203b", "273b", "273tb", "taxi86", "police86", "s30b", "273w")}}.get(key, (1982, 1985))
         row["Years"] = {"min": first, "max": last}
         row["Weight/Power"] = round(row["Weight"] / row["Power"], 4)
-        put(f"info_{uid}_{key}.json", dump(row))
         pc = json.loads((car / f"{uid}.pc").read_text())
         pc["parts"].update(parts)
         number = PLATES.get(key)
         if number:
             pc["parts"]["skin_plate"] = f"skin_plate_{number}_{uid}"
-        pc["paints"] = [info["paints"][colour]] * 3
+        upper, below = (colour, colour) if isinstance(colour, str) else colour
+        pc["paints"] = [info["paints"][c] for c in (upper, below, below)]
+        if not isinstance(colour, str):
+            row["defaultPaintName2"] = below
         if "Camso_finaldrive_rear" in parts:
             pc.pop("vars", None)
         if values:
             pc["vars"] = pc.get("vars", {}) | values
+        put(f"info_{uid}_{key}.json", dump(row))
         put(f"{uid}_{key}.pc", dump(pc))
         put(f"{uid}_{key}.png", picture(key))
 

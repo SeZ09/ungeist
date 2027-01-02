@@ -469,11 +469,6 @@ def parts(kit, k):
             code = {"2": "G20R6", "7": "G27R6", "3": "SH30R6"}["3" if text[0] == "S" else text[1] if text[1] == "7" else "2"]
             table.append(("scharf_badge", f"{text.lower()}_{style}", f"Badge: {text}, {title} Letters", 20, add(f"badge_{text.lower()}_{style}", {
                 "scharf_boot": black.badge(kit.badge, lid, text, -58, high=3.3, edge=kit.edge, style=style)[0], "CarBody": dash.script(k.chrome, text) + bay.type_text(k.black, f"SCHARF {text}", code)}), ""))
-    # The studies: the same badge on the lid, the script where their dashboards have room for it.
-    for key, where in (("test1", None), ("test2", (dash.along(24.5), 6.6))):
-        script = dash.FRONT.text(k.chrome, "200B", *where, 1.5, 0.20, 0.12) if where else []
-        table.append(("scharf_badge", key, f"Badge: 200B, {key.title()[:4]} {key[-1]}", 20, add(f"badge_{key}", {"scharf_boot": black.badge(kit.badge, lid, "200B", -58, high=3.3, edge=kit.edge)[0],
-                                                                                                           "CarBody": script + bay.type_text(k.black, "SCHARF 200B", "G20R6")}), ""))
     # Boost gauge, and Sperber's plaque.
     pod, needle, centre, axis = gauge(k)
     across = unit(cross(axis, (0, 0, 1)))

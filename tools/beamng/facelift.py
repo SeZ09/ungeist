@@ -10,7 +10,7 @@ import bay
 import black
 import dash
 import editions
-import front
+import faces
 import panels
 import solid
 from exterior import inside_out
@@ -70,6 +70,47 @@ def moulding(kit, mat):
     return out
 
 
+BUMPERS = ("scharf_trim_bumper_f", "scharf_trim_bumper_r")
+STRIP = (29.5, 34.0)                                        # the black band that stays in a painted bumper
+SPLIT = 28.2                                                # where two colours meet
+
+
+def height(z):
+    return lambda p: p[2] - z
+
+
+def bumpers(kit, top, low, strip=None, line=None, chrome=None):
+    """Both bumpers in paint. strip: what stays black, as two heights; line: a bright one on top of it."""
+    out = {}
+    for g in BUMPERS:
+        bar = [t for t in kit.strips[g] if "moulding" in t[0]]
+        over, under = panels.clip([t for t in kit.sheets.sheets[g] if "mp_plastic_inst" in t[0]], height(SPLIT + 3))
+        tris = kit.sheets.foil(low, under, 0.11) + kit.sheets.foil(top, over, 0.11)     # the skin behind the bar shows above it
+        rest = bar
+        if strip:
+            above, under = panels.clip(bar, height(strip[1]))
+            _, below = panels.clip(under, height(strip[0]))
+            rest = above + below
+        tris += kit.sheets.foil(top, rest, 0.06)
+        if line:
+            some, _ = panels.clip(bar, height(line[0]))
+            _, some = panels.clip(some, height(line[1]))
+            tris += kit.sheets.foil(chrome, some, 0.14)
+        out[g] = tris
+    return out
+
+
+def lower(kit, mat, z=SPLIT, lift=0.10):
+    """The doors, sills and wings below a height in another colour. {group: triangles}"""
+    out = {}
+    for g in ("CarBody", *(f"scharf_door_{d}" for d in panels.DOORS)):
+        some = [t for t in kit.sheets.sheets[g] if min(p[2] for p, _, _ in t[1]) < z and min(abs(p[0]) for p, _, _ in t[1]) > 62
+                and sum(n[0] * p[0] for p, n, _ in t[1]) > 0.15 * sum(abs(p[0]) for p, _, _ in t[1])]
+        _, below = panels.clip(some, height(z))
+        out[g] = kit.sheets.foil(mat, below, lift)
+    return out
+
+
 def aprons(kit, paint):
     """The lower half of both bumpers in body colour."""
     return {g: kit.sheets.foil(paint, [t for t in kit.sheets.sheets[g] if "mp_plastic_inst" in t[0]], 0.07) for g in ("scharf_trim_bumper_f", "scharf_trim_bumper_r")}
@@ -100,33 +141,6 @@ def cover_wheel(k, shift):
     out += editions.face(k.silver, k.black, 16, editions.wedge(16, 18.45), [editions.polar(slot, 0)], editions.between(line), 18.45, 1.6)
     out += lathe(k.black, (4.2, 0, 0), (1, 0, 0), [(17.6, 0), (0, 0)], 48) + editions.cap(k, k.black, 9.2, 2.9, "U")
     return [(m, [((p[0] + shift, *p[1:]), n, uv) for p, n, uv in t]) for m, t in out]
-
-
-# ---------------------------------------------------------------- front
-
-def projector(k, m, beam, radius):
-    """An ellipsoid lamp: a thick lens in the middle of a matt bowl."""
-    ahead = (0, 1, 0)
-    bowl = [(3.9, -3.2)] + [(3.9 + (radius - 3.9) * i / 6, -3.2 + 3.2 * (i / 6) ** 1.7) for i in range(1, 7)]
-    out = inside_out(lathe(k.satin, m, ahead, bowl, 48))
-    out += lathe(k.chrome, m, ahead, [(radius + 0.35, 0.0), (radius + 0.30, 0.45), (radius + 0.05, 0.55), (radius - 0.25, 0.30), (radius - 0.25, -0.3)], 40)
-    out += lathe(k.chrome, m, ahead, [(4.25, -3.3), (4.25, -1.9), (4.10, -1.65), (3.80, -1.65), (3.70, -1.9)], 48)
-    dome = [(3.72 * math.cos(math.radians(a)), -1.95 + 2.05 * math.sin(math.radians(a))) for a in range(0, 91, 10)]
-    out += lathe(k.lens, m, ahead, dome, 48)
-    out += lathe(k.black, m, ahead, [(3.72, -2.0), (0, -2.0)], 32)
-    return out
-
-
-def standard_front(glow, looks, paint, shell=None):
-    """The front of 1984 with ellipsoid dipped beams. shell: another finish for the grille's frame."""
-    k = front.Looks(glow, looks, paint)
-    k.satin = glow.plain("front_satin", diffuseColor=[0.30, 0.30, 0.31, 1], roughnessFactor=0.34, metallicFactor=0.9)
-    k.lens = glow.add("front_lens", "chromefixture", {"lowbeam_filament": 1}, [1, 0.88, 0.62], diffuseColor=[0.34, 0.36, 0.40, 1], roughnessFactor=0.05, metallicFactor=0.85)
-    k.projector = projector
-    grille = front.standing(k)
-    if shell:
-        grille = [(shell if m == looks.chrome else m, t) for m, t in grille]
-    return grille + front.lamps(k, front.cover(k), front.TWIN, (26.9, 47.45, front.DIVIDE), 8.3), k
 
 
 # ---------------------------------------------------------------- on-board computer
@@ -187,20 +201,22 @@ def parts(kit, k):
             rows.append((n, g))
         return rows
     kit.rubber = glow.plain("moulding", diffuseColor=[0.034, 0.034, 0.035, 1], roughnessFactor=0.60, normalMap="scharf_grain_n.dds", normalMapStrength=0.6)
-    table.append(("scharf_kit", "1986", "1986 Body-Colour Bumpers and Side Mouldings", 640, add("mopf", merged(aprons(kit, k.paint), moulding(kit, kit.rubber))), ""))
-    table.append(("scharf_kit_touring", "1986", "1986 Body-Colour Bumpers and Side Mouldings", 640, table[-1][4], ""))
-    mesh[f"{uid}_front_1986"], kit.front = standard_front(glow, looks, k.paint)
-    table.append(("scharf_front", "1986", "1986 Front with Ellipsoid Lamps", 420, [("front_1986", "CarBody")], ""))
+    grey = glow.plain("lower_grey", diffuseColor=[0.36, 0.37, 0.39, 1], roughnessFactor=0.42, metallicFactor=0.25)
+    new = merged(bumpers(kit, k.paint, k.paint, STRIP), moulding(kit, kit.rubber))
+    table.append(("scharf_kit", "1986", "1986 Body-Colour Bumpers, Grey Lower Panels", 640, add("mopf", merged(new, lower(kit, grey))), ""))
+    table.append(("scharf_kit", "1986_plain", "1986 Body-Colour Bumpers", 560, add("mopf_plain", new), ""))
+    grand = merged(bumpers(kit, k.paint, k.paint, STRIP, (STRIP[1] - 0.3, STRIP[1] + 0.5), k.chrome), moulding(kit, kit.rubber))
+    table.append(("scharf_kit", "1986_grand", "1986 Body-Colour Bumpers with Chrome Line", 720, add("mopf_grand", merged(grand, lower(kit, grey))), ""))
+    table.append(("scharf_kit_touring", "1986", "1986 Body-Colour Bumpers", 560, next(r[4] for r in table if r[1] == "1986_plain"), ""))
     mesh[f"{uid}_computer"], text = computer(glow, kit)
     table.append(("scharf_computer", "standard", "On-Board Computer", 390, [("computer", "CarBody")], text))
     # Werk: black line, a rubber lip at the front and on the boot lid.
     ahead = lambda q: q[1] > 185
     chin = editions.skirt(k.vinyl, kit.sheets.sheets["scharf_trim_bumper_f"], 160, 11.0, (17.0, 163.0), [(-2.0, 11.6), (0.4, 11.2), (0.7, 10.4), (1.2, 6.0), (2.3, 1.6), (2.4, 0.9), (1.9, 0.6), (-1.5, 1.8), (-3.0, 6.0)], ahead, fade=6.0)
     table.append(("scharf_kit", "werk", "Werk Bumpers with Front Lip and Boot Lip", 1350, add("werk_kit", merged(
-        aprons(kit, k.paint), moulding(kit, kit.rubber), {"scharf_trim_bumper_f": chin, "scharf_boot": editions.boot_lip(k.vinyl, kit.sheets, 2.8)})), ""))
-    dark, _ = standard_front(glow, looks, k.paint, shell=k.black)
-    mesh[f"{uid}_front_werk"] = dark
-    table.append(("scharf_front", "werk", "Werk Front: Black Grille, Ellipsoid Lamps", 460, [("front_werk", "CarBody")], ""))
+        bumpers(kit, k.paint, k.paint, (STRIP[0], 32.6)), moulding(kit, kit.rubber), {"scharf_trim_bumper_f": chin, "scharf_boot": editions.boot_lip(k.vinyl, kit.sheets, 2.8)})), ""))
+    mesh[f"{uid}_front_werk"] = faces.sharp(kit.faces, kit.eagle, shell=k.black)
+    table.append(("scharf_front", "werk", "1986 B2 Sharp, Black Frame", 460, [("front_werk", "CarBody")], ""))
     lid = kit.skins["boot"]
     word = black.badge(k.chrome, lid, "WERK", 49.5, 66.9, 2.6, kit.edge, middle=True)[0]
     table.append(("scharf_badge", "273w", "Badge: 273B Werk", 40, add("badge_273w", {

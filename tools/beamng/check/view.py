@@ -180,7 +180,7 @@ class Studio:
              "cut": 0.0, "bump": s.get("normalMapStrength", 1), "glow": [c * k for c in s.get("emissiveFactor", [0, 0, 0])[:3]],
              "cm": s.get("diffuseMap"), "nm": s.get("normalMap"), "rm": s.get("roughnessMap"), "om": s.get("opacityMap"), "clear": bool(m.get("translucent")), "second": bool(s.get("opacityMapUseUV")), "missing": not m}
         if s.get("instanceDiffuse"):
-            p = car.pc["paints"][0] if car.pc.get("paints") else {"baseColor": [.42, .44, .47, 1], "metallic": .7, "roughness": .35}
+            p = car.pc["paints"][1 if "second" in s.get("colorPaletteMap", "") else 0] if car.pc.get("paints") else {"baseColor": [.42, .44, .47, 1], "metallic": .7, "roughness": .35}
             d |= {"base": p["baseColor"][:3], "metal": p["metallic"], "rough": max(p["roughness"], .2), "coat": 1}
         for key in ("cm", "nm"):
             if d[key] and "camso_col_" in d[key]:

@@ -8,6 +8,7 @@ import math
 import re
 
 import solid
+from front import facing as facing_
 from panels import clip
 from dash import Panel, key
 from solid import loft, rounded
@@ -101,8 +102,8 @@ SAIL = [(60.6, 73.9), (61.6, 76.2), (58.9, 79.0), (55.3, 82.2), (52.6, 84.0), (5
 SKIN = lambda z: 81.0 - 0.386 * (z - 74)                     # its surface there
 
 
-def housing(looks, paint, p, wide, high, inward):
-    """A rounded shell in body colour behind the glass, on a black arm from the corner of the door."""
+def shell(vinyl, paint, p, wide, high, inward):
+    """Black rim and a rounded shell in body colour behind the glass."""
     def ring(grow, n):
         t = max(0, -n) / 8.8
         w, h = wide + grow, high + grow
@@ -110,14 +111,20 @@ def housing(looks, paint, p, wide, high, inward):
         for u, v in rounded(-w, -h, w, h, min(2.7 + 0.8 * t, h - 0.001), 10):
             out.append((u + inward * 1.6 * t ** 1.6 + 0.35 * t, v - 0.7 * t ** 1.5 - 0.03 * inward * u * max(0, v / h) * max(0, 1 - t)))
         return p.ring(out, n)
-    rim = loft(looks.vinyl, [ring(g, n) for g, n in ((-0.55, 0.05), (-0.38, 0.40), (-0.05, 0.55), (0.35, 0.55), (0.52, 0.42), (0.52, 0.15))])
-    shell = [(0.52, 0.20), (0.74, 0.32), (0.98, 0.24), (1.12, -0.05)]
+    rim = loft(vinyl, [ring(g, n) for g, n in ((-0.55, 0.05), (-0.38, 0.40), (-0.05, 0.55), (0.35, 0.55), (0.52, 0.42), (0.52, 0.15))])
+    line = [(0.52, 0.20), (0.74, 0.32), (0.98, 0.24), (1.12, -0.05)]
     end = high - 0.30
     for i in range(18):                                     # a quarter of an oval, down to a line in the middle
         a = math.pi / 2 * i / 17
-        shell.append((-end + (end + 1.2) * math.cos(a) ** 0.8, -0.7 - 8.0 * math.sin(a)))
-    shell.append((0.002 - high, shell[-1][1] - 0.01))
-    out = rim + loft(paint, [ring(*q) for q in shell]) + solid.disc(paint, ring(*shell[-1])[::-1])
+        line.append((-end + (end + 1.2) * math.cos(a) ** 0.8, -0.7 - 8.0 * math.sin(a)))
+    line.append((0.002 - high, line[-1][1] - 0.01))
+    middle = p.at(0, 0, -3)
+    return rim + facing_(loft(paint, [ring(*q) for q in line]) + solid.disc(paint, ring(*line[-1])[::-1]), lambda q: solid.sub(q, middle))
+
+
+def housing(looks, paint, p, wide, high, inward):
+    """The shell on a black arm from the corner of the door."""
+    out = shell(looks.vinyl, paint, p, wide, high, inward)
     # The arm: oval, thicker at the door.
     side = 1 if p.o[0] > 0 else -1
     start, end = (side * SKIN(77.6), 55.4, 77.4), p.at(inward * (wide - 1.6), -1.1, -3.6)
@@ -193,15 +200,19 @@ def angles(normal):
     return {"x": round(math.degrees(math.asin(-normal[2])), 2), "y": 0, "z": round(math.degrees(math.atan2(normal[0], normal[1])), 2)}
 
 
-def section(main, uid, rows):
-    """rows: [(mesh, (three nodes), centre, normal, icon)]"""
-    spots = {m[1]: tuple(map(float, m.group(2, 3, 4))) for m in re.finditer(r'^\s*\["([^"]+)", (-?[\d.e-]+), (-?[\d.e-]+), (-?[\d.e-]+), \{', main, re.M)}
+def table(main, rows):
+    """The game's section. rows: [(mesh, (three nodes), centre, normal, icon)]"""
+    spots = {m[1]: tuple(map(float, m.group(2, 3, 4))) for m in re.finditer(r'^\s*\["([^"]+)", (-?[\d.e-]+), (-?[\d.e-]+), (-?[\d.e-]+)[,\]]', main, re.M)}
     lines = ['["mesh", "idRef:", "id1:", "id2:"],']
     for mesh, nodes, at, normal, icon in rows:
         shift = {k: round(a - b, 4) for k, a, b in zip("xyz", at, spots[nodes[0]])}
         lines.append(json.dumps([mesh, *nodes, {"refBaseTranslation": shift, "baseRotationGlobal": angles(normal), "icon": icon}]) + ",")
+    return '\t\t"mirrors": [\n' + "".join(f"\t\t\t{r}\n" for r in lines) + "\t\t],\n"
+
+
+def section(main, rows):
     at = main.index('"triangles": [')
-    return main[:at] + '"mirrors": [\n' + "".join(f"\t\t\t{r}\n" for r in lines) + "\t\t],\n\n\t\t" + main[at:]
+    return main[:at] + table(main, rows).lstrip("\t") + "\n\t\t" + main[at:]
 
 
 def corner(main, side):

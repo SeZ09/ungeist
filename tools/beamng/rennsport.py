@@ -11,6 +11,7 @@ import bay
 import black
 import dash
 import editions
+import faces
 import facelift
 import livery
 import panels
@@ -223,13 +224,13 @@ def parts(kit, cars):
     d, low = 2.6, -0.6
     apron = editions.skirt(k.paint, rear, -156, 11.0, (-12.0, -168.0), [(-2.0, 20.0), (0.2, 18.4), (0.5 + 0.18 * d, 13.6), (0.6 + 0.55 * d, 8.0), (d, low + 1.0), (d - 0.3, low), (-1.5, low + 0.8), (-3.0, 6.0)], behind, fade=4.0)
     apron += livery.Sheets({"tail": apron}).shape(k.mesh, "tail", "rear", [rounded(-69.5, 1.0, -47.7, 11.6, 5.0, 8)], 0.06)
-    body = facelift.merged(facelift.aprons(kit, k.paint), facelift.moulding(kit, kit.rubber), editions.flares(k.paint, sheets.sheets, {"f": 1.7, "r": 2.2}), {
+    body = facelift.merged(facelift.bumpers(kit, k.paint, k.paint, (29.5, 32.6)), facelift.moulding(kit, kit.rubber), editions.flares(k.paint, sheets.sheets, {"f": 1.7, "r": 2.2}), {
         "scharf_trim_bumper_f": chin + lip, "scharf_trim_bumper_r": apron, **tail.lip(k.paint, sheets, 4.6, 15),
         }, {"CarBody": editions.sills(k.paint, skin, [(-1.0, 13.6), (0.8, 13.2), (2.0, 9.0), (2.7, 3.4), (2.6, 1.8), (2.0, 1.2), (-3.0, 1.6), (-4.0, 6.0)])})
     table.append(("scharf_kit", "rennsport", "Rennsport Bumpers, Sills and Boot Lip", 5400, add("rs_kit", body), ""))
-    grille, _ = facelift.standard_front(glow, looks, k.paint, shell=cars.graphite)
+    grille = faces.sharp(kit.faces, kit.eagle, shell=cars.graphite, sign=False)
     mesh[f"{uid}_front_rennsport"] = grille + plate(k, [t for t in grille if all(abs(p[0]) < 24 for p, _, _ in t[1])])
-    table.append(("scharf_front", "rennsport", "Rennsport Front with Ellipsoid Lamps", 780, [("front_rennsport", "CarBody")], ""))
+    table.append(("scharf_front", "rennsport", "Rennsport Front: B2 Sharp with S30B Badge", 780, [("front_rennsport", "CarBody")], ""))
     # Badge: stripes, code, and the maker on the right.
     lid = kit.skins["boot"]
     boot = black.badge(kit.badge, lid, "S30B", -51.6, high=3.3, edge=kit.edge)[0]

@@ -189,12 +189,12 @@ def fog_props(uid, world, tint):
     return nodes, props
 
 
-SLOTS = (("scharf_front", "scharf_front_standard_{uid}", "Front End", True), ("scharf_seats", "scharf_seats_standard_{uid}", "Seats", True), ("scharf_roof", "scharf_roof_standard_{uid}", "Sunroof", True), ("scharf_fogs", "", "Front Fog Lamps", False),
+SLOTS = (("scharf_front", "scharf_front_a4_{uid}", "Front End", True), ("scharf_seats", "scharf_seats_standard_{uid}", "Seats", True), ("scharf_roof", "scharf_roof_standard_{uid}", "Sunroof", True), ("scharf_fogs", "", "Front Fog Lamps", False),
          ("scharf_rack", "", "Roof Rack", False), ("scharf_tow", "", "Tow Bar", False), ("scharf_flaps", "", "Mud Flaps", False),
          ("scharf_sign", "", "Roof Sign or Beacon", False), ("scharf_guard", "", "Underbody Guard", False), ("scharf_equipment", "", "Cabin Equipment", False), ("scharf_livery", "", "Lettering and Foils", False), ("scharf_dirt", "", "Dirt", False),
          ("scharf_badge", "scharf_badge_standard_{uid}", "Badge", False), ("scharf_wood", "", "Wood Trim", False), ("scharf_computer", "", "On-Board Computer", False), ("scharf_dials", "scharf_dials_standard_{uid}", "Instruments", True), ("scharf_kit", "", "Body Kit", False),
          ("scharf_dash", "scharf_dash_standard_{uid}", "Dashboard", True), ("scharf_wheel", "scharf_wheel_standard_{uid}", "Steering Wheel", True), ("scharf_pipes", "scharf_pipes_single_{uid}", "Tail Pipes", False), ("scharf_dress", "scharf_dress_standard_{uid}", "Engine Cover", True), 
-         ("scharf_plate_front", "scharf_plate_front_standard_{uid}", "Front Number Plate", False), ("scharf_tape", "scharf_tape_ungeist_{uid}", "Cassette", False), ("skin_interior", "", "Interior Colour", False), ("skin_plate", "", "Number Plates", False))
+         ("scharf_emblem", "scharf_emblem_eagle_{uid}", "Signs on Bonnet and Boot", False), ("scharf_mirrors", "scharf_mirrors_doors_{uid}", "Outside Mirrors", True), ("scharf_plate_front", "scharf_plate_front_standard_{uid}", "Front Number Plate", False), ("scharf_tape", "scharf_tape_ungeist_{uid}", "Cassette", False), ("skin_interior", "", "Interior Colour", False), ("skin_plate", "", "Number Plates", False))
 
 
 def slots(uid):
@@ -212,17 +212,14 @@ def parts(uid, glow, looks, paint, place, world, shell, anchors, fronts, grille,
     k = Looks(glow, looks, paint)
     looks.repeat |= k.repeat
     roof, bags = rack(k), luggage(k)
-    mesh = {"type_none": bay.type_text(looks.dark, "SCHARF B", "G SIX"), "front_mesh": fronts[0], "front_standard": fronts[1], "front_visor": fronts[2], "front_shield": fronts[3][0] + fronts[4], "front_shield_bonnet": fronts[3][1], "front_black": [(looks.dark if m == looks.chrome else m, t) for m, t in fronts[1]], "rack": roof, "luggage": bags, "tow_bar": tow_bar(k), "mud_flaps": flaps(k),
+    mesh = {"type_none": bay.type_text(looks.dark, "SCHARF B", "G SIX"), "front_mesh": fronts[0], "front_standard": fronts[1], "rack": roof, "luggage": bags, "tow_bar": tow_bar(k), "mud_flaps": flaps(k),
             "fogs_white": fogs(k, "white"), "fogs_yellow": fogs(k, "yellow")}
     row = lambda n, group="CarBody": f'\t\t\t["{uid}_{n}", ["{group}"], [], {place}],\n'
     bumper = "scharf_trim_bumper_f"
     lamps = {"white": (255, 226, 180), "yellow": (255, 190, 40)}
     ball = structure({f"scharf_tow_ball_{uid}": world(BALL)}, {"weight": 5, "spring": 700000, "damp": 90, "deform": 60000, "strength": 200000, "many": 16}, shell, anchors, COUPLER)
-    table = [("scharf_front", "standard", "Standard Front", 0, row("front_standard"), ""),
+    table = [("scharf_front", "standard", "Round Lamps, as in Version 16", 0, row("front_standard"), ""),
              ("scharf_front", "mesh", "Square Mesh Grille and Fluted Lamps", 0, row("front_mesh") + f"\t\t\t{grille},\n", ""),
-             ("scharf_front", "black", "Standard Front, Black", 0, row("front_black"), ""),
-             ("scharf_front", "visor", "Test 1: Black Visor", 0, row("front_visor"), ""),
-             ("scharf_front", "shield", "Test 2: Standing Shield, Wide Lamps", 0, row("front_shield") + row("front_shield_bonnet", "scharf_bonnet"), ""),
              ("scharf_rack", "chrome", "Chrome Roof Rack", 220, row("rack"), ""),
              ("scharf_rack", "luggage", "Chrome Roof Rack with Suitcases", 380, row("rack") + row("luggage"), ""),
              ("scharf_tow", "ball", "Tow Bar", 350, row("tow_bar"), ball),
@@ -234,7 +231,7 @@ def parts(uid, glow, looks, paint, place, world, shell, anchors, fronts, grille,
         table.append(("scharf_fogs", tint, f"Front Fog Lamps, {tint.title()}", 180, row(f"fogs_{tint}", bumper), text))
     for maker in others:
         entries, more = maker(k, lambda nodes, hold, extra=None: structure(nodes, hold, shell, anchors, extra))
-        table += [(slot, key, title, value, "".join(row(n, g) for n, g in rows), text) for slot, key, title, value, rows, text in entries]
+        table += [(slot, key, title, value, "".join(row(*r) if len(r) == 2 else f"\t\t\t{r[0]},\n" for r in rows), text) for slot, key, title, value, rows, text in entries]
         mesh |= {n[len(uid) + 1:]: t for n, t in more.items()}
     table.append(("scharf_badge", "none", "No Badge", 0, row("type_none"), ""))
     out = [f'\t"{slot}_{key}_{uid}": {{\n\t\t"information": {{"authors":"SeZ09", "name":"{title}", "value":{value}}},\n\t\t"slotType": "{slot}",\n{more}'
@@ -263,7 +260,7 @@ INTERIORS = {"cream": ((0.800, 0.735, 0.610), (0.74, 0.66, 0.53), (0.45, 0.33, 0
              "graphite": ((0.300, 0.306, 0.322), (0.090, 0.091, 0.096), (0.34, 0.05, 0.04), (0.040, 0.040, 0.042), (0.50, 0.51, 0.54)),
              "saddle": ((0.800, 0.735, 0.610), (0.660, 0.420, 0.280), (0.62, 0.50, 0.34), (0.200, 0.135, 0.090), (1.0, 0.97, 0.88)),
              "werk": ((0.052, 0.052, 0.055), (0.10, 0.10, 0.105), (0.34, 0.05, 0.04), (0.040, 0.040, 0.042), (0.66, 0.36, 0.32)),
-             "rennsport": ((0.052, 0.053, 0.058), (0.10, 0.10, 0.105), (0.05, 0.13, 0.42), (0.040, 0.040, 0.043), (0.40, 0.50, 0.72)),
+             "rennsport": ((0.165, 0.200, 0.285), (0.10, 0.11, 0.14), (0.10, 0.20, 0.52), (0.045, 0.050, 0.066), (0.58, 0.68, 0.95)),
              "beige": ((0.700, 0.600, 0.485), (0.60, 0.43, 0.31), (0.55, 0.46, 0.36), (0.200, 0.160, 0.120), (1.0, 0.92, 0.80)),
              "brown": ((0.380, 0.243, 0.188), (0.5176, 0.1882, 0.1882), (0.50, 0.32, 0.23), (0.055, 0.052, 0.050), (1, 1, 1))}
 KINDS = {"velour": r"material_\d+_cs_suede_inst|scharf_suede", "cloth": r"material_\d+_cs_cloth_lines_inst|scharf_check", "trim": r"material_\d+_rb_rk_alcantara_master|scharf_rim_leather|scharf_nappa",

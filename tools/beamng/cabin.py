@@ -13,6 +13,7 @@ from types import SimpleNamespace
 import accessories
 import bay
 import black as black_edition
+import brands
 import cluster
 import controls
 import crumple
@@ -24,6 +25,7 @@ import doors
 import duty
 import editions
 import exterior
+import faces as drawn
 import facelift
 import front
 import finish
@@ -34,7 +36,6 @@ import livery
 import mirrors
 import strips
 import tail
-import study
 import panels
 import rally
 import rennsport
@@ -373,7 +374,7 @@ def build(uid, dae, main, glow):
     ends_of = dict(ends)
     rubber_mat = glow.plain("moulding", diffuseColor=[0.034, 0.034, 0.035, 1], roughnessFactor=0.60, normalMap="scharf_grain_n.dds", normalMapStrength=0.6)
     rubber_line = strips.build(rubber_mat, ends["bumper_r"] + rest)
-    fixed += rest + behind + underside.build(glow, looks) + safety.worn(looks, looks.belts, chairs + sport_seats, buckle)
+    fixed += rest + underside.build(glow, looks) + safety.worn(looks, looks.belts, chairs + sport_seats, buckle)
     trim |= ends
     opening["boot"] = [t for t in opening["boot"] if t[0] != looks.chrome or min(p[2] for p, _, _ in t[1]) < 61] + finish.plate_lights(looks)     # without the chrome strip above the plate; its recess stays bright
     bright, lip = strips.chrome(outer.black, outer.black, body, [r for r, m in body.tags.items() if m == looks.chrome and r not in body.gone])
@@ -525,15 +526,16 @@ def build(uid, dae, main, glow):
     main, glazing, screen_mesh = windows(uid, main, world, hinged, panes, screens, wires, looks)
     main = handles(uid, main, hinged, looks)
     corners = {s: mirrors.corner(main, s) for s in side_mirrors}
-    main = mirrors.section(main, uid, [(f"{uid}_mirror_{s}", corners[s], *side_mirrors[s][2:], icon) for s, icon in (("L", "mirrorLeftDefault"), ("R", "mirrorRightDefault"))]
-                           + [(f"{uid}_mirror_int", tuple(frames["mirror"].nodes()), *inner_view, "mirrorInteriorMiddle")])
+    main = mirrors.section(main, [(f"{uid}_mirror_int", tuple(frames["mirror"].nodes()), *inner_view, "mirrorInteriorMiddle")])
     loose = [r for r in range(len(body.rows)) if r not in body.gone and "m_carpaint" not in body.rows[r][1] and nets.in_nose((body.rows[r][1], [(body.pos[v], 0, 0) for v in body.corners[r]]))]
     noses, fixed = nets.nose(fixed)
     for t in body.take(loose):
         noses[nets.unit_of(sum(p[0] for p, _, _ in t[1]) / 3)].append(t)
     # The exported lamp boxes' lids lay on top of the radiator panel.
     lower = lambda p: (p[0], p[1], p[2] - 0.6) if p[2] > 59 and p[1] < 207 else p
-    noses = {n: [(m, [(lower(p), *more) for p, *more in t]) if "mi_plastic" in m else (m, t) for m, t in some] for n, some in noses.items()}
+    # The rubber between bumper and nose lies further back: it came through the painted faces.
+    shy = lambda p: (p[0], p[1] - 0.9, p[2]) if p[1] > 205 and p[2] < 41 else p
+    noses = {n: [(m, [((lower if "mi_plastic" in m else shy)(p), *more) for p, *more in t]) if "mi_plastic" in m or m == outer.black else (m, t) for m, t in some] for n, some in noses.items()}
     flex[f"{uid}_openings"], behind_skin = nets.split(fixed, sheet)
     # The estate shares all of it but the tail.
     _, rest = nets.nose(estate.fixed)
@@ -544,6 +546,16 @@ def build(uid, dae, main, glow):
     main, look, lower_lid = split_looks(uid, main, body, looks, opening, trim, grips)
     look["CarBody"] += bright
     mesh |= screen_mesh
+    # An Ungeist's signs are parts of their own: other makers' cars go without.
+    ornament = {}
+    for n, low in (("bonnet", 60), ("boot", 62)):
+        ornament[n], opening[n] = finish.split(opening[n], lambda t: "badge_custom" in t[0] and min(p[2] for p, _, _ in t[1]) > low)
+        if not 200 < len(ornament[n]) < 9000:
+            raise SystemExit(f"patch failed: eagle on the {n}, {len(ornament[n])}")
+    stand = re.search(rf'^\s*(\["{uid}_efixturetype__eft_aerial0016".*\]),\n', main, re.M)
+    if not stand:
+        raise SystemExit("patch failed: stand of the ornament")
+    main = main.replace(stand[0], "", 1)
     mesh |= flex | {f"{uid}_{n}": t for n, t in opening.items()} | {f"{uid}_trim_{n}": t for n, t in trim.items()}
     row = re.search(r'^(\s*)\["\w*_body0", \["CarBody"\], \[\], (\{"pos".*?\}\})\],$', main, re.M)
     rows = [f'["{n}", ["CarBody"], [], {row[2]}],' for n in flex]
@@ -564,9 +576,7 @@ def build(uid, dae, main, glow):
         mesh[f"{uid}_{n}"] = tris_
         rows.append(f'["{uid}_{n}", ["{group}"], [], {row[2]}],')
     for s, (glass, bezel, *_) in side_mirrors.items():
-        for n, g in ((f"{uid}_mirror_{s}", glass), (f"{uid}_mirror_frame_{s}", bezel)):
-            mesh[n] = g
-            rows.append(f'["{n}", ["{uid}_EFixtureType::{mirrors.FIXTURE[s]}"], [], {row[2]}],')
+        mesh[f"{uid}_mirror_{s}"], mesh[f"{uid}_mirror_frame_{s}"] = glass, bezel
     rows += [finish.breaking_row(*g, row[2]) for g in glazing]
     main = main[:row.end()] + "".join(f"{row[1]}{r}" for r in rows) + main[row.end():]
     main, k = re.subn(rf'(\["{uid}_chassis1", \[)"CarBody"', rf'\1"{nets.GROUP}"', main)
@@ -576,9 +586,10 @@ def build(uid, dae, main, glow):
     main = main.replace(grille[0], "", 1)
     grille_row = re.sub(r"\"[^\"]*EFT_GRILL4\"", '"scharf_nose_grille"', grille[1])
     new_front, fk = front.build(glow, looks, paint, *lamp_glass)
-    sk = study.Looks(glow, looks, fk, paint)
-    fronts = old_front, new_front, study.visor(sk, eagle), study.shield(sk), study.wide_lamps(sk)
-    studies = study.rears(sk, look, lower_lid)
+    sk = drawn.Looks(glow, looks, fk, paint)
+    sk.wood = glow.plain("rear_walnut", diffuseMap="scharf_walnut_d.dds", normalMap="scharf_walnut_n.dds", diffuseColor=[0.80, 0.66, 0.54, 1], roughnessFactor=0.22, clearCoatFactor=1, clearCoatRoughnessFactor=0.05)
+    fronts = old_front + behind, new_front + behind
+    studies = drawn.rears(sk, look, lower_lid)
     kit = SimpleNamespace(uid=uid, glow=glow, looks=looks, world=world, Frame=Frame, props=accessories.prop_rows, strips=moulded,
                           sheets=livery.Sheets(outside | {"rear": screens["rear"]} | {f"scharf_trim_{n}": t for n, t in ends_of.items()}),
                           pedals=tris, chairs=chairs, seats={"seats": chairs_front, "seats_rear": rear_seats, "seats_sport": sport_seats}, buckle=buckle, pads=controls.PADS, hung=controls.HUNG, organ=controls.ORGAN, paint=paint, steer=mesh[f"{uid}_steering_wheel"])
@@ -614,10 +625,13 @@ def build(uid, dae, main, glow):
         own = lambda mat=None: dash.radio(d, mat) + dash.light_switch(d, mat)
         return dashes.parts(kit, d, wood, {"standard": dash_shells + own(), "flowing": dashes.flowing(d, looks.suede, looks.nappa, grey) + own(), "long": dashes.long_panel(d, wood, looks.nappa) + own(d.gloss)})
     main, plate_on = front_plate(dae, main, uid, dy, dz)
+    kit.faces, kit.eagle = sk, eagle
+    kit.holders = lambda p: tuple(anchors(p, hinged["bonnet"].nodes))
     options, more, extra = accessories.parts(uid, glow, looks, paint, row[2], world, body_nodes(main), anchors, fronts, grille_row, [
         wheels, dial_parts(uid, frames["dial_speed"], dials), at_work, on_gravel, overhead, in_town, dashboards, lambda extra, structure: facelift.parts(kit, extra.cars), lambda extra, structure: rennsport.parts(kit, extra.cars),
         lambda extra, structure: ([("scharf_dress", "standard", "G Engine", 0, [("engine_dress", "engine"), ("airway", "engine")], ""),
-                                      ("scharf_dress", "turbo", "G Engine with Wolfrath Turbo", 0, [("engine_dress", "engine"), ("turbo", "engine")], "")], {f"{uid}_turbo": bay.turbo(glow, looks)}), lambda extra, structure: dirt.parts(kit), lambda extra, structure: tail.parts(kit, looks),
+                                      ("scharf_dress", "turbo", "G Engine with Wolfrath Turbo", 0, [("engine_dress", "engine"), ("turbo", "engine")], "")], {f"{uid}_turbo": bay.turbo(glow, looks)}), lambda extra, structure: dirt.parts(kit), lambda extra, structure: tail.parts(kit, looks), lambda extra, structure: drawn.parts(kit, sk, eagle),
+        lambda extra, structure: brands.parts(kit, brands.Looks(glow, paint, extra.cars, sk), ornament, stand[1], side_mirrors, corners, lambda rows: mirrors.table(main, rows)),
         lambda extra, structure: ([("scharf_plate_front", "standard", "Front Number Plate", 0, [("plate_front", "scharf_trim_bumper_f")], "")], {f"{uid}_plate_front": plate_on})])
     mesh |= more
     main, k = re.subn(r'(\["scharf_look", [^\n]*\n)', lambda m: m[1] + accessories.slots(uid), main, count=1)
