@@ -7,6 +7,7 @@ the metal from the middle and around the corner, z is the height, n stands out.
 import math
 import re
 
+import dash
 import letters
 import panels
 import solid
@@ -903,6 +904,33 @@ def rears(k, look, lid):
     return {kind: make(k, c) for kind, make in TAILS.items()}
 
 
+PIVOT_AT, ARM, SWEEP = (50.5, 41.9), 15.8, 160              # where a headlamp wiper turns, how far it reaches, and how far it goes
+
+
+def lamp_wipers(kit, k):
+    """One small wiper on each lamp of the A4 front, parked along the lower edge, running with the big one."""
+    mesh, rows, frames = {}, [], []
+    fixed = []
+    for s in (-1, 1):
+        o = nose(s * PIVOT_AT[0], PIVOT_AT[1], 0)
+        a, b, c = (nose(s * u, z, 0) for u, z in ((PIVOT_AT[0] - 14, 43), (PIVOT_AT[0] + 14, 43), (PIVOT_AT[0], 57)))
+        n = unit(cross(solid.sub(b, a), solid.sub(c, a)))
+        n = n if n[1] > 0 else tuple(-q for q in n)
+        outer = unit(solid.sub(b, a))
+        p = dash.Panel(tuple(q + 1.25 * w for q, w in zip(o, n)), outer, cross(n, outer))
+        fixed += solid.lathe(k.black, o, n, [(1.15, -0.6), (1.15, 0.45), (0.95, 0.7), (0.5, 0.75)], 24)
+        bar = lambda mat, x0, x1, half, low, high, v=0.0: loft(mat, [p.ring([(x0, v - half), (x1, v - half), (x1, v + half), (x0, v + half)], h) for h in (low, high)], smooth=False) + p.face(mat, [(x0, v - half), (x1, v - half), (x1, v + half), (x0, v + half)], high)
+        tris = solid.lathe(k.black, p.o, n, [(0.80, -0.5), (0.80, 0.25), (0.62, 0.42), (0, 0.45)], 24) + bar(k.black, 0.4, 9.6, 0.33, -0.05, 0.22)
+        tris += bar(k.black, 3.4, ARM - 0.2, 0.20, -0.45, -0.05) + bar(k.black, 3.0, ARM, 0.10, -1.02, -0.45)
+        side = "l" if s < 0 else "r"
+        frames.append(f := kit.Frame(kit.uid, f"lampwiper_{side}", kit.world(p.o), kit.world(p.n, True), kit.world(p.r, True)))
+        mesh[f"{kit.uid}_lampwiper_{side}"] = f.local(tris, kit.world)
+        way = 1 if dot(cross(p.r, (0, 0, 1)), n) > 0 else -1
+        rows.append(f.row("scharf_lamp_wiper", f"{kit.uid}_lampwiper_{side}", way * SWEEP, 0, 1))
+    mesh[f"{kit.uid}_lampwipers"] = fixed
+    return [("scharf_lampwipers", "arms", "Headlamp Wipers, for the A4 Front", 210, [("lampwipers", "CarBody")], kit.tied(frames) + kit.props(rows))], mesh
+
+
 def parts(kit, k, eagle):
     """The fronts as parts: rows and meshes for the parts menu."""
     table, mesh = [], {}
@@ -911,4 +939,5 @@ def parts(kit, k, eagle):
         table.append(("scharf_front", key, title, 0, [(f"front_{key}", "CarBody")], ""))
     mesh[f"{kit.uid}_front_black"] = [(k.gloss if m == k.chrome else m, t) for m, t in mesh[f"{kit.uid}_front_a4"]]
     table.append(("scharf_front", "black", "A4 Arrow, Black", 0, [("front_black", "CarBody")], ""))
-    return table, mesh
+    more, drawn_ = lamp_wipers(kit, k)
+    return table + more, mesh | drawn_

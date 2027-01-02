@@ -14,6 +14,7 @@ local plane, throw, lastGear, kick = 0, 0, 0, 0
 local turn, wiperStalk, key, temp = 0, 0, 0, 50
 local sway = {at = 0, rate = 0, time = 0}
 local wiperMode, wiperPhase = 0, 0
+local lampsWiped = false
 local sequential, engine
 
 local LAMPS = {"low", "fog", "bulb", "reserve", "door", "belt", "oil", "battery", "brake", "temp", "stop", "washer", "abs", "left", "high", "right"}
@@ -432,6 +433,47 @@ local function extras(dt, e, level, coolant)
   end
 end
 
+-- Wind, tyres and engine come in when something is open. The game muffles them for the whole cabin with one value.
+local open = {told = nil, time = 0}
+local function letIn(dt, e)
+  open.time = open.time + dt
+  if open.time < 0.2 then return end
+  open.time = 0
+  local most = 0
+  for d, way in pairs(glass) do most = math.max(most, 0.55 * way, math.min(1, (e["scharf_open_door_" .. d] or 0) * 3)) end
+  most = math.max(most, 0.5 * math.min(1, (e.scharf_open_boot or 0) * 3), 0.5 * (e.scharf_roof or 0))
+  local shut = math.floor((1 - 0.85 * most) * 20 + 0.5) / 20
+  if shut == open.told or not (playerInfo and playerInfo.anyPlayerSeated) then return end
+  open.told = shut
+  pcall(function()
+    obj:queueGameEngineLua("if core_sounds then if core_sounds.setCabinFilterStrength then core_sounds.setCabinFilterStrength(" .. shut .. ") else core_sounds.cabinFilterStrength = " .. shut .. " end end")
+  end)
+end
+
+-- Loose ground throws dirt at the car; only the Rallye shows it. The value goes from 0 (washed) to 1.
+local LOOSE = {DIRT = 1, DUST_DRY = 0.7, MUD = 2.5, GRAVEL = 1, SAND = 0.6, SANDY_ROAD = 0.8, ROCK = 0.3, GRASS = 0.5, WATER = -6}
+local MUD_WAY = 1800                                            -- metres of gravel from clean to covered
+local mud = {amount = 0.3, time = 0, names = nil}
+local function splash(dt, e)
+  mud.time = mud.time + dt
+  if mud.time < 0.5 then return end
+  local way = math.abs(e.wheelspeed or 0) * mud.time
+  mud.time = 0
+  if not mud.names then
+    mud.names = {}
+    pcall(function()
+      for id, m in pairs((particles.getMaterialsParticlesTable())) do mud.names[id] = type(m) == "table" and m.name end
+    end)
+  end
+  local sum, count = 0, 0
+  for _, w in pairs(wheels and wheels.wheels or {}) do
+    local name = w.contactMaterialID1 and mud.names[w.contactMaterialID1]
+    if name then sum, count = sum + (LOOSE[name] or 0), count + 1 end
+  end
+  if count > 0 then mud.amount = math.max(0, math.min(1, mud.amount + sum / count * way / MUD_WAY)) end
+  e.scharf_mud = mud.amount > 0.62 and 1 or mud.amount > 0.12 and 0.4 or 0       -- three looks: clean, dusty, covered in mud
+end
+
 local function nextMode()
   if not board.fitted then return end
   board.mode = board.mode % #MODES + 1
@@ -473,6 +515,10 @@ local function updateGFX(dt)
     if wiperPhase >= 1 then wiperPhase = wiperMode > 0 and wiperPhase % 1 or 0 end
   end
   e.scharf_wiper = (1 - math.cos(wiperPhase * 2 * math.pi)) / 2
+  lampsWiped = lampsWiped and wiperPhase > 0 or wiperPhase < 0.1 and (e.lowbeam or 0) + (e.highbeam or 0) > 0     -- with the lights on, and never half a stroke
+  e.scharf_lamp_wiper = lampsWiped and e.scharf_wiper or 0
+  letIn(dt, e)
+  splash(dt, e)
   wiperStalk = approach(wiperStalk, wiperMode / 2, dt * 6)
   e.scharf_wiper_stalk = wiperStalk
 end

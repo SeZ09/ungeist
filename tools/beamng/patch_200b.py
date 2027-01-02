@@ -532,7 +532,7 @@ def main(src, dst):
              {"Camso_Trim": f"scharf_touring_{uid}"} | engined("230") | part("scharf_dials", "6600") | part("scharf_badge", "230tb") | seats("beige_cloth"), "Tannengrün",
              told("230") | {"0-100 km/h": 9.7, "Top Speed": 57.8, "Weight": base["Weight"] + 75, "Body Style": "Wagon"}),
             ("270b", "270B", "2.7 straight-six with 165 hp, ABS, alloy wheels, gas dampers, walnut and blue velour.", 16900,
-             engined("270") | part("scharf_dials", "6200") | part("scharf_badge", "270b") | part("scharf_wood", "walnut") | feet("270") | legs("gas") | abs_on | hand("wood", "framed") | seats("blue_cloth"), "Tannengrün",
+             engined("270") | part("scharf_dials", "6200") | part("scharf_badge", "270b") | part("scharf_lampwipers", "arms") | part("scharf_wood", "walnut") | feet("270") | legs("gas") | abs_on | hand("wood", "framed") | seats("blue_cloth"), "Tannengrün",
              told("270") | {"0-100 km/h": 8.2, "Top Speed": 60.8, "Weight": base["Weight"] + 40}),
             ("270tb", "270TB", "Touring body with roof rails, luggage cover and gas-strut tailgate. 2.7 straight-six with 165 hp, ABS, alloy wheels, walnut and blue velour.", 19900,
              {"Camso_Trim": f"scharf_touring_{uid}"} | engined("270") | part("scharf_dials", "6200") | part("scharf_badge", "270tb") | part("scharf_wood", "walnut") | feet("270") | legs("gas") | abs_on | hand("wood", "framed") | seats("blue_cloth"), "Rauchsilber",

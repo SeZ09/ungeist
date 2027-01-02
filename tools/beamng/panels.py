@@ -489,6 +489,8 @@ def cut(body, paint, black, looks):
     c = (0, 152)                                            # its edge is pressed flat against the bonnet
     turn = lambda p: (p[0] + 0.02 * (p[0] - c[0]), p[1] + 0.025 * (p[1] - c[1]), p[2] + 1.4)
     band = rim(looks.quilt, border(mat).values(), lambda p: p, turn)
+    import ribs
+    mesh["bonnet"] += ribs.bonnet(skins["bonnet"], paint, black)
     mesh["bonnet"] += mat + band + [(m, [(p, tuple(-k for k in n), uv) for p, n, uv in reversed(t)]) for m, t in band]
     deep, floor = {}, []
     for n, skin in uncut.items():

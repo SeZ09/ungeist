@@ -88,6 +88,12 @@ class Glow:
         self.rows[key] = {"simpleFunction": {function: 1}, "off": gone, "on": there}
         return key
 
+    def steps(self, what, function, gone, some, much):
+        """A material with three looks: nothing at 0, one up to 0.5, another one above."""
+        key = name(self.uid, what)
+        self.rows[key] = {"simpleFunction": {function: 1}, "off": gone, "on": some, "on_intense": much}
+        return key
+
     def names(self):
         """Materials as the meshes name them."""
         return [*self.rows, *(m for m in self.new if not re.search(r"_(off|on)$", m))]

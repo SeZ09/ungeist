@@ -80,7 +80,7 @@ void main(){
   float a=any(greaterThan(abs(F-.5),vec2(.5)))?1.:1.-texture(near,F).r;
   O=vec4(mix(low,high,smoothstep(-.75,.95,C.y/C.w))*(.62+.38*s)*a,1.-mirror*a);}
 """
-STUDIOS = {"grey": ((.34, .34, .35), (.93, .93, .93)), "dark": ((.035, .036, .04), (.20, .205, .22)), "warm": ((.42, .36, .30), (.90, .86, .80)), "blue": ((.10, .14, .22), (.62, .68, .76))}
+STUDIOS = {"grey": ((.34, .34, .35), (.93, .93, .93)), "slate": ((.115, .118, .125), (.30, .305, .315)), "dark": ((.035, .036, .04), (.20, .205, .22)), "warm": ((.42, .36, .30), (.90, .86, .80)), "blue": ((.10, .14, .22), (.62, .68, .76))}
 
 
 def look(eye, at, up=(0, 0, 1)):
@@ -172,7 +172,7 @@ class Studio:
         if row:
             total = sum(on.get(f, 0) * w for f, w in row["simpleFunction"].items()) if isinstance(row["simpleFunction"], dict) else on.get(row["simpleFunction"], 0)
             k = min(1, total)
-            name = row["on"] if k > 0 else row["off"]
+            name = row.get("on_intense", row["on"]) if k > 0.5 else row["on"] if k > 0 else row["off"]
         m = self.mats.get(name, {})
         s = (m.get("Stages") or [{}])[0]
         colour = s.get("diffuseColor", [.5, .5, .5, 1])
@@ -414,10 +414,10 @@ def menu(mod, folder, keys):
     """The pictures of the vehicle menu, drawn four times as large and shrunk."""
     studio = Studio(mod, (2000, 1124))
     for key in keys or [{mod.uid: "base"}.get(n, n.removeprefix(f"{mod.uid}_")) for n in mod.configs]:
-        eye, at, fov = (4.55, -5.55, 1.62), (0.05, -0.12, 0.93), 24
+        eye, at, fov = (-4.55, -5.55, 1.62), (-0.05, -0.12, 0.93), 24      # the front points to the right, like the game's own cars
         if key.endswith("tb"):
-            eye, at, fov = (-4.6, 5.6, 1.9), (-0.02, 0.05, 0.95), 24
-        studio.shoot("" if key == "base" else key, eye, at, fov, studio="grey").resize((500, 281), Image.LANCZOS).save(f"{folder}/menu_{key or 'base'}.png", optimize=True)
+            eye, at, fov = (4.6, 5.6, 1.9), (0.02, 0.05, 0.95), 24
+        studio.shoot("" if key == "base" else key, eye, at, fov, studio="slate").resize((500, 281), Image.LANCZOS).save(f"{folder}/menu_{key or 'base'}.png", optimize=True)
 
 
 def main():

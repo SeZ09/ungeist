@@ -109,8 +109,10 @@ def parts(kit):
     table, meshes = [], {}
     sheets = {g: kit.sheets.sheets[g] + [t for t in kit.strips.get(g, []) if max(p[2] for p, _, _ in t[1]) - min(p[2] for p, _, _ in t[1]) < 14] for g in GROUPS}
     short = lambda g: g.replace("scharf_", "").replace(f"{kit.uid}_EFixtureType::EFT_", "").lower()
-    for key, title, tint, thick in (("road", "Winter Road Grime", (0.34, 0.325, 0.30), 0.80), ("gravel", "Gravel Dust and Mud", (0.40, 0.335, 0.255), 0.95)):
+    for key, title, tint, thick in (("road", "Winter Road Grime", (0.34, 0.325, 0.30), 0.80), ("gravel", "Gravel: Dust and Mud That Build Up as You Drive", (0.40, 0.335, 0.255), 0.95)):
         mat = kit.looks.film(f"dirt_{key}", "scharf_dirt_o.dds", tint, thick)
+        if key == "gravel":                                 # grows with every metre off the tarmac, see splash() in scharfCabin.lua
+            mat = kit.glow.steps("mud", "scharf_mud", kit.looks.gone, kit.looks.film("dust_gravel", "scharf_dirt_o.dds", (0.47, 0.41, 0.33), 0.50), mat)
         rows = []
         for g in sheets:
             tris = layer(mat, sheets[g])

@@ -34,6 +34,36 @@ def level(raw):
     return float(np.frombuffer(found[b"data"], "<f4").std())
 
 
+OCTAVES = 504.0 * 2.0 ** np.arange(6)
+
+
+def balance(sound, rate=RATE):
+    """How loud each octave from 500 Hz up is, next to the whole sound (dB)."""
+    p, f = np.abs(np.fft.rfft(sound)) ** 2, np.fft.rfftfreq(len(sound), 1 / rate)
+    return np.array([10 * np.log10(p[(f >= a / 1.414) & (f < a * 1.414)].sum() / p.sum() + 1e-9) for a in OCTAVES])
+
+
+def toned(sound, like):
+    """Two thirds of the way to the recorded samples' balance of middle and high notes: the rushing gas was too loud, above
+    all at idle and above 10 kHz. like: what balance() says about the recorded one"""
+    f = np.maximum(np.fft.rfftfreq(len(sound), 1 / RATE), 1)
+    gain = np.interp(np.log2(f), np.log2(OCTAVES), 0.66 * np.clip(like - balance(sound), -18, 6))
+    gain *= np.clip(np.log2(f / 250), 0, 1)                 # the firing notes below stay as they are
+    out = np.fft.irfft(np.fft.rfft(sound) * 10 ** (gain / 20), len(sound))
+    return out / out.std()
+
+
+def heard(raw):
+    """The samples in a wave file of the export."""
+    i, found = 12, {}
+    while i < len(raw) - 8:
+        n = struct.unpack("<I", raw[i + 4:i + 8])[0]
+        found[raw[i:i + 4]] = raw[i + 8:i + 8 + n]
+        i += 8 + n + (n & 1)
+    form = struct.unpack("<HHI", found[b"fmt "][:8])
+    return np.frombuffer(found[b"data"], "<f4").astype(float).reshape(-1, form[1]).mean(1), form[2]
+
+
 def louder(raw, db):
     """The same wave file (32 bit floating point), with its loudness changed."""
     i = raw.index(b"data")
@@ -129,9 +159,11 @@ def files(old, NAME=NAME, SPEEDS=SPEEDS, race=False):
         loud = np.log([level(old[r, load]) for r in speeds])
         loud = np.convolve(np.r_[[loud[0]] * 2, loud, [loud[-1]] * 2], [0.1, 0.2, 0.4, 0.2, 0.1], "valid")     # the export jumps from one to the next
         rows = []
+        known = np.array([balance(*heard(old[r, load])) for r in speeds])
+        known = np.array([known[max(0, i - 2):i + 3].mean(0) for i in range(len(known))])
         for i, rpm in enumerate(SPEEDS):
             rel = f"art/sound/engine/{NAME}/{'on' if load else 'off'}_{rpm}.wav"
-            tone = tones[load, i]
+            tone = toned(tones[load, i], np.array([np.interp(rpm, speeds, band) for band in known.T]))
             out[rel] = wave(tone * min(float(np.exp(np.interp(rpm, speeds, loud))), 0.95 / np.abs(tone).max()))
             rows.append([rel, rpm])
         table.append(rows)

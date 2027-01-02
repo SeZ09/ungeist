@@ -58,7 +58,7 @@ def sail(looks, s):
     line = solid.curve(mirrors.SAIL + mirrors.SAIL[:1], 3)[:-1]
     c = [sum(k) / len(line) for k in zip(*line)]
     at = lambda k, lift: [(s * (mirrors.SKIN(c[1] + (z - c[1]) * k) + lift), c[0] + (y - c[0]) * k, c[1] + (z - c[1]) * k) for y, z in line]
-    return facing(loft(looks.vinyl, [at(1.0, -0.2), at(1.0, 0.16), at(0.965, 0.32), at(0.90, 0.36)]) + solid.disc(looks.vinyl, at(0.90, 0.36)), (s, 0, 0))
+    return facing(loft(looks.vinyl, [at(1.0, -0.2), at(1.0, 0.16), at(0.965, 0.32), at(0.90, 0.36)]) + solid.disc(looks.vinyl, at(0.90, 0.36)), (s, 0, 0)) + mirrors.inner_sail(looks.vinyl, s)
 
 
 def wings(kit, k):

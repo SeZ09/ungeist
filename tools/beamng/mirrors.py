@@ -98,8 +98,15 @@ def back(main):
     return main
 
 
-SAIL = [(60.6, 73.9), (61.6, 76.2), (58.9, 79.0), (55.3, 82.2), (52.6, 84.0), (50.6, 84.2), (50.0, 83.4), (50.0, 74.6), (50.7, 73.9)]    # corner of the door (y, z)
+SAIL = [(60.6, 73.9), (61.6, 76.2), (58.9, 79.0), (55.3, 82.2), (52.6, 84.0), (51.4, 84.2), (50.8, 83.4), (50.8, 74.6), (51.5, 73.9)]    # corner of the door (y, z)
 SKIN = lambda z: 81.0 - 0.386 * (z - 74)                     # its surface there
+
+
+def inner_sail(vinyl, side):
+    """The same corner from inside: between the door's lining and the glass one looked at the back of the sheet, which is not drawn."""
+    line = [(60.6, 73.9), (61.6, 76.2), (58.9, 79.0), (55.3, 82.2), (52.6, 84.0), (49.6, 84.6), (49.0, 83.4), (49.0, 74.0), (49.7, 73.5)]
+    flat_ = [(side * (SKIN(z) - 0.7), y, z) for y, z in line]
+    return facing_(solid.disc(vinyl, flat_), (-side, 0, 0))
 
 
 def shell(vinyl, paint, p, wide, high, inward):
@@ -143,7 +150,7 @@ def housing(looks, paint, p, wide, high, inward):
     plate = loft(looks.vinyl, [at(1.0, -0.2), at(1.0, 0.16), at(0.965, 0.32), at(0.90, 0.36)])
     plate += [t for t in solid.disc(looks.vinyl, at(0.90, 0.36))]
     plate = [t if sum(n[0] for _, n, _ in t[1]) * side > 0 or abs(sum(n[0] for _, n, _ in t[1])) < 0.6 else (t[0], [(q, tuple(-k for k in n), uv) for q, n, uv in reversed(t[1])]) for t in plate]
-    return out + arm + plate
+    return out + arm + plate + inner_sail(looks.vinyl, side)
 
 
 def outside(main, outlines, looks, paint, dy, dz):

@@ -339,6 +339,13 @@ def build(uid, dae, main, glow):
     chairs = chairs_front + rear_seats
     buckle = {s: seats.buckle(chairs, s) for s in (-1, 1)}
     fixtures = inside.tunnel(looks) + inside.sills(body, looks) + inside.mats(looks)
+    for side in (-1, 1):                                    # a frame rail came through the carpet beside the tunnel: the carpet goes over it
+        rows = []
+        for y, k in ((22, 0), (27, 0.75), (32, 1), (50, 1), (68, 1), (84, 1), (90, 0.75), (95, 0)):
+            rows.append([(side * (12.0 + (u - 12.0) * (0.45 + 0.55 * k)), y, 15.5 + (v - 15.5) * (0.35 + 0.65 * k)) for u, v in ((19.2, 15.5), (18.7, 20.0), (18.2, 24.5), (17.7, 26.9), (16.6, 28.0), (14.6, 28.6), (12.0, 28.9))])
+        hump = solid.loft(looks.carpet, rows, closed=False)
+        out_ = sum(n[0] * side + n[2] for _, t in hump for _, n, _ in t)
+        fixtures += hump if out_ > 0 else [(m, [(p, tuple(-c for c in n), uv) for p, n, uv in reversed(t)]) for m, t in hump]
     head, inner_glass, *inner_view = mirrors.inner(body, looks, world)
     frames["mirror"] = Frame(uid, "mirror", inner_view[0], inner_view[1], RIGHTWARD)
     main = mirrors.back(main)
@@ -491,6 +498,15 @@ def build(uid, dae, main, glow):
     sheet = panels.knit(sheet + body.take([r for r in painted if r not in body.gone]) + edges)
     for n in ("bonnet", "boot"):
         opening[n] = panels.fine(opening[n], 8)
+    # Behind the windscreen's pillars one saw the back of the outer sheet, that is the sky.
+    mid = lambda t: [sum(p[i] for p, _, _ in t[1]) / 3 for i in range(3)]
+    post = [t for t in sheet if abs(mid(t)[0]) > 55 and 16 < mid(t)[1] < 84 and 74 < mid(t)[2] < 114 and abs(sum(n[0] for _, n, _ in t[1])) > 0.9]
+    if len(post) < 10:
+        raise SystemExit(f"patch failed: windscreen pillars {len(post)}")
+    behind_sheet = lambda some: [(looks.vinyl, [(tuple(c - 0.5 * k for c, k in zip(p, n)), tuple(-k for k in n), uv[:2]) for p, n, uv in reversed(t)]) for _, t in some]
+    fixed += behind_sheet(post)
+    for n in ("door_fl", "door_fr"):                        # and behind the corner of the door where the mirror sits
+        opening[n] += behind_sheet([t for t in skins[n] if 46 < mid(t)[1] < 66 and mid(t)[2] > 74])
     wires = lighting.rear_heater(body, glow)
     estate = touring.build({"sheet": sheet, "fixed": fixed, "opening": opening, "skins": skins}, looks, outer, paint, wires[0][0])
     fixed += sheet
