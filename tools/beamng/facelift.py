@@ -202,7 +202,7 @@ def parts(kit, k):
     mesh[f"{uid}_front_werk"] = dark
     table.append(("scharf_front", "werk", "Werk Front: Black Grille, Ellipsoid Lamps", 460, [("front_werk", "CarBody")], ""))
     lid = kit.skins["boot"]
-    word = kit.sheets.text(kit.edge, "scharf_boot", "rear", "WERK", 49.5, 68.3, 3.0, 0.86, lift=0.18, gap=.36) + kit.sheets.text(k.chrome, "scharf_boot", "rear", "WERK", 49.5, 68.3, 3.0, 0.50, lift=0.3, gap=.36)
+    word = black.badge(k.chrome, lid, "WERK", 49.5, 66.9, 2.6, kit.edge, middle=True)[0]
     table.append(("scharf_badge", "273w", "Badge: 273B Werk", 40, add("badge_273w", {
         "scharf_boot": black.badge(kit.badge, lid, "273B", -58, high=3.3, edge=kit.edge)[0] + word, "CarBody": dash.script(k.chrome, "273B") + bay.type_text(k.black, "SCHARF 273B", "G27R6 WERK")}), ""))
     for name in ("203B", "233B", "273B", "233TB", "273TB"):

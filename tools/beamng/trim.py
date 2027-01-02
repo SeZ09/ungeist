@@ -42,7 +42,7 @@ def cushion(looks, x, low, front, wide, high):
             narrow = 1 - 0.07 * (d + 1) / 2                 # slimmer at the top
             ring.append(at(wide / 2 * c * narrow * (0.10 + 0.90 * s), high / 2 + high / 2 * d * (0.10 + 0.90 * s), w + 0.45 * (1 - (c * s) ** 2) * (1 if w < deep / 2 else 0)))
         rings.append(ring)
-    out = rimmed(looks.suede, rings) + solid.disc(looks.suede, rings[-1]) + solid.disc(looks.suede, rings[0][::-1])
+    out = rimmed(looks.suede, rings) + solid.disc(looks.suede, rings[-1][::-1]) + solid.disc(looks.suede, rings[0])
     # Piping where front and side meet.
     mid = rings[steps - 4]
     out += tube(looks.nappa, mid, 0.26)
@@ -79,9 +79,11 @@ def sills(body, looks):
         for z0, z1 in ((13.0, 24.0), (24.0, 35.0), (35.0, 46.0), (46.0, 54.0), (54.0, 62.0)):
             kick = [(s * x, 72.0 + (2 + 0.21 * (z - 15) if x > 70 else 0), z) for x, z in ((56.6, z0), (81.6, z0), (81.6, z1), (56.6, z1))]
             out += panels.face(looks.vinyl, *kick[::-s])
+            out += panels.face(looks.vinyl, *kick[::s])     # seen from the seat
         # Ahead of it the footwell is closed sideways as far as the toe board.
-        wall = [(s * 56.8, y, z) for y, z in ((71.8, 13.0), (97.0, 13.0), (97.0, 66.0), (71.8, 66.0))]
-        out += panels.face(looks.carpet, *wall[::s])
+        for mat, x, way in ((looks.carpet, 56.8, 1), (looks.vinyl, 57.1, -1)):      # carpet inside, a black sheet towards the wheel
+            wall = [(s * x, y, z) for y, z in ((71.8, 13.0), (122.0, 13.0), (122.0, 66.0), (71.8, 66.0))]
+            out += panels.face(mat, *wall[::s * way])
         rings = [[(s * x, y, z) for x, z in line][::s] for y in (72.5, -101)]
         out += loft(looks.vinyl, rings, closed=False)
         out += loft(looks.zinc, [[(s * x, y, SILL + z) for x, z in ((64.0, 0.15), (63.9, 0.4), (60.8, 0.4), (60.7, 0.15))][::s] for y in (62, -22)], closed=False)

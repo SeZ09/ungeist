@@ -410,8 +410,7 @@ def cut(body, paint, black, looks):
 
     skins["bonnet"], rest = clip(skins["bonnet"], lambda p: p[1] - cowl(p[0]))
     fixed += rest
-    skins["bonnet"], rest = clip(skins["bonnet"], lambda p: p[2] - FRONT_EDGE)
-    fixed += rest
+    skins["bonnet"], _ = clip(skins["bonnet"], lambda p: p[2] - FRONT_EDGE)     # what hung below it was the ragged edge of the lamps' cut-out
     skins["boot"], rest = clip(skins["boot"], lambda p: scuttle(p[0]) - p[1])
     fixed += rest
     upper, lower = clip(skins["boot"], lambda p: p[2] - LAMP_TOP)
@@ -475,11 +474,7 @@ def cut(body, paint, black, looks):
             (_, y0, _), (_, y1, _) = (doors.edge(skins[f"door_r{s}"], h, False) for h in (z - 2.5, z + 2.5))
             y = lambda h: y0 + (y1 - y0) * (h - z + 2.5) / 5
             return capped(tris, y, True), capped(tris, y, False)
-        ahead, front, rear = sections(body.part((x0, -107, 36), (x1, 117, 39)))
-        rear, rest = tail(rear, 37.5)
-        fixed += ahead + rest
-        mesh[f"door_f{s}"] += front
-        mesh[f"door_r{s}"] += rear
+        body.part((x0, -107, 36), (x1, 117, 39))            # the chrome line: gone, and so is its slot in the paint, see cutouts.py
         ahead, front, rear = sections(body.part((x0, -107, 30), (x1, 117, 35.5)))
         rear, rest = tail(rear, 33)
         fixed += rest

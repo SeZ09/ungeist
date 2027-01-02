@@ -70,7 +70,7 @@ def handle(k, door):
 
 def catch(k):
     """The tongue of the bonnet's safety catch, in the gap above the grille."""
-    return solid.case(k.black, (-2.6, 203.0, 65.6), (2.6, 209.2, 66.3), 0.5, 0.2, 3)
+    return solid.case(k.black, (8.4, 204.0, 59.76), (13.6, 212.3, 60.14), 0.18, 0.1, 3)
 
 
 def lock(k, skin):

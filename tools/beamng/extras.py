@@ -74,8 +74,67 @@ def tie_rods(text):
     return text
 
 
+def camber(text):
+    """The struts' upper mounts move in or out, like on adjustable plates: the export has a slider for the rear wheels only."""
+    text, n = re.subn(r'(\["fs1([rl])", *)(-?)([\d.]+),', lambda m: f'{m[1]}"$={m[3] or ""}({m[4]} + 0.00939 * $scharfCamber)",', text)
+    text, k = re.subn(r'(\["name", "type", "unit", "category", "default", "min", "max", "title", "description"\],\n)',
+                      r'\1        ["$scharfCamber", "range", "deg", "Suspension", 0, -4, 1, "Front Camber", "Moves the top of the struts: negative leans the wheels inwards", {"stepDis":0.1,"subCategory":"Alignment"}],\n', text, count=1)
+    if (n, k) != (2, 1):
+        raise SystemExit(f"patch failed: front camber {(n, k)}")
+    return text
+
+
+def hot_discs(uid, body, names):
+    """The front and rear discs on materials of their own, which light up with the discs' temperature."""
+    for axle, new in names.items():
+        mesh = re.search(rf'<geometry id="({uid}_brakedisc_{axle.lower()}\d+)-lib"', body)
+        if not mesh:
+            raise SystemExit("patch failed: brake discs")
+        for start, end in ((f'<geometry id="{mesh[1]}-lib"', "</geometry>"), (f'<node name="{mesh[1]}"', "</node>")):
+            a = body.index(start)
+            b = body.index(end, a)
+            part, n = re.subn(rf"material_\d+_m_machinedmetal_{uid}", new, body[a:b])
+            if not n:
+                raise SystemExit("patch failed: material of the brake discs")
+            body = body[:a] + part + body[b:]
+        old = re.search(rf'<material id = "(material_\d+_m_machinedmetal_{uid})".*?</material>\s*', body, flags=re.S)
+        body = body.replace(old[0], old[0] + re.sub(rf'= "{old[1]}"', f'= "{new}"', old[0]), 1)
+    return body
+
+
+# Rubber to choose for every wheel: (name, price, grip against the 200B's road tyre, how little it loses on loose ground, softness, the wheels that come with it)
+RUBBER = {"road": ("Road Tyres", 0, None, None, None, ()), "sport": ("Sport Tyres", 420, 1.15, 0.45, 0.70, ("s30", "sperber", "rauhfeld", "sturm", "werk")), "track": ("Semi-Slicks", 980, 1.28, 0.30, 0.90, ()),
+          "tarmac": ("Rally Tyres, Tarmac", 860, 1.20, 0.60, 0.85, ()), "gravel": ("Rally Tyres, Gravel", 860, 1.03, 1.00, 0.90, ("gravel",)), "snow": ("Winter Tyres", 360, 0.95, 0.88, 0.85, ("winter",))}
+
+
+def tyre_slot(text, uid):
+    """A slot for the rubber in a wheel's part, filled with what suits the wheel."""
+    name = re.search(r'"Camso_wheels_(front|rear)_(\w+)"', text)
+    axle = name[1][0].upper()
+    key = next((k for k, v in RUBBER.items() if any(name[2].startswith(w + "_") for w in v[5])), "road")
+    row = f'"slots": [\n\t\t["type", "default", "description"],\n\t\t["scharf_tyre_{axle}", "scharf_tyre_{axle}_{key}_{uid}", "{name[1].title()} Tyres", {{"coreSlot":true}}]\n\t],'
+    text, n = re.subn(rf'("slotType"\s*:\s*"Camso_wheels_{name[1]}"),?', rf'\1,\n\t{row}', text, count=1)
+    if n != 1 or '"slots"' in text.split(row, 1)[1]:
+        raise SystemExit("patch failed: slot for the tyres")
+    return text
+
+
+def compounds(uid, texts):
+    """The tyres as parts: the same carcass with other rubber."""
+    out = {}
+    for axle, text in texts.items():
+        read = lambda k: float(re.search(rf'"{k}":"?\$?=?([\d.]+)', text)[1])
+        for key, (title, value, grip, loose, soft, _) in RUBBER.items():
+            rows = [["name", "hubGroup", "group", "node1:", "node2:", "nodeS", "nodeArm:", "wheelDir"]]
+            if grip:
+                rows += [{"frictionCoef": round(read("frictionCoef") * grip, 4)}, {"slidingFrictionCoef": round(read("slidingFrictionCoef") * 0.98 * (1 + (grip - 1) * 0.85), 4)}, {"treadCoef": loose}, {"softnessCoef": soft}]
+            out[f"scharf_tyre_{axle}_{key}_{uid}"] = {"information": {"authors": "SeZ09", "name": f"{title}, {'Front' if axle == 'F' else 'Rear'}", "value": value},
+                                                       "slotType": f"scharf_tyre_{axle}", "pressureWheels": rows}
+    return out
+
+
 # Tyres for loose ground: how the coefficients of the exported road tyre change.
-TYRES = {"gravel": ("Gravel Tyres on White Wheels", {"treadCoef": 0.95, "frictionCoef": 0.90, "softnessCoef": 0.75}, 1.0),
+TYRES = {"gravel": ("Gravel Tyres on White Wheels", {"treadCoef": 0.95, "frictionCoef": 1.0, "softnessCoef": 0.75}, 1.0),
          "winter": ("Winter Tyres on Steel Wheels", {"treadCoef": 0.85, "frictionCoef": 0.93, "softnessCoef": 0.85}, 1.0)}
 
 

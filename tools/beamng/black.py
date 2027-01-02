@@ -8,10 +8,10 @@ import re
 from types import SimpleNamespace
 
 import finish
+import letters
 import lamps
 import panels
 import solid
-from skins import GROUP
 from solid import sub
 from vectors import cross, unit
 
@@ -23,18 +23,7 @@ HP = 745.7
 BLOWN = 0.90                                                # how much of the pressure arrives as torque
 VISCOUS = {"viscousCoef": 12, "viscousTorque": 140}
 
-PEN, HIGH = 0.34, 2.1                                        # badge letters, cm
-LETTER = {"A": [[(0, 0), (.5, 1), (1, 0)], [(.2, .36), (.8, .36)]],
-          "B": [[(0, 0), (0, 1), (.7, 1), (.92, .86), (.92, .66), (.7, .53), (0, .53)], [(.7, .53), (1, .37), (1, .15), (.75, 0), (0, 0)]],
-          "C": [[(1, .82), (.78, 1), (.22, 1), (0, .8), (0, .2), (.22, 0), (.78, 0), (1, .18)]],
-          "D": [[(0, 0), (0, 1), (.65, 1), (1, .72), (1, .28), (.65, 0), (0, 0)]], "E": [[(.95, 1), (0, 1), (0, 0), (.95, 0)], [(0, .52), (.8, .52)]],
-          "I": [[(0, 0), (0, 1)]], "K": [[(0, 0), (0, 1)], [(.95, 1), (0, .42)], [(.32, .62), (1, 0)]], "L": [[(0, 1), (0, 0), (.9, 0)]],
-          "N": [[(0, 0), (0, 1), (1, 0), (1, 1)]], "O": [[(.25, 0), (0, .25), (0, .75), (.25, 1), (.75, 1), (1, .75), (1, .25), (.75, 0), (.25, 0)]],
-          "3": [[(0, .84), (.22, 1), (.76, 1), (.95, .85), (.95, .68), (.74, .54), (.4, .54)], [(.74, .54), (1, .39), (1, .17), (.77, 0), (.22, 0), (0, .17)]],
-          "7": [[(0, 1), (1, 1), (.35, 0)]], "8": [[(.25, 0), (0, .2), (0, .38), (.22, .53), (.78, .53), (1, .38), (1, .2), (.75, 0), (.25, 0)], [(.22, .53), (.06, .66), (.06, .84), (.26, 1), (.74, 1), (.94, .84), (.94, .66), (.78, .53)]],
-          ".": [[(.4, 0), (.4, .08)]], "S": [[(1, .82), (.78, 1), (.22, 1), (0, .82), (0, .66), (.2, .54), (.8, .46), (1, .34), (1, .18), (.78, 0), (.22, 0), (0, .18)]],
-          "T": [[(0, 1), (1, 1)], [(.5, 1), (.5, 0)]], "2": [[(0, .8), (.22, 1), (.78, 1), (1, .8), (1, .6), (0, 0), (1, 0)]],
-          "0": [[(.25, 0), (0, .25), (0, .75), (.25, 1), (.75, 1), (1, .75), (1, .25), (.75, 0), (.25, 0)]]}
+HIGH = 2.1                                                  # badge letters, cm
 
 
 def between(table, x):
@@ -45,6 +34,31 @@ def between(table, x):
 
 
 BLACK = SimpleNamespace(code=CODE, title="Black Edition", redline=REDLINE, value=7400, gain=GAIN, boost=None)
+
+
+SPARE = 400                                                 # the limiter can be set this much higher on the tuning screen
+
+
+def limiter(redline, last):
+    """The slider for the rev limit: from well below the red line to as far as the engine's figures reach."""
+    return [["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
+            ["$scharfRevLimit", "range", "RPM", "Engine", redline, redline - 1500, last, "Rev Limit", "Where the ignition cuts out. Above the red line the engine makes less power and wears faster", {"subCategory": "RPM Limit", "stepDis": 50}]]
+
+
+def longer(uid, text, redline):
+    """The exported engine's own file, with figures beyond its red line and the same slider."""
+    copy, *_ = engine(uid, text, "base", SimpleNamespace(code="", title="", redline=redline, value=0, gain=((0, 1.0), (9000, 1.0)), boost=None))
+    for a, b in (('"torque":[', '"frictionTorque":['), ('"frictionTorque":[', '"hasRevLimiter"')):
+        new = copy[copy.index(a):copy.index(b)]
+        text = text[:text.index(a)] + new + text[text.index(b):]
+    code = re.search(r'"Camso_Engine_(\w+)"\s*:\s*\{', text)[1]
+    i = text.index(f'"Camso_EngineManagement_{code}": {{')
+    j = text.index('"revLimiterRPM":', i)
+    part = text[i:j].replace('"slots"', f'"variables": {json.dumps(limiter(redline, redline + SPARE))},\n\t\t"slots"', 1)
+    rest, n = re.subn(rf'^"revLimiterRPM":{redline}', '"revLimiterRPM":"$scharfRevLimit"', text[j:])
+    if n != 1 or "$scharfRevLimit" not in part:
+        raise SystemExit("patch failed: rev limit of the exported engine")
+    return text[:i] + part + rest
 
 
 def engine(uid, text, key="black", spec=BLACK):
@@ -63,7 +77,7 @@ def engine(uid, text, key="black", spec=BLACK):
     rows = [tuple(map(float, m)) for m in row.findall(part[head:tail])]
     drag = [tuple(map(float, m)) for m in re.findall(r"\[(\d+), ([\d.]+)\],", part[tail:part.index('"hasRevLimiter"')])]
     last = int(max(r[1] for r in rows))
-    more = range(last + 100, spec.redline + 101, 100)
+    more = range(last + 100, spec.redline + SPARE + 101, 100)
     slope = (drag[-1][1] - drag[-6][1]) / 5
     drag += [(r, drag[-1][1] + slope * (r - last) / 100) for r in more]
     full = {r[1]: r[2] for r in rows if r[0] == 100}
@@ -105,7 +119,8 @@ def engine(uid, text, key="black", spec=BLACK):
         "information": {"authors": "SeZ09", "name": f"{spec.title} Engine Management", "value": 700},
         "slotType": f"Camso_EngineManagement_{code}",
         "slots": [["type", "default", "description"], ["Camso_SpeedLimiter", "Camso_SpeedLimiter_off", "Speed Limiter", {"coreSlot": True}]],
-        "mainEngine": {"hasRevLimiter": True, "revLimiterRPMDrop": 100, "revLimiterRPM": spec.redline}}}
+        "mainEngine": {"hasRevLimiter": True, "revLimiterRPMDrop": 100, "revLimiterRPM": "$scharfRevLimit"},
+        "variables": limiter(spec.redline, spec.redline + SPARE)}}
     net = {r: t - between(drag, r) for r, t in new.items() if r <= spec.redline}
     power = max((t * r * math.pi / 30 / HP, r) for r, t in net.items())
     return "{\n\t" + part + ",\n" + json.dumps(chip, indent=1).strip()[1:-1] + "\n}\n", power, max((t, r) for r, t in net.items())
@@ -146,10 +161,8 @@ def rearward(t):
     return (bz - az) * (cx - ax) - (bx - ax) * (cz - az) < 0
 
 
-def badge(material, skin, text="BLACK EDITION", start=35.5, foot=66.6, high=HIGH, edge=None):
-    """Raised letters on the boot lid: the model code on the left, the edition on the right."""
-    size = high / HIGH
-    pen = PEN * size
+def badge(material, skin, text="BLACK EDITION", start=35.5, foot=66.6, high=HIGH, edge=None, style="square", middle=False):
+    """Raised letters on the boot lid: the model code on the left, the edition on the right. Returns them and where they end."""
     flat = [[p for p, _, _ in t] for _, t in skin if finish.centre(t)[1] < -228 and 62 < finish.centre(t)[2] < 75]
 
     def surface(x, z):
@@ -166,44 +179,14 @@ def badge(material, skin, text="BLACK EDITION", start=35.5, foot=66.6, high=HIGH
         if best is None:
             raise SystemExit(f"patch failed: no boot lid at {x:.1f}, {z:.1f}")
         return best
-    out, x = [], start
-    for c in text:
-        if c == " ":
-            x += 1.1 * size
-            continue
-        wide = 0 if c == "I" else 1.25 * size
-        for path in LETTER[c]:
-            pts = [(x + a * wide, foot + b * high) for a, b in path]
-            steps = []                                      # short enough to follow the lid's curve
-            for a, b in zip(pts, pts[1:]):
-                n = math.ceil(math.dist(a, b) / 0.7)
-                steps += [tuple(p + (q - p) * i / n for p, q in zip(a, b)) for i in range(n)]
-            steps.append(pts[-1])
-            for mat, grow, off in ((edge, 2.15, 0.16), (material, 1, 0.34)) if edge else ((material, 1, 0.28),):     # a dark foot sets chrome off from silver paint
-                stroke = solid.pen(mat, steps, pen * grow, lambda x, z: (x, surface(x, z) - off, z), (0, -1, 0))
-                stroke = [(m, t if rearward(t) else [t[0], t[2], t[1]]) for m, t in stroke]
-                out += solid.raised(mat, stroke, (0, -1, 0), 0.5)
-        x += wide + 0.62 * size
-    # One normal for all the faces, so that the letters shine as one piece although the lid is curved.
-    faces = [t for _, t in out if all(n == (0, -1, 0) for _, n, _ in t)]
-    lean = unit(tuple(map(sum, zip(*(cross(sub(t[1][0], t[0][0]), sub(t[2][0], t[0][0])) for t in faces)))))
-    return [(m, [(p, lean if n == (0, -1, 0) else n, uv) for p, n, uv in t]) for m, t in out], x
-
-
-def exhaust(looks):
-    """Twin 80 mm tail pipes and a rear box that hides the standard one."""
-    out = solid.case(looks.satin, (-68.6, -229.5, 1.6), (-48.4, -204, 10.6), 3.6, 0.8, 6)
-    for x in (-63.2, -54.0):
-        pipe = finish.rod(looks.chrome, (x, -228, 5.9), (x, -242.5, 5.9), 4.0, 24)
-        mouth = [t for t in pipe if all(p[1] < -242 for p, _, _ in t[1])]
-        out += [t for t in pipe if t not in mouth]
-        inner = finish.rod(looks.dark, (x, -230, 5.9), (x, -242.5, 5.9), 3.65, 24)
-        out += [t for t in inner if not all(p[1] < -242 for p, _, _ in t[1])]
-        for i in range(24):                                  # rolled edge
-            a, b = (2 * math.pi * k / 24 for k in (i, i + 1))
-            at = lambda k, r: (x + r * math.cos(k), -242.5, 5.9 + r * math.sin(k))
-            out += panels.face(looks.chrome, at(a, 3.65), at(b, 3.65), at(b, 4.0), at(a, 4.0))
-    return out
+    if middle:
+        start -= letters.measure(style, text, high) / 2
+    shapes = letters.row(style, text, start, foot, high)
+    at = lambda x, z, h: (x, surface(x, z) + 0.12 - h, z)
+    a, b = at(start, foot, 0), at(start, foot + high, 0)
+    lean = unit((0, -(b[2] - a[2]), b[1] - a[1]))
+    out = letters.solids(edge, shapes, at, lean, 0.26, 0.04, 0.10) if edge else []     # a dark foot sets chrome off from silver paint
+    return out + letters.solids(material, shapes, at, lean, 0.50, 0.07), start + letters.measure(style, text, high)
 
 
 def triangles(body, name):
@@ -262,10 +245,10 @@ def wheels(uid, body, texts, glow, looks):
     return parts, mesh
 
 
-def packages(uid, look, looks, place, skins, tip, studies, glow):
+def packages(uid, look, looks, place, skins, studies, glow):
     """The trim packages: chrome, or black with smoked lamps and twin pipes, with the Black Edition's badge or without."""
     glass = smoked(uid, glow)
-    letters, end = badge(looks.chrome, skins["boot"])
+    edition, end = badge(looks.chrome, skins["boot"])
     if end > 61:
         raise SystemExit(f"patch failed: badge ends at {end}")
     mesh, rows = {}, {"standard": [], "black": []}
@@ -287,11 +270,8 @@ def packages(uid, look, looks, place, skins, tip, studies, glow):
         mesh[f"{uid}_black_{host}"] = [(looks.dark if host == "lampframe" else swap(m, t), t) for m, t in tris]
         for kind, prefix in (("standard", "look"), ("black", "black")):
             rows[kind].append(f'\t\t\t["{uid}_{prefix}_{host}", ["{group}"], [], {place}],')
-    mesh[f"{uid}_black_badge"] = letters
-    mesh[f"{uid}_black_exhaust"], mesh[f"{uid}_look_exhaust"] = exhaust(looks), tip
-    rows["standard"].append(f'\t\t\t["{uid}_look_exhaust", ["{GROUP}"], [], {place}],')
-    rows["black"] += [f'\t\t\t["{uid}_black_badge", ["scharf_boot"], [], {place}],',
-                      f'\t\t\t["{uid}_black_exhaust", ["{GROUP}"], [], {place}],']
+    mesh[f"{uid}_black_badge"] = edition
+    rows["black"] += [f'\t\t\t["{uid}_black_badge", ["scharf_boot"], [], {place}],']
     rows["shadow"] = [r for r in rows["black"] if "_black_badge" not in r]
     mesh[f"{uid}_ribbed_lens"] = lamps.ribbed(look["lens"])
     for kind, base in (("1986", "standard"), ("rennsport", "shadow")):     # ribbed glass in its usual colours

@@ -117,6 +117,15 @@ def upright(tris, middle):
     return tris if out > 0 else inside_out(tris)
 
 
+def roof(mat):
+    """The shell's top runs back under the bonnet's edge, so that only a narrow joint is left between the two."""
+    out, xs = [], [-BOW - 1.0 + (2 * BOW + 2) * i / 30 for i in range(31)]
+    for a, b in zip(xs, xs[1:]):
+        fa, fb = bow(a, TOP + 1.09, 0.1), bow(b, TOP + 1.09, 0.1)
+        out += facing(panels.face(mat, fa, fb, (b, 205.5, 59.72), (a, 205.5, 59.72)), (0, 0, 1))
+    return out
+
+
 def standing(k):
     """The new grille: a chrome shell, a keel down the middle and slim blades that run back from it on both sides."""
     out = []
@@ -153,6 +162,7 @@ def standing(k):
         y = lambda x, n: (x, bow(0, z, n)[1], bow(0, z, n)[2])
         rows.append([y(-0.85, -3.0), y(-0.80, 0.2), y(-0.45, 0.85), y(0.0, 1.10), y(0.45, 0.85), y(0.80, 0.2), y(0.85, -3.0)])
     spine = loft(k.chrome, rows)
+    out += roof(k.chrome)
     return out + (spine if sum(n[1] for _, t in spine for _, n, _ in t) > 0 else inside_out(spine))
 
 

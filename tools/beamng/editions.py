@@ -13,10 +13,12 @@ import black
 import cluster
 import bay
 import dash
+import letters
 import livery
 import panels
 import solid
 import strips
+import tail
 from exterior import inside_out
 from safety import hits
 from skins import GROUP
@@ -39,29 +41,74 @@ ENGINES = {
                              gain=((0, 0.95), (6700, 0.95)), boost=((0, 0.0), (1400, 0.02), (2000, 0.14), (2600, 0.36), (3200, 0.55), (4800, 0.60), (5600, 0.62), (6700, 0.58)))}
 
 
+# key: (title, price, bar as it comes, bar at most, size of the turbine: power, inertia, PSI over its speed; how early it starts)
+KITS = {"small": ("Small Turbo Kit, 0.4 bar", 3200, 0.40, 0.55, 20000, 0.55, 1.35), "sturm": ("Wolfrath Turbo Kit, 0.6 bar", 4800, 0.60, 0.80, 22000, 1.05, 1.0),
+        "big": ("Big Turbo Kit, 1.0 bar", 7900, 1.00, 1.35, 34000, 2.1, 0.72)}
+BELT = ("Kompressor Kit, 0.5 bar", 5600, 0.50, 0.70)
+
+
+def pressure(bar, most):
+    return {"variables": [["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
+                          ["$scharfBoost", "range", "bar", "Engine", bar, 0.2, most, "Boost Pressure", "How much the charger adds at full throttle", {"subCategory": "Charging", "stepDis": 0.05}]]}
+
+
 def turbocharger(uid, code):
-    """The wastegate follows the pressures in the engine's table; the wheel needs a moment to get there."""
-    return {f"scharf_turbo_sturm_{uid}": {
-        "information": {"authors": "SeZ09", "name": "Wolfrath Turbo Kit, 0.6 bar", "value": 4800}, "slotType": f"Camso_Turbo_{code}",
-        "mainEngine": {"turbocharger": "turbocharger", "turbineLed": True},
-        "turbocharger": {
-            "bovEnabled": False, "flutterSoundFileName": "event:>Vehicle>Forced_Induction>Turbo_02>turbo_bov", "flutterSoundVolumeCoef": 0.35,
-            "hissLoopEvent": "event:>Vehicle>Forced_Induction>Turbo_02>turbo_hiss", "whineLoopEvent": "event:>Vehicle>Forced_Induction>Turbo_02>turbo_spin",
-            "turboSizeCoef": 0.5, "hissVolumePerPSI": 0.032, "whineVolumePer10kRPM": 0.0075, "whinePitchPer10kRPM": 0.06,
-            "wastegateStart": 8.7, "wastegateLimit": 9.3, "maxExhaustPower": 22000, "backPressureCoef": 0.000050, "frictionCoef": 12.0, "inertia": 1.05,
-            "damageThresholdTemperature": 1150, "pressureRatePSI": 35,
-            "pressurePSI": [[0, 0], [30000, 0.4], [50000, 2.0], [70000, 4.8], [90000, 8.6], [110000, 12.0], [150000, 15.0]],
-            "engineDef": [[0, 0.0, 0.0], [650, 0.40, 0.10], [1400, 0.62, 0.30], [2000, 0.78, 0.62], [2600, 0.90, 0.85], [3200, 0.96, 1.0], [4000, 1.0, 1.0],
-                          [5000, 1.0, 1.0], [6000, 0.97, 1.0], [7000, 0.92, 1.0]]}}}
+    """Kits that fit every engine: the engine's own code adds their pressure to whatever it makes without them."""
+    out = {}
+    for key, (title, value, bar, most, power, inertia, early) in KITS.items():
+        top = most * 14.5 * 1.15                            # PSI the wheel can reach
+        out[f"scharf_turbo_{key}_{uid}"] = {
+            "information": {"authors": "SeZ09", "name": title, "value": value}, "slotType": f"Camso_Turbo_{code}", **pressure(bar, most),
+            "mainEngine": {"turbocharger": "turbocharger", "turbineLed": True, "kitBoost": "$scharfBoost"},
+            "turbocharger": {
+                "bovEnabled": False, "flutterSoundFileName": "event:>Vehicle>Forced_Induction>Turbo_02>turbo_bov", "flutterSoundVolumeCoef": 0.35,
+                "hissLoopEvent": "event:>Vehicle>Forced_Induction>Turbo_02>turbo_hiss", "whineLoopEvent": "event:>Vehicle>Forced_Induction>Turbo_02>turbo_spin",
+                "turboSizeCoef": 0.5, "hissVolumePerPSI": 0.032, "whineVolumePer10kRPM": 0.0075, "whinePitchPer10kRPM": 0.06,
+                "wastegateStart": round(bar * 14.5, 2), "wastegateLimit": round(bar * 14.5 + 0.6, 2), "maxExhaustPower": power, "backPressureCoef": 0.000050, "frictionCoef": 12.0, "inertia": inertia,
+                "damageThresholdTemperature": 1150, "pressureRatePSI": 35,
+                "pressurePSI": [[0, 0]] + [[r, round(top * p, 2)] for r, p in ((30000, 0.027), (50000, 0.13), (70000, 0.32), (90000, 0.57), (110000, 0.80), (150000, 1.0))],
+                "engineDef": [[0, 0.0, 0.0]] + [[r, min(1, round(e * early, 2)), c] for r, e, c in ((650, 0.40, 0.10), (1400, 0.62, 0.30), (2000, 0.78, 0.62), (2600, 0.90, 0.85), (3200, 0.96, 1.0), (4000, 1.0, 1.0),
+                                                                                             (5000, 1.0, 1.0), (6000, 0.97, 1.0), (7000, 0.92, 1.0), (8000, 0.85, 1.0))]}}
+    title, value, bar, most = BELT
+    out[f"scharf_kompressor_{uid}"] = {
+        "information": {"authors": "SeZ09", "name": title, "value": value}, "slotType": f"Camso_Supercharger_{code}", **pressure(bar, most),
+        "mainEngine": {"supercharger": "supercharger", "kitBoost": "$scharfBoost", "kitBelt": True},
+        "supercharger": {"gearRatio": 2.2, "clutchEngageRPM": 500, "maxPressure": round(most * 14.5, 1), "whineLoopEvent": "event:>Vehicle>Forced_Induction>Supercharger_01>supercharger",
+                         "whineVolumePerPSI": 0.05, "whineVolumePer10kRPM": 0.10, "whinePitchPer10kRPM": 0.65}}
+    return out
 
 
 def turbine_led(text):
-    """The export's engine takes its boost straight from a table. With turbineLed set, it takes what the turbine delivers, so there is lag."""
+    """The export's engine takes its boost straight from a table. With turbineLed set, it takes what the turbine delivers, so there is lag.
+    With kitBoost set, the table's own boost is taken off and the kit's is put on, so that a kit works on an engine that was built without one."""
     old = "    device.inductionPressure = device.pressureSmoother:get(pressureFromMap, dt)\n"
-    start = "        device.turbocharger.init(device, v.data[jbeamData.turbocharger])\n"
-    if text.count(old) != 1 or text.count(start) != 1:
+    want = "    device.wastegateTarget = (pressureFromMap - 1) * barToPascal\n"
+    pull = "    torque = torque * pressureTorqueMultiplier\n"
+    used = "    local FuelUsed = (device.FuelUsedThrottleMap[throttleLookup][tableRPM] or 0) -- in g\n"
+    start = ["        device.turbocharger.init(device, v.data[jbeamData.turbocharger])\n", "        device.supercharger.init(device, v.data[jbeamData.supercharger])\n"]
+    if any(text.count(t) != 1 for t in (old, want, pull, used, *start)):
         raise SystemExit("patch failed: engine code")
-    return text.replace(old, f"    if not device.turbineLed then\n    {old}    end\n").replace(start, start + "        device.turbineLed = jbeamData.turbineLed\n")
+    text = text.replace(want, """    local kitRub, kitThick = frictionTorque * sign(engineAV), 1
+    if device.kitBoost then
+        kitThick = 1 + BLOWN * (pressureFromMap - 1)
+        if torque > 0 then torque = (torque + kitRub) / kitThick - kitRub end
+        local load = min(max((throttle - 0.15) * 1.43, 0), 1)
+        pressureFromMap = 1 + device.kitBoost * load * (device.kitBelt and min(1, 0.45 + 0.75 * engineAV / device.maxAV) or 1)
+    end
+""".replace("BLOWN", str(black.BLOWN)) + want)
+    text = text.replace(pull, """    if device.kitBoost then
+        local thick = 1 + BLOWN * (turboPressure - 1)
+        if torque > 0 then torque = (torque + kitRub) * thick - kitRub end
+        kitThick = turboPressure / kitThick
+    else
+        torque = torque * pressureTorqueMultiplier
+    end
+""".replace("BLOWN", str(black.BLOWN)))
+    text = text.replace(used, used.replace("(device.FuelUsed", "kitThick * (device.FuelUsed"))
+    text = text.replace(old, f"    if not device.turbineLed then\n    {old}    end\n")
+    text = text.replace(start[0], start[0] + "        device.turbineLed = jbeamData.turbineLed\n        device.kitBoost = jbeamData.kitBoost\n")
+    text = text.replace("electrics.values.boostMax * ", "(electrics.values.boostMax or 0) * ")
+    return text.replace(start[1], start[1] + "        device.kitBoost, device.kitBelt = jbeamData.kitBoost, jbeamData.kitBelt\n")
 
 
 # ---------------------------------------------------------------- wheels
@@ -282,30 +329,6 @@ def sills(mat, skin, section, y0=108.0, y1=-116.0):
     return out
 
 
-def wing(paint, dark):
-    """A hoop over the boot lid: it stands on the lid's corners and carries a wing across."""
-    path = [(-57.6, 76.2), (-57.8, 82.0), (-57.6, 87.6), (-54.6, 91.6), (-50.0, 94.2), (-43.0, 95.6), (-30, 96.2), (-15, 96.5), (0, 96.6)]
-    path += [(-x, z) for x, z in path[-2::-1]]
-    path = solid.curve([(x, 0, z) for x, z in path], 3)
-    foil = [(0, 0.15), (0.03, 0.62), (0.10, 1.0), (0.25, 1.32), (0.45, 1.30), (0.70, 0.95), (0.90, 0.55), (1.0, 0.28), (1.0, 0.05), (0.85, -0.10), (0.5, -0.42), (0.2, -0.46), (0.05, -0.22)]
-    rows = []
-    for i, (x, _, z) in enumerate(path):
-        a, b = path[max(0, i - 1)], path[min(len(path) - 1, i + 1)]
-        t = unit((b[0] - a[0], 0, b[2] - a[2]))
-        up = (-t[2], 0, t[0])
-        low = smooth((92 - z) / 13)                         # the feet are longer and thicker
-        chord, y0 = 15.5 + 8.5 * low, -216.0 + 7.0 * low
-        rise = 2.0 * (1 - low)
-        rows.append([(x + up[0] * h * 1.25, y0 - chord * u, z + up[2] * h * 1.25 + rise * u) for u, h in foil])
-    out = loft(paint, rows)
-    if sum(n[2] for _, t in out for p, n, _ in t if p[2] > 97.2) < 0:
-        out = inside_out(out)
-    for r, s in ((rows[0], -1), (rows[-1], 1)):
-        foot = loft(dark, [[(q[0], q[1] + (q[1] + 232) * 0.02, q[2] - 0.9) for q in r], r])
-        out += foot if sum(n[0] * (p[0] - 58.5 * s) for _, t in foot for p, n, _ in t) > 0 else inside_out(foot)
-    return out
-
-
 def boot_lip(mat, sheets, high=2.6):
     """A small rubber edge along the end of the boot lid."""
     skin = strips.arrays([t for t in sheets.sheets["scharf_boot"] if min(p[2] for p, _, _ in t[1]) > 70])
@@ -405,23 +428,23 @@ def parts(kit, k):
     # Wolfrath: everything.
     wide = flares(k.paint, sheets.sheets)
     for g, tris in {"scharf_trim_bumper_f": chin(4.2, -4.0, k.paint), "scharf_trim_bumper_r": apron(3.4, -1.5),
-                    "scharf_boot": wing(k.paint, k.vinyl), "scharf_bonnet": louvres(k, sheets)}.items():
+                    "scharf_boot": tail.wing(k.paint, k.vinyl), "scharf_bonnet": louvres(k, sheets)}.items():
         wide[g] = wide.get(g, []) + tris
     for g in ("scharf_trim_bumper_f", "scharf_trim_bumper_r"):  # the bumpers in body colour
         wide[g] += sheets.foil(k.paint, [t for t in sheets.sheets[g] if "mp_plastic_inst" in t[0]], 0.07)
     wide["CarBody"] = wide.get("CarBody", []) + sills(k.paint, skin, [(-1.0, 13.6), (0.8, 13.2), (2.6, 9.0), (3.8, 3.0), (3.7, 1.2), (3.0, 0.7), (-3.0, 1.2), (-4.0, 6.0)])
     table.append(("scharf_kit", "sturm", "Wolfrath Wide Body with Wing", 9800, add("sturm", wide), ""))
-    small = {"scharf_trim_bumper_f": chin(2.2, -1.0, k.paint), "scharf_boot": boot_lip(k.vinyl, sheets)}
+    small = {"scharf_trim_bumper_f": chin(2.2, -1.0, k.paint), **tail.lip(k.vinyl, sheets, 6.2, 17, 4.5)}
     table.append(("scharf_kit", "sperber", "Sperber Front Spoiler and Boot Lip", 1450, add("sperber", small), ""))
-    tail = apron(3.4, -1.5)
-    wide["scharf_trim_bumper_r"] += livery.Sheets({"tail": tail}).shape(k.black, "tail", "rear", [rounded(-69.5, 0.2, -47.7, 11.6, 5.5, 8)], 0.06)
+    skirt_ = apron(3.4, -1.5)
+    wide["scharf_trim_bumper_r"] += livery.Sheets({"tail": skirt_}).shape(k.black, "tail", "rear", [rounded(-69.5, 0.2, -47.7, 11.6, 5.5, 8)], 0.06)
     # Lettering and lines.
     words = {}
     for view, s in (("left", -1), ("right", 1)):
         d = view[0]
         for g in (f"scharf_door_r{d}",):
-            words[g] = sheets.text(k.line, g, view, "WOLFRATH", s * -66, 22.8, 4.6, 0.85, lift=0.2, gap=.40)
-    words["scharf_boot"] = sheets.text(k.chrome, "scharf_boot", "rear", "STURM", 47.0, 68.4, 3.3, 0.55, lift=0.3, gap=.36)
+            words[g] = letters.foil(sheets, k.line, g, view, "WOLFRATH", s * -66, 22.8, 4.2, "wide", 0.2)
+    words["scharf_boot"] = black.badge(k.chrome, kit.skins["boot"], "STURM", 47.0, 66.9, 2.6, kit.edge, "wide", True)[0]
     table.append(("scharf_livery", "sturm", "Wolfrath Lettering", 90, add("sturm_words", words), ""))
     lines = {}
     for view, s in (("left", -1), ("right", 1)):
@@ -436,10 +459,16 @@ def parts(kit, k):
     table.append(("scharf_livery", "sperber", "Sperber Pinstripes", 160, add("sperber_lines", lines), ""))
     # Badges on the boot lid.
     lid = kit.skins["boot"]
-    for key, title, text, mat, more in (("standard", "200B", "200B", kit.badge, []), ("black", "200B, Black", "200B", k.black, []), ("270b", "270B", "270B", kit.badge, []), ("270tb", "270TB", "270TB", kit.badge, []), ("230b", "230B", "230B", kit.badge, []), ("230tb", "230TB", "230TB", kit.badge, []),
-                                        ("b2", "Sperber B2 2.8", "B2 2.8", k.chrome, sheets.text(k.chrome, "scharf_boot", "rear", "SPERBER", 47.0, 68.6, 2.9, 0.46, lift=0.3, gap=.36))):
-        table.append(("scharf_badge", key, f"Badge: {title}", 20, add(f"badge_{key}", {"scharf_boot": black.badge(mat, lid, text, -58, high=3.3, edge=kit.edge)[0] + more,
+    maker = black.badge(k.chrome, lid, "SPERBER", 47.0, 66.9, 2.5, kit.edge, "slim", True)[0]
+    for key, title, text, mat, more in (("standard", "200B", "200B", kit.badge, []), ("black", "200B, Black", "200B", k.black, []), ("auto", "200B Auto", "200B", kit.badge, black.badge(kit.badge, lid, "Auto", -46.2, high=1.75, edge=kit.edge)[0]), ("270b", "270B", "270B", kit.badge, []), ("270tb", "270TB", "270TB", kit.badge, []), ("230b", "230B", "230B", kit.badge, []), ("230tb", "230TB", "230TB", kit.badge, []),
+                                        ("b2", "Sperber B2 2.8", "B2 2.8", k.chrome, maker)):
+        table.append(("scharf_badge", key, f"Badge: {title}", 20, add(f"badge_{key}", {"scharf_boot": black.badge(mat, lid, text, -58, high=3.3, edge=kit.edge, style="slim" if key == "b2" else "square")[0] + more,
                                                                                 "CarBody": (dash.script(k.chrome, text) if key != "b2" else []) + bay.type_text(k.black, f"SCHARF {text}" if key != "b2" else "SPERBER B2", {"2": "G20R6", "7": "G27R6", "3": "G23R6"}[text[1] if text[1] in "73" else "2"] if key != "b2" else "G28R6")}), ""))
+    for text in ("200B", "270B", "S30B"):                   # the same in the other typefaces, to choose from
+        for style, title in list(letters.STYLES.items())[1:]:
+            code = {"2": "G20R6", "7": "G27R6", "3": "SH30R6"}["3" if text[0] == "S" else text[1] if text[1] == "7" else "2"]
+            table.append(("scharf_badge", f"{text.lower()}_{style}", f"Badge: {text}, {title} Letters", 20, add(f"badge_{text.lower()}_{style}", {
+                "scharf_boot": black.badge(kit.badge, lid, text, -58, high=3.3, edge=kit.edge, style=style)[0], "CarBody": dash.script(k.chrome, text) + bay.type_text(k.black, f"SCHARF {text}", code)}), ""))
     # The studies: the same badge on the lid, the script where their dashboards have room for it.
     for key, where in (("test1", None), ("test2", (dash.along(24.5), 6.6))):
         script = dash.FRONT.text(k.chrome, "200B", *where, 1.5, 0.20, 0.12) if where else []

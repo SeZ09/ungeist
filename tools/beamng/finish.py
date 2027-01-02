@@ -192,6 +192,10 @@ def prepare(body, looks):
             for v in {v for r in p for v in body.corners[r]}:
                 body.pos[v] = panels.add(body.pos[v], (0, 14.5, -2.6))
             count["pins"] += 1
+        # All four stood up in the seats' brown; they are black.
+        if lo[2] > 66 and hi[2] < 90 and hi[2] - lo[2] < 9 and hi[0] - lo[0] < 2 and hi[1] - lo[1] < 2 and abs(lo[0]) > 74 and "cs_suede" in body.rows[p[0]][1]:
+            body.tag(p, looks.vinyl)
+            count["lock pins"] = count.get("lock pins", 0) + 1
         # Seat belts and the floor in front and behind the seats.
         size = [b - a for a, b in zip(lo, hi)]
         if len(p) in (100, 102) and size[0] < 6 and size[2] > 40 and all("plastic_matte_black" in body.rows[r][1] for r in p):

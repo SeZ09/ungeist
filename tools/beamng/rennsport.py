@@ -15,6 +15,7 @@ import facelift
 import livery
 import panels
 import solid
+import tail
 import wheel
 from exterior import inside_out
 from safety import hits
@@ -223,8 +224,8 @@ def parts(kit, cars):
     apron = editions.skirt(k.paint, rear, -156, 11.0, (-12.0, -168.0), [(-2.0, 20.0), (0.2, 18.4), (0.5 + 0.18 * d, 13.6), (0.6 + 0.55 * d, 8.0), (d, low + 1.0), (d - 0.3, low), (-1.5, low + 0.8), (-3.0, 6.0)], behind, fade=4.0)
     apron += livery.Sheets({"tail": apron}).shape(k.mesh, "tail", "rear", [rounded(-69.5, 1.0, -47.7, 11.6, 5.0, 8)], 0.06)
     body = facelift.merged(facelift.aprons(kit, k.paint), facelift.moulding(kit, kit.rubber), editions.flares(k.paint, sheets.sheets, {"f": 1.7, "r": 2.2}), {
-        "scharf_trim_bumper_f": chin + lip, "scharf_trim_bumper_r": apron, "scharf_boot": editions.boot_lip(k.paint, sheets, 3.4),
-        "CarBody": editions.sills(k.paint, skin, [(-1.0, 13.6), (0.8, 13.2), (2.0, 9.0), (2.7, 3.4), (2.6, 1.8), (2.0, 1.2), (-3.0, 1.6), (-4.0, 6.0)])})
+        "scharf_trim_bumper_f": chin + lip, "scharf_trim_bumper_r": apron, **tail.lip(k.paint, sheets, 4.6, 15),
+        }, {"CarBody": editions.sills(k.paint, skin, [(-1.0, 13.6), (0.8, 13.2), (2.0, 9.0), (2.7, 3.4), (2.6, 1.8), (2.0, 1.2), (-3.0, 1.6), (-4.0, 6.0)])})
     table.append(("scharf_kit", "rennsport", "Rennsport Bumpers, Sills and Boot Lip", 5400, add("rs_kit", body), ""))
     grille, _ = facelift.standard_front(glow, looks, k.paint, shell=cars.graphite)
     mesh[f"{uid}_front_rennsport"] = grille + plate(k, [t for t in grille if all(abs(p[0]) < 24 for p, _, _ in t[1])])
@@ -234,7 +235,7 @@ def parts(kit, cars):
     boot = black.badge(kit.badge, lid, "S30B", -51.6, high=3.3, edge=kit.edge)[0]
     for m, o in zip((k.blue, k.grey, k.black), slants(-58.0, 66.6, 1.25, 3.3, 0.28, 0.85)):
         boot += sheets.shape(m, "scharf_boot", "rear", [o], 0.32)
-    boot += sheets.text(kit.edge, "scharf_boot", "rear", "RENNSPORT", 46.0, 68.2, 2.6, 0.78, lift=0.18, gap=.36) + sheets.text(k.chrome, "scharf_boot", "rear", "RENNSPORT", 46.0, 68.2, 2.6, 0.44, lift=0.3, gap=.36)
+    boot += black.badge(k.chrome, lid, "RENNSPORT", 46.5, 66.9, 2.2, kit.edge, middle=True)[0]
     table.append(("scharf_badge", "s30b", "Badge: S30B", 60, add("badge_s30b", {"scharf_boot": boot, "CarBody": dash.script(k.chrome, "S30B") + bay.type_text(k.black, "S30B", "SH30R6")}), ""))
     mesh[f"{uid}_rennsport_wheel"] = kit.steer + emblem(k, looks)
     b = bay.Looks(glow, looks)

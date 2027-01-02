@@ -7,6 +7,7 @@ plane: to the right, up the slope and out towards the driver, in centimetres.
 import math
 
 import cluster
+import letters
 import solid
 from cluster import UP as SLOPE
 from solid import circle, flat, loft, rounded
@@ -481,7 +482,7 @@ def man(way):
 
 def script(mat, text):
     """The model's name in front of the passenger."""
-    return FRONT.text(mat, text, along(26.5), 2.3, 1.5, 0.20, 0.12)
+    return letters.on(FRONT, mat, text, along(26.5), 2.3, 1.5, lift=0.10, deep=0.14)
 
 
 def heater(looks):

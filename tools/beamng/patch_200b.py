@@ -21,11 +21,13 @@ import black
 import cabin
 import duty
 import editions
+import cutouts
 import extras
 import facelift
 import lamps
 import lean
 import lighting
+import music
 import plate
 import rennsport
 import safety
@@ -46,7 +48,8 @@ HALOGEN_GLOW = [1, 0.6, 0.25]     # lit bulb and lens
 TAIL_RED = (255, 45, 30)
 AUTO_GEARS = (2.09, 2.48, 1.48, 1.00, 0.73)   # R, 1-4
 AUTO_FINAL = 4.55
-LAMP_FORWARD = 0.09                 # m, clears the bulb and lens so they cast no shadow
+LAMP_FORWARD = 0.017                # m, just ahead of the lens: behind it the bulb casts shadows, further out the flare hangs in the air
+FLARE = 0.028                       # size of the star around a headlamp
 
 LAMP = re.compile(r'^\s*\["(\w+)", "SPOTLIGHT", "(l_[a-z]+_\d+)_0"')
 
@@ -107,6 +110,7 @@ def patch_main(text, log):
                     count["merged"] += 1
                     continue
                 line = set_number(line, "lightBrightness", keep[func, lamp])
+                line = set_number(line, "flareScale", FLARE)
                 line = set_colour(line, HALOGEN).replace(
                     '"lightRange"', '"lightCastShadows":true, "lightRange"')
                 count["headlamp"] += 1
@@ -255,6 +259,7 @@ def main(src, dst):
     glow = lighting.Glow(uid, materials)
     body, meshes, props, manual, auto, main_file, count, panel_table, trim, (options, extra) = cabin.build(
         uid, (car / uid / f"{uid}_bodymesh.dae").read_text(), main_file, glow)
+    discs = {a: glow.add(f"disc_{a}", "m_machinedmetal", {f"scharf_hot_{a}": 1}, [1, 0.13, 0.012], 0.9) for a in "FR"}
     packages, more = black.packages(uid, *trim, glow)
     meshes |= more
     looks = trim[1]
@@ -310,7 +315,7 @@ def main(src, dst):
     noises = sound.exported(louder, louder.get)
     for name, data in (sound.files(noises) | sound.files(noises, sound.RACE, sound.FAST, True)).items():
         new[name] = data
-    put(source.relative_to(car).as_posix(), engine)
+    put(source.relative_to(car).as_posix(), black.longer(uid, engine, 6700))
     text, power, torque = black.engine(uid, engine)
     log.append(f"Black Edition: {power[0]:.1f} hp at {power[1]:.0f}, {torque[0]:.0f} Nm at {torque[1]:.0f}")
     put(f"{uid}/scharf_engine_black_{uid}.jbeam", text)
@@ -341,7 +346,7 @@ def main(src, dst):
     meshes[f"{uid}_look_CarBody_touring"] = touring.old_strip(meshes[f"{uid}_look_CarBody"]) + meshes.pop(f"{uid}_look_quarter")
     put(f"{uid}/scharf_touring_look_{uid}.jbeam", touring.look(uid, files["look"]))
     panel_table += "local TAILGATE = {\n" + gate + "\n}\n"
-    put(f"{uid}/{uid}_bodymesh.dae", rennsport.low_tyre(body, tyres))
+    put(f"{uid}/{uid}_bodymesh.dae", rennsport.low_tyre(extras.hot_discs(uid, body, discs), tyres))
     # Arms, springs and roll bars as parts of their own.
     for axle in "FR":
         shapes = suspension.read(body, axle, uid)
@@ -359,9 +364,10 @@ def main(src, dst):
     put("lua/controller/scharfPanels.lua",
         (Path(__file__).parent / "scharfPanels.lua").read_text().replace("--PANELS--\n", panel_table))
     put("lua/controller/scharfDuty.lua", (Path(__file__).parent / "scharfDuty.lua").read_text())
-    put("lua/controller/scharfSafety.lua", (Path(__file__).parent / "scharfSafety.lua").read_text())
+    put("lua/controller/scharfSafety.lua", (Path(__file__).parent / "scharfSafety.lua").read_text().replace("--TAPES--\n", music.lua()))
     put("sounds/twotone.wav", duty.two_tone())
-    put("sounds/cassette.wav", safety.tape())
+    for name, data in music.files().items():
+        put(name, data)
     for name, data in zip(("open", "close"), safety.door_sounds()):
         put(f"sounds/door_{name}.wav", data)
     put("input_actions_scharf.json", dump(cabin.panel_actions() | duty.ACTIONS | {"scharf_wipers": {
@@ -379,6 +385,12 @@ def main(src, dst):
     plates, other_plates, drawn = plate.skins(uid, materials)
     for name, data in drawn.items():
         put(name, data)
+    need(f"{uid}_bonnet" in meshes and f"{uid}_boot" in meshes, "panels for the mask")
+    put(f"{uid}_stamp0.dds", cutouts.mend((car / f"{uid}_stamp0.dds").read_bytes(), [t for t in meshes[f"{uid}_bonnet"] if "material_0_m_carpaint" in t[0]]))
+    for m in (materials | glow.new).values():
+        for stage in m["Stages"][:1]:
+            if stage.get("opacityMap", "").endswith("_stamp0.dds"):
+                m["alphaRef"] = cutouts.EDGE
     put(f"{uid}.materials.json", json.dumps(materials | glow.new | more | other_plates, indent=1))
     for name, data in zip(("camso_germanypl.dds", "camso_germanyplnormal.dds"), plate.textures()):
         need((car / name).stat().st_size == len(data), f"{name} has another size")
@@ -403,13 +415,18 @@ def main(src, dst):
         need(n == parts, rel)
         put(rel, text)
 
-    put(f"{uid}/camso_suspension_F_{uid}.jbeam", extras.tie_rods(made(f"{uid}/camso_suspension_F_{uid}.jbeam")))
+    put(f"{uid}/camso_suspension_F_{uid}.jbeam", extras.camber(extras.tie_rods(made(f"{uid}/camso_suspension_F_{uid}.jbeam"))))
+    for name in [n for n in new if re.search(r"(camso|scharf)_wheels_.*[FR]_\w+\.jbeam$", n)]:
+        new[name] = extras.tyre_slot(new[name].decode(), uid).encode()
+    put(f"{uid}/scharf_tyres_{uid}.jbeam", dump(extras.compounds(uid, {a: made(f"{uid}/camso_wheels_{a}_{uid}.jbeam") for a in "FR"})))
     options = [extras.springs(uid, axle, made(f"{uid}/camso_suspension_{axle}_{uid}.jbeam"), kind) for kind in extras.KINDS for axle in "FR"]
     options.append(dump(extras.driveline(uid)).strip()[1:-1])
     options.append(dump(black.differential(uid)).strip()[1:-1])
     options.append(dump(rennsport.driveline(uid)).strip()[1:-1])
     options.append(dump(colours | plates).strip()[1:-1])
     options.append(dump(kits).strip()[1:-1])
+    options.append(dump({f"scharf_tape_{key}_{uid}": {"information": {"authors": "SeZ09", "name": f"{title} Tape: {', '.join(n for n, _ in songs)}", "value": 15}, "slotType": "scharf_tape", "scharfTape": {"songs": key}}
+                         for key, (title, songs) in music.TAPES.items()}).strip()[1:-1])
     put(f"{uid}/scharf_options_{uid}.jbeam", "{\n" + ",\n".join(options) + "\n}\n")
 
     paints = info["paints"]
@@ -440,7 +457,7 @@ def main(src, dst):
 
     pc = json.loads((car / f"{uid}.pc").read_text())
     pc["parts"].update({"Camso_Transmission": f"Camso_Transmission_automatic_{uid}",
-                        "Camso_finaldrive_rear": f"Camso_finaldrive_rear_automatic_{uid}"})
+                        "Camso_finaldrive_rear": f"Camso_finaldrive_rear_automatic_{uid}", "scharf_badge": f"scharf_badge_auto_{uid}"})
     pc.pop("vars", None)
     put(f"{uid}_automatic.pc", dump(pc))
 
@@ -465,6 +482,7 @@ def main(src, dst):
                         "scharf_look": f"scharf_look_black_{uid}", "scharf_dials": f"scharf_dials_7000_{uid}", "Camso_wheels_front": f"Camso_wheels_front_black_{uid}",
                         "Camso_wheels_rear": f"Camso_wheels_rear_black_{uid}"})
     pc["parts"]["skin_plate"] = f"skin_plate_black_{uid}"
+    pc["parts"]["scharf_pipes"] = f"scharf_pipes_twin_{uid}"
     pc["paints"] = [info["paints"]["Nachtschwarz"]] * 3
     put(f"{uid}_black.pc", dump(pc))
     put(f"{uid}_black.png", picture("black"))
@@ -533,22 +551,22 @@ def main(src, dst):
              engined("233") | part("scharf_badge", "233b") | mopf | if_sedan | part("scharf_dials", "6600") | part("scharf_sign", "beacon") | part("scharf_livery", "police") | seats("black_cloth") | feet("1986") | legs("comfort"), "Polarweiß",
              told("233") | {"0-100 km/h": 9.5, "Top Speed": 58.3, "Weight": base["Weight"] + 45}),
             ("273w", "273B Werk", "The sharper 273B: 200 hp and a 6,500 rpm red line, limited-slip differential, lowered sport suspension, bigger brakes, black trim, sport seats.", 25400,
-             engined("273w") | part("scharf_badge", "273w") | part("scharf_kit", "werk") | part("scharf_front", "werk") | part("scharf_look", "rennsport") | part("scharf_dials", "6500") | part("scharf_computer", "standard") | part("scharf_seats", "sport")
+             engined("273w") | part("scharf_pipes", "twin") | part("scharf_badge", "273w") | part("scharf_kit", "werk") | part("scharf_front", "werk") | part("scharf_look", "rennsport") | part("scharf_dials", "6500") | part("scharf_computer", "standard") | part("scharf_seats", "sport")
              | feet("werk") | legs("sport") | long_axle | abs_on | seats("werk_cloth"), "Polarweiß",
              told("273w") | {"0-100 km/h": 7.4, "Top Speed": 63.9, "Weight": base["Weight"] + 70, "vars": {"$BrakePowerFront": 1.12, "$BrakePowerRear": 1.1}}),
             ("s30b", "S30B", "Hand-built by Ungeist Rennsport. 3.0 with four valves per cylinder and six throttles, 280 hp at 6,900 rpm, limited-slip differential, ABS, lowered sport suspension, 16-inch wheels.", 41500,
              engined("s30") | part("scharf_sound", "rennsport") | part("scharf_dress", "s30") | part("scharf_badge", "s30b") | part("scharf_kit", "rennsport") | part("scharf_front", "rennsport") | part("scharf_look", "rennsport") | part("scharf_dials", "s30b")
-             | part("scharf_computer", "standard") | part("scharf_wheel", "rennsport") | part("scharf_seats", "sport") | feet("s30") | legs("sport") | {f"Camso_swaybar_{s}": f"Camso_swaybar_{s}_race_{uid}" for s in ("F_strut", "R_doublewishbone")}
+             | part("scharf_computer", "standard") | part("scharf_wheel", "rennsport") | part("scharf_pipes", "twin") | part("scharf_seats", "sport") | feet("s30") | legs("sport") | {f"Camso_swaybar_{s}": f"Camso_swaybar_{s}_race_{uid}" for s in ("F_strut", "R_doublewishbone")}
              | {"Camso_differential_rear": f"Camso_differential_rear_lsd_{uid}", "Camso_finaldrive_rear": f"Camso_finaldrive_rear_s30_{uid}"} | abs_on | seats("rennsport_cloth"), "Signalrot",
              told("s30") | {"0-100 km/h": 6.6, "Top Speed": 68.6, "Weight": base["Weight"] + 95, "vars": rennsport.VARS}),
             ("sperber", "Sperber B2 2.8", "Sperber's 2.8 with 200 hp, limited-slip differential, twenty-spoke wheels, pinstripes, black leather. Number 28.", 29800,
-             engined("sperber") | part("scharf_dials", "sperber") | part("scharf_badge", "b2") | part("scharf_seats", "sport") | part("scharf_wood", "walnut") | part("scharf_kit", "sperber") | part("scharf_livery", "sperber") | part("scharf_equipment", "plaque")
+             engined("sperber") | part("scharf_pipes", "oval") | part("scharf_dials", "sperber") | part("scharf_badge", "b2") | part("scharf_seats", "sport") | part("scharf_wood", "walnut") | part("scharf_kit", "sperber") | part("scharf_livery", "sperber") | part("scharf_equipment", "plaque")
              | feet("sperber") | legs("sport") | long_axle | abs_on | seats("black_leather"), "Nachtblau", told("sperber") | {"0-100 km/h": 7.2, "Top Speed": 64.4, "Weight": base["Weight"] + 45}),
             ("rauhfeld", "Rauhfeld 3.4", "The six bored and stroked to 3.4 litres, 235 hp. Black from end to end, no badge, plain wheels.", 33500,
-             engined("rauhfeld") | part("scharf_dials", "tuned") | part("scharf_wheel", "sport") | part("scharf_seats", "sport") | part("scharf_badge", "none") | part("scharf_look", "shadow") | part("scharf_front", "black") | feet("rauhfeld") | legs("sport") | long_axle | abs_on | seats("black_leather"),
+             engined("rauhfeld") | part("scharf_pipes", "sides") | part("scharf_dials", "tuned") | part("scharf_wheel", "sport") | part("scharf_seats", "sport") | part("scharf_badge", "none") | part("scharf_look", "shadow") | part("scharf_front", "black") | feet("rauhfeld") | legs("sport") | long_axle | abs_on | seats("black_leather"),
              "Tiefschwarz", told("rauhfeld") | {"0-100 km/h": 6.8, "Top Speed": 66.1, "Weight": base["Weight"] + 50}),
             ("sturm", "Wolfrath Sturm", "Wide body with wing, 2.0 turbo at 0.6 bar, gold three-piece wheels, cream leather and burr walnut.", 38500,
-             engined("sturm") | part("scharf_dress", "turbo") | part("scharf_dials", "tuned") | part("scharf_wheel", "sport") | part("scharf_seats", "sport") | part("scharf_badge", "none") | part("scharf_look", "shadow") | part("scharf_wood", "burr") | part("scharf_kit", "sturm") | part("scharf_livery", "sturm") | part("scharf_equipment", "boost")
+             engined("sturm") | part("scharf_pipes", "fat") | part("scharf_dress", "turbo") | part("scharf_dials", "tuned") | part("scharf_wheel", "sport") | part("scharf_seats", "sport") | part("scharf_badge", "none") | part("scharf_look", "shadow") | part("scharf_wood", "burr") | part("scharf_kit", "sturm") | part("scharf_livery", "sturm") | part("scharf_equipment", "boost")
              | feet("sturm") | legs("sport") | long_axle | seats("cream_leather"), "Gewitterviolett", told("sturm") | {"0-100 km/h": 7.9, "Top Speed": 61.1, "Weight": base["Weight"] + 60}),
             ("aged", "200B, Fourteen Years Later", "Seen in 1996: dull paint, rust at the arches and sills, steel wheels, brown cloth. Runs like on the first day.", 1400,
              part("scharf_dirt", "aged") | feet("steel"), "Elfenbein matt", {}),
